@@ -81,6 +81,102 @@ fn covers_display(b: &win::Rect, x: f64, y: f64, w: f64, h: f64, scale: f64) -> 
         .any(|s| (bw - w * s).abs() <= w * s * 0.02 && (bh - h * s).abs() <= h * s * 0.02)
 }
 
+/**
+ * macOS：OnScreenOnly 只返回当前 Space 的在屏窗口，layer 0 是普通应用窗口
+ * （菜单栏 24、控制中心 25、Dock 与壁纸为负层级），所以「存在 layer 0 且铺满某显示器的
+ * 非自身窗口」就是前台正在全屏。CG 用点、tauri 的 monitor 用物理像素，统一换算到点再比。
+ */
+#[cfg(target_os = "macos")]
+mod mac {
+    use core_graphics::geometry::CGRect;
+    use core_graphics::window::{
+        kCGWindowBounds, kCGWindowLayer, kCGWindowListOptionOnScreenOnly, kCGWindowOwnerPID,
+        kCGNullWindowID, CGWindowListCopyWindowInfo,
+    };
+    use std::ffi::c_void;
+
+    const K_CF_NUMBER_SINT64_TYPE: u32 = 4;
+
+    #[link(name = "CoreFoundation", kind = "framework")]
+    extern "C" {
+        fn CFArrayGetCount(theArray: *const c_void) -> isize;
+        fn CFArrayGetValueAtIndex(theArray: *const c_void, idx: isize) -> *const c_void;
+        fn CFDictionaryGetValue(theDict: *const c_void, key: *const c_void) -> *const c_void;
+        fn CFNumberGetValue(number: *const c_void, theType: u32, valuePtr: *mut c_void) -> i8;
+        fn CFRelease(cf: *const c_void);
+    }
+    #[link(name = "CoreGraphics", kind = "framework")]
+    extern "C" {
+        fn CGRectMakeWithDictionaryRepresentation(dict: *const c_void, rect: *mut CGRect) -> i8;
+    }
+
+    pub struct Window {
+        pub pid: i64,
+        pub layer: i64,
+        pub rect: CGRect,
+    }
+
+    unsafe fn number(dict: *const c_void, key: *const c_void) -> Option<i64> {
+        let value = CFDictionaryGetValue(dict, key);
+        if value.is_null() {
+            return None;
+        }
+        let mut n: i64 = 0;
+        let ok = CFNumberGetValue(value, K_CF_NUMBER_SINT64_TYPE, &mut n as *mut i64 as *mut c_void);
+        if ok == 0 {
+            None
+        } else {
+            Some(n)
+        }
+    }
+
+    pub fn onscreen_windows() -> Vec<Window> {
+        let mut out = Vec::new();
+        unsafe {
+            let list = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly, kCGNullWindowID);
+            if list.is_null() {
+                return out;
+            }
+            for i in 0..CFArrayGetCount(list as *const c_void) {
+                let dict = CFArrayGetValueAtIndex(list as *const c_void, i);
+                if dict.is_null() {
+                    continue;
+                }
+                let Some(pid) = number(dict, kCGWindowOwnerPID as *const c_void) else {
+                    continue;
+                };
+                let Some(layer) = number(dict, kCGWindowLayer as *const c_void) else {
+                    continue;
+                };
+                let bounds = CFDictionaryGetValue(dict, kCGWindowBounds as *const c_void);
+                if bounds.is_null() {
+                    continue;
+                }
+                let mut rect = CGRect::default();
+                if CGRectMakeWithDictionaryRepresentation(bounds, &mut rect) == 0 {
+                    continue;
+                }
+                out.push(Window { pid, layer, rect });
+            }
+            CFRelease(list as *const c_void);
+        }
+        out
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[cfg(target_os = "macos")]
+fn covers(x: f64, y: f64, w: f64, h: f64, mx: f64, my: f64, mw: f64, mh: f64) -> bool {
+    // 原生全屏窗口被菜单栏下推（实测 y=33、高 = 屏高-33），所以按底边对齐判铺满，
+    // 而不是直接比高度；这与 Windows 侧「≥98% 覆盖」的口径等价。
+    w > 0.0
+        && h > 0.0
+        && (x - mx).abs() <= 2.0
+        && (w - mw).abs() <= mw * 0.02
+        && y >= my - 2.0
+        && ((y + h) - (my + mh)).abs() <= mh * 0.02
+}
+
 fn probe(app: &AppHandle) -> bool {
     #[cfg(target_os = "windows")]
     {
@@ -117,7 +213,35 @@ fn probe(app: &AppHandle) -> bool {
         }
         false
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "macos")]
+    {
+        let own = std::process::id() as i64;
+        let Ok(monitors) = app.available_monitors() else {
+            return false;
+        };
+        let windows = mac::onscreen_windows();
+        windows.iter().any(|w| {
+            // 只看普通应用窗口层（0）：菜单栏 24、控制中心 25、全屏附属条 26、
+            // 通知中心 21 以及壁纸/Dock 的负层级窗口都可能整屏大小，必须排除。
+            w.layer == 0 && w.pid != own
+                && monitors.iter().any(|m| {
+                    let s = m.scale_factor();
+                    let p = m.position();
+                    let sz = m.size();
+                    covers(
+                        w.rect.origin.x,
+                        w.rect.origin.y,
+                        w.rect.size.width,
+                        w.rect.size.height,
+                        p.x as f64 / s,
+                        p.y as f64 / s,
+                        sz.width as f64 / s,
+                        sz.height as f64 / s,
+                    )
+                })
+        })
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     {
         let _ = app;
         false

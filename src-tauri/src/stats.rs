@@ -309,7 +309,69 @@ fn idle_seconds() -> u32 {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+/**
+ * macOS 空闲时长：IORegistry 的 IOHIDSystem/HIDIdleTime，单位纳秒。
+ * 与 Windows 分支一致，探测失败返回 u32::MAX（宁可少计活跃时长也不虚增）。
+ */
+#[cfg(target_os = "macos")]
+fn idle_seconds() -> u32 {
+    use core_foundation::base::TCFType;
+    use core_foundation::string::CFString;
+    use std::ffi::c_void;
+    use std::os::raw::c_char;
+
+    #[link(name = "IOKit", kind = "framework")]
+    extern "C" {
+        fn IOServiceMatching(name: *const c_char) -> *const c_void;
+        fn IOServiceGetMatchingService(mainPort: u32, matching: *const c_void) -> u32;
+        fn IORegistryEntryCreateCFProperty(
+            entry: u32,
+            key: *const c_void,
+            allocator: *const c_void,
+            options: u32,
+        ) -> *const c_void;
+        fn IOObjectRelease(object: u32) -> i32;
+    }
+    #[link(name = "CoreFoundation", kind = "framework")]
+    extern "C" {
+        fn CFNumberGetValue(number: *const c_void, theType: u32, valuePtr: *mut c_void) -> i8;
+        fn CFRelease(cf: *const c_void);
+    }
+
+    const K_CF_NUMBER_SINT64_TYPE: u32 = 4;
+    let key = CFString::new("HIDIdleTime");
+    unsafe {
+        let matching = IOServiceMatching(b"IOHIDSystem\0".as_ptr() as *const c_char);
+        if matching.is_null() {
+            return u32::MAX;
+        }
+        // IOServiceGetMatchingService 会替调用方释放 matching，不能再 CFRelease
+        let service = IOServiceGetMatchingService(0, matching);
+        if service == 0 {
+            return u32::MAX;
+        }
+        let value = IORegistryEntryCreateCFProperty(
+            service,
+            key.as_concrete_TypeRef() as *const c_void,
+            std::ptr::null(),
+            0,
+        );
+        IOObjectRelease(service);
+        if value.is_null() {
+            return u32::MAX;
+        }
+        let mut nanos: i64 = 0;
+        let ok =
+            CFNumberGetValue(value, K_CF_NUMBER_SINT64_TYPE, &mut nanos as *mut i64 as *mut c_void);
+        CFRelease(value);
+        if ok == 0 {
+            return u32::MAX;
+        }
+        (nanos.max(0) / 1_000_000_000) as u32
+    }
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn idle_seconds() -> u32 {
     u32::MAX
 }

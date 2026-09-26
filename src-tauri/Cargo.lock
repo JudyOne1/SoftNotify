@@ -3450,6 +3450,8 @@ name = "softnotify"
 version = "0.7.1"
 dependencies = [
  "chrono",
+ "core-foundation",
+ "core-graphics",
  "lunar-rs",
  "rand 0.8.8",
  "serde",
