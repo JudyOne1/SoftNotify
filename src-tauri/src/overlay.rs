@@ -11,6 +11,9 @@ use crate::remind::ReminderPayload;
 
 /// 每个显示器一个透明置顶穿透弹幕窗口（移植自 Electron 版 overlay.ts）
 pub fn create_overlays(app: &AppHandle) {
+    // 先转成 Accessory 再建窗：实测窗口是在哪种进程身份下建立的会影响它能否加入全屏 Space
+    #[cfg(target_os = "macos")]
+    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
     let monitors = app.available_monitors().unwrap_or_default();
     for (i, m) in monitors.iter().enumerate() {
         spawn_overlay(app, i, &m);
@@ -47,6 +50,8 @@ fn spawn_overlay(app: &AppHandle, i: usize, m: &tauri::Monitor) {
         .build();
     match win {
         Ok(w) => {
+            #[cfg(target_os = "macos")]
+            convert_to_danmaku_panel(&w);
             let _ = w.set_ignore_cursor_events(true);
             let app2 = app.clone();
             let label2 = label.clone();
@@ -58,6 +63,44 @@ fn spawn_overlay(app: &AppHandle, i: usize, m: &tauri::Monitor) {
             });
         }
         Err(e) => eprintln!("[overlay] create {label} failed: {e}"),
+    }
+}
+
+#[cfg(target_os = "macos")]
+tauri_nspanel::tauri_panel! {
+    panel!(DanmakuPanel {
+        config: {
+            can_become_key_window: false,
+            is_floating_panel: true
+        }
+    })
+}
+
+/**
+ * 弹幕要浮在别 App 的原生全屏 Space 上，实测三件事缺一不可：进程要是 Accessory、窗口要有
+ * CanJoinAllSpaces|FullScreenAuxiliary 且 level 抬到 24（tao 只给 CanJoinAllSpaces 和 level 5），
+ * 并且承载 WKWebView 的窗口必须是 NSPanel —— 同样的属性打在普通 NSWindow 上，webview 内容依然不进那个 Space。
+ */
+#[cfg(target_os = "macos")]
+fn convert_to_danmaku_panel(w: &tauri::WebviewWindow) {
+    use tauri_nspanel::objc2_app_kit::NSWindowStyleMask;
+    use tauri_nspanel::{CollectionBehavior, PanelLevel, WebviewWindowExt};
+    let Ok(handle) = w.to_panel::<DanmakuPanel>() else {
+        eprintln!("[overlay] to_panel failed, danmaku cannot cover native fullscreen");
+        return;
+    };
+    let panel = handle.as_panel();
+    unsafe {
+        panel.setStyleMask(panel.styleMask() | NSWindowStyleMask::NonactivatingPanel);
+        panel.setBecomesKeyOnlyIfNeeded(true);
+        panel.setHidesOnDeactivate(false);
+        panel.setCollectionBehavior(
+            CollectionBehavior::new()
+                .can_join_all_spaces()
+                .full_screen_auxiliary()
+                .value(),
+        );
+        panel.setLevel(PanelLevel::MainMenu.value() as isize);
     }
 }
 

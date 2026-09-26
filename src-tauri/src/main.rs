@@ -114,7 +114,11 @@ fn expire_once_schedules(app: &tauri::AppHandle) {
 }
 
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // 弹幕窗口要转成 NSPanel 才能浮在别 App 的原生全屏 Space 上，面板登记表由这个 plugin 持有
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(tauri_nspanel::init());
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
