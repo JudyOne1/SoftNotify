@@ -13,7 +13,9 @@ use crate::remind::ReminderPayload;
 pub fn create_overlays(app: &AppHandle) {
     // 先转成 Accessory 再建窗：实测窗口是在哪种进程身份下建立的会影响它能否加入全屏 Space
     #[cfg(target_os = "macos")]
-    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    if let Err(e) = app.set_activation_policy(tauri::ActivationPolicy::Accessory) {
+        eprintln!("[overlay] ActivationPolicy::Accessory failed, danmaku cannot cover fullscreen: {e}");
+    }
     let monitors = app.available_monitors().unwrap_or_default();
     for (i, m) in monitors.iter().enumerate() {
         spawn_overlay(app, i, &m);
@@ -232,37 +234,43 @@ pub fn start_hover_polling(app: &AppHandle) {
         loop {
             std::thread::sleep(std::time::Duration::from_millis(80));
             #[cfg(target_os = "windows")]
-            {
-                let Some((cx, cy)) = win::cursor() else {
+            let cursor = win::cursor();
+            #[cfg(target_os = "macos")]
+            let cursor = app
+                .cursor_position()
+                .ok()
+                .map(|p| (p.x as i32, p.y as i32));
+            #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+            let cursor = None;
+            let Some((cx, cy)) = cursor else {
+                continue;
+            };
+            for (label, win) in app.webview_windows() {
+                if !label.starts_with("overlay-") {
                     continue;
-                };
-                for (label, win) in app.webview_windows() {
-                    if !label.starts_with("overlay-") {
-                        continue;
-                    }
-                    let ui = rects()
-                        .lock()
-                        .unwrap()
-                        .get(&label)
-                        .cloned()
-                        .unwrap_or_default();
-                    let mut hover = false;
-                    if !ui.is_empty() {
-                        if let (Ok(p), Ok(s)) = (win.outer_position(), win.outer_size()) {
-                            let lx = cx - p.x;
-                            let ly = cy - p.y;
-                            if lx >= 0 && ly >= 0 && lx < s.width as i32 && ly < s.height as i32 {
-                                hover = ui.iter().any(|r| {
-                                    lx >= r.x && lx <= r.x + r.w && ly >= r.y && ly <= r.y + r.h
-                                });
-                            }
+                }
+                let ui = rects()
+                    .lock()
+                    .unwrap()
+                    .get(&label)
+                    .cloned()
+                    .unwrap_or_default();
+                let mut hover = false;
+                if !ui.is_empty() {
+                    if let (Ok(p), Ok(s)) = (win.outer_position(), win.outer_size()) {
+                        let lx = cx - p.x;
+                        let ly = cy - p.y;
+                        if lx >= 0 && ly >= 0 && lx < s.width as i32 && ly < s.height as i32 {
+                            hover = ui.iter().any(|r| {
+                                lx >= r.x && lx <= r.x + r.w && ly >= r.y && ly <= r.y + r.h
+                            });
                         }
                     }
-                    let ignore = !hover;
-                    if last_ignore.get(&label) != Some(&ignore) {
-                        last_ignore.insert(label.to_string(), ignore);
-                        let _ = win.set_ignore_cursor_events(ignore);
-                    }
+                }
+                let ignore = !hover;
+                if last_ignore.get(&label) != Some(&ignore) {
+                    last_ignore.insert(label.to_string(), ignore);
+                    let _ = win.set_ignore_cursor_events(ignore);
                 }
             }
         }
