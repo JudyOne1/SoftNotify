@@ -266,10 +266,17 @@ pub fn overlay_targets(app: &AppHandle, cfg: &Config) -> Vec<(String, bool)> {
 }
 
 /// 按 displayMode 定向广播弹幕；返回实际收到事件的窗口数。
-/// 提示音只由恰好一个窗口播放（优先主屏，目标里没有主屏时回退第一个，避免选了副屏就无声）。
+/// 提示音和语音只由恰好一个窗口播放（优先主屏，目标里没有主屏时回退第一个）。
 pub fn broadcast(app: &AppHandle, cfg: &Config, payload: ReminderPayload) -> usize {
-    let targets = overlay_targets(app, cfg);
+    let ready = ready().lock().unwrap();
+    let targets: Vec<_> = overlay_targets(app, cfg)
+        .into_iter()
+        .filter(|(label, _)| app.get_webview_window(label).is_some() && ready.contains(label))
+        .collect();
+    drop(ready);
     if targets.is_empty() {
+        // 安全软件可能关闭透明窗；下一次提醒前主动再尝试恢复。
+        schedule_create_overlays(app.clone());
         return 0;
     }
     let sound_idx = targets
@@ -278,18 +285,14 @@ pub fn broadcast(app: &AppHandle, cfg: &Config, payload: ReminderPayload) -> usi
         .unwrap_or(0);
     let mut delivered = 0;
     for (i, (label, _)) in targets.iter().enumerate() {
-        if app.get_webview_window(label).is_none() || !ready().lock().unwrap().contains(label) {
-            continue;
-        }
         let mut p = payload.clone();
         p.sound = p.sound && i == sound_idx;
+        if i != sound_idx {
+            p.voice_clip_id = None;
+        }
         if app.emit_to(label, "notify:reminder", &p).is_ok() {
             delivered += 1;
         }
-    }
-    if delivered == 0 {
-        // 安全软件可能关闭透明窗；下一次提醒前主动再尝试恢复。
-        schedule_create_overlays(app.clone());
     }
     delivered
 }

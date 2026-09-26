@@ -1,0 +1,17 @@
+{
+  "id": "softnotify-zh-calm",
+  "name": "中文·平静",
+  "language": "zh-CN",
+  "generator": "IndexTTS / offline pre-generated assets",
+  "version": "0.1.0",
+  "clips": {
+    "generic": "该提醒了",
+    "water": "喝口水吧",
+    "eye": "休息一下眼睛",
+    "stretch": "起来活动一下",
+    "posture": "站起来走走吧",
+    "rest": "注意休息",
+    "focus-complete": "专注完成，休息一下",
+    "break-end": "休息结束，继续加油"
+  }
+}

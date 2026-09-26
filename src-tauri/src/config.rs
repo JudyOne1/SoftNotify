@@ -71,6 +71,15 @@ fn default_audio_mode() -> String {
 fn default_sound_preset() -> String {
     "classic".into()
 }
+fn default_voice_pack() -> String {
+    "softnotify-zh-calm".into()
+}
+fn default_voice_volume() -> f64 {
+    0.6
+}
+fn default_voice_gap_ms() -> u64 {
+    250
+}
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -115,6 +124,9 @@ pub struct ReminderItem {
     pub priority: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sound_preset: Option<String>,
+    /// 预生成语音内容；缺省时按名称和文案自动匹配，off 表示关闭。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_clip: Option<String>,
     #[serde(default)]
     pub strict: bool,
 }
@@ -144,6 +156,9 @@ pub struct ScheduleItem {
     pub priority: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sound_preset: Option<String>,
+    /// 预生成语音内容；缺省时按名称和文案自动匹配，off 表示关闭。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_clip: Option<String>,
     #[serde(default)]
     pub ignore_quiet: bool,
 }
@@ -243,6 +258,18 @@ pub struct Config {
     pub audio_file_name: String,
     #[serde(default = "default_sound_preset")]
     pub sound_preset: String,
+    /// 是否在提示音后播放预生成语音。
+    #[serde(default)]
+    pub voice_enabled: bool,
+    /// 语音包目录标识。
+    #[serde(default = "default_voice_pack")]
+    pub voice_pack: String,
+    /// 语音音量 0-1。
+    #[serde(default = "default_voice_volume")]
+    pub voice_volume: f64,
+    /// 提示音与语音之间的间隔（毫秒）。
+    #[serde(default = "default_voice_gap_ms")]
+    pub voice_gap_ms: u64,
 }
 
 fn default_reminders() -> Vec<ReminderItem> {
@@ -257,6 +284,7 @@ fn default_reminders() -> Vec<ReminderItem> {
         daily_goal: None,
         priority: None,
         sound_preset: None,
+        voice_clip: None,
         strict: false,
     }]
 }
@@ -292,6 +320,7 @@ impl Config {
                 &mut r.daily_goal,
                 &mut r.priority,
                 &mut r.sound_preset,
+                &mut r.voice_clip,
                 &mut seen,
             );
             r.interval_seconds = r.interval_seconds.clamp(5, 7 * 86_400);
@@ -306,6 +335,7 @@ impl Config {
                 &mut s.daily_goal,
                 &mut s.priority,
                 &mut s.sound_preset,
+                &mut s.voice_clip,
                 &mut seen,
             );
             s.time = clean_time(&s.time);
@@ -379,6 +409,18 @@ impl Config {
         if !SOUND_PRESETS.contains(&self.sound_preset.as_str()) {
             self.sound_preset = "classic".into();
         }
+        self.voice_pack = self
+            .voice_pack
+            .trim()
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+            .take(64)
+            .collect();
+        if self.voice_pack.is_empty() {
+            self.voice_pack = default_voice_pack();
+        }
+        self.voice_volume = self.voice_volume.clamp(0.0, 1.0);
+        self.voice_gap_ms = self.voice_gap_ms.clamp(0, 1000);
         if !["fire", "skip"].contains(&self.missed_policy.as_str()) {
             self.missed_policy = "fire".into();
         }
@@ -408,6 +450,7 @@ impl ItemRef<'_> {
         Option<&[String]>,
         Option<&str>,
         Option<&str>,
+        Option<&str>,
         bool,
     ) {
         match self {
@@ -416,6 +459,7 @@ impl ItemRef<'_> {
                 r.night_texts.as_deref(),
                 r.priority.as_deref(),
                 r.sound_preset.as_deref(),
+                r.voice_clip.as_deref(),
                 r.strict,
             ),
             ItemRef::Schedule(s) => (
@@ -423,6 +467,7 @@ impl ItemRef<'_> {
                 s.night_texts.as_deref(),
                 s.priority.as_deref(),
                 s.sound_preset.as_deref(),
+                s.voice_clip.as_deref(),
                 false,
             ),
         }
@@ -468,6 +513,7 @@ fn clean_common(
     daily_goal: &mut Option<u32>,
     priority: &mut Option<String>,
     sound_preset: &mut Option<String>,
+    voice_clip: &mut Option<String>,
     seen: &mut std::collections::HashSet<String>,
 ) {
     if id.is_empty() || seen.contains(id) {
@@ -501,6 +547,14 @@ fn clean_common(
         .map_or(false, |p| SOUND_PRESETS.contains(&p))
     {
         *sound_preset = None;
+    }
+    if !voice_clip.as_deref().map_or(false, |clip| {
+        matches!(
+            clip,
+            "generic" | "water" | "eye" | "stretch" | "posture" | "rest" | "off"
+        )
+    }) {
+        *voice_clip = None;
     }
 }
 

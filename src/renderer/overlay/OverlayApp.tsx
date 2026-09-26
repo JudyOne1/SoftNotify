@@ -9,7 +9,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import type { Config, DanmakuStyle } from '@shared/types'
-import { playReminderSound } from '../audio/player'
+import { playReminderSequence } from '../audio/voice'
 import { unlockAudio } from '../audio/chime'
 import './overlay.css'
 
@@ -170,7 +170,19 @@ export default function OverlayApp(): React.JSX.Element {
           payload.name
         )
       ])
-      if (payload.sound) playReminderSound(payload.volume, payload.audioUrl, payload.soundPreset)
+      if (payload.sound || payload.voiceClipId) {
+        playReminderSequence({
+          sound: payload.sound,
+          volume: payload.volume,
+          audioUrl: payload.audioUrl,
+          itemId: payload.itemId,
+          soundPreset: payload.soundPreset,
+          voiceClipId: payload.voiceClipId,
+          voiceVolume: payload.voiceVolume,
+          voiceGapMs: payload.voiceGapMs,
+          voicePack: configRef.current?.voicePack
+        })
+      }
     }, () => window.notifyAPI.overlayReady())
     // 浏览器自动播放策略下 AudioContext 可能处于 suspended；用户任意点击/按键即解锁
     const unlock = (): void => unlockAudio()

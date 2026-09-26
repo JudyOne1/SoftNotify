@@ -4,6 +4,10 @@ export type SoundPreset =
   | 'marimba' | 'kalimba' | 'dingdong' | 'bell' | 'crystal' | 'birds'
   | 'bubble' | 'zen' | 'harp' | 'sparkle' | 'flute'
 
+/** 单条提醒使用的预生成语音；未设置时自动匹配，off 表示不播放。 */
+export type VoiceClipChoice =
+  | 'generic' | 'water' | 'eye' | 'stretch' | 'posture' | 'rest' | 'off'
+
 export interface ReminderItem {
   /** 稳定标识，调度与差量更新依赖它 */
   id: string
@@ -27,6 +31,8 @@ export interface ReminderItem {
   priority?: 'high'
   /** 提示音音色；为空跟随全局 */
   soundPreset?: SoundPreset
+  /** 语音内容；为空自动匹配，off 表示不播放 */
+  voiceClip?: VoiceClipChoice
   /** 严格模式：弹幕不可忽略，只能完成或贪睡 */
   strict?: boolean
 }
@@ -51,6 +57,8 @@ export interface ScheduleItem {
   priority?: 'high'
   /** 提示音音色；为空跟随全局 */
   soundPreset?: SoundPreset
+  /** 语音内容；为空自动匹配，off 表示不播放 */
+  voiceClip?: VoiceClipChoice
   /** 忽略安静时段（如 23:00 睡前提醒落在安静时段内） */
   ignoreQuiet: boolean
 }
@@ -146,6 +154,14 @@ export interface Config {
   audioFileName: string
   /** 全局合成音色（audioMode 为 synth 时生效） */
   soundPreset: SoundPreset
+  /** 是否在提示音后播放预生成语音 */
+  voiceEnabled: boolean
+  /** 语音包标识，例如 softnotify-zh-calm */
+  voicePack: string
+  /** 语音音量 0-1 */
+  voiceVolume: number
+  /** 提示音结束后到语音开始前的间隔（毫秒） */
+  voiceGapMs: number
 }
 
 export interface ReminderPayload {
@@ -162,6 +178,12 @@ export interface ReminderPayload {
   priority?: 'high'
   /** 提示音音色（提醒项单独配置，空则全局） */
   soundPreset?: SoundPreset
+  /** 预生成语音片段标识，由提醒类型映射而来 */
+  voiceClipId?: string
+  /** 语音播放音量（0-1） */
+  voiceVolume?: number
+  /** 提示音与语音之间的间隔（毫秒） */
+  voiceGapMs?: number
   /** 严格模式：不显示「忽略」按钮 */
   strict?: boolean
   /** 逐级升级等级（≥2 时弹幕加码） */

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Clock3, Flag, Pencil, Play, Target, Trash2 } from 'lucide-react'
-import type { ReminderItem, SoundPreset } from '@shared/types'
+import type { ReminderItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { REMINDER_PRESETS } from '@shared/templates'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
 import { EditorRow, EditorSection, EditorSheet } from '@/components/editor-sheet'
@@ -14,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Wheel } from '@/components/ui/wheel'
 import { cn } from '@/lib/utils'
 import { SOUND_PRESETS } from '../audio/chime'
+import { VOICE_CLIP_OPTIONS } from '../audio/voice-options'
 import { newId } from './util'
 
 const INTERVAL_PRESETS: Array<{ value: number; label: string }> = [
@@ -300,6 +301,17 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
             <SelectContent>
               <SelectItem value="global">跟随全局</SelectItem>
               {SOUND_PRESETS.map((preset) => <SelectItem key={preset.value} value={preset.value}>{preset.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </EditorRow>
+        <EditorRow label="语音内容" hint="自动匹配会根据提醒名称和文案选择；可单独关闭这条提醒的语音">
+          <Select
+            value={item.voiceClip ?? 'auto'}
+            onValueChange={(value) => onChange({ voiceClip: value === 'auto' ? undefined : (value as VoiceClipChoice) })}
+          >
+            <SelectTrigger className="min-w-32 text-[13px]"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {VOICE_CLIP_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
             </SelectContent>
           </Select>
         </EditorRow>

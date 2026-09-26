@@ -23,9 +23,54 @@ pub struct ReminderPayload {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sound_preset: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub voice_clip_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub voice_volume: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub voice_gap_ms: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub strict: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub escalate: Option<u32>,
+}
+
+fn voice_clip_id(item_id: Option<&str>, name: Option<&str>, text: &str) -> &'static str {
+    let value = format!(
+        "{} {} {}",
+        item_id.unwrap_or_default(),
+        name.unwrap_or_default(),
+        text
+    );
+    if value.contains("水") || value.to_ascii_lowercase().contains("water") {
+        "water"
+    } else if value.contains("眼") || value.contains("屏幕") || value.contains("护眼") {
+        "eye"
+    } else if value.contains("拉伸") || value.contains("伸展") || value.contains("肩颈") {
+        "stretch"
+    } else if value.contains("姿势") || value.contains("坐直") || value.contains("站起来") {
+        "posture"
+    } else if value.contains("专注") || value.contains("番茄") {
+        "focus-complete"
+    } else if value.contains("休息结束") || value.contains("继续加油") {
+        "break-end"
+    } else if value.contains("休息") || value.contains("放松") {
+        "rest"
+    } else {
+        "generic"
+    }
+}
+
+fn resolve_voice_clip(
+    choice: Option<&str>,
+    item_id: Option<&str>,
+    name: Option<&str>,
+    text: &str,
+) -> Option<String> {
+    match choice {
+        Some("off") => None,
+        Some(clip) => Some(clip.to_string()),
+        None => Some(voice_clip_id(item_id, name, text).to_string()),
+    }
 }
 
 /** 自定义音频：file 模式且已选文件时下发绝对路径，bridge 层转 asset 协议 URL */
@@ -65,23 +110,31 @@ pub fn remind(
         name: None,
         priority: None,
         sound_preset: None,
+        voice_clip_id: None,
+        voice_volume: Some(cfg.voice_volume),
+        voice_gap_ms: Some(cfg.voice_gap_ms),
         strict: None,
         escalate: None,
     };
 
-    let (ignore_quiet, high, strict) = match cfg.find_item(item_id) {
+    let (ignore_quiet, high, strict, voice_choice) = match cfg.find_item(item_id) {
         Some(item) => {
-            let (texts, night_texts, priority, preset, strict) = item.texts();
+            let (texts, night_texts, priority, preset, voice_clip, strict) = item.texts();
             payload.text = pick_text(texts, night_texts, now);
             payload.name = Some(item.name().to_string());
             payload.priority = priority.map(|s| s.to_string());
             payload.sound_preset = preset.map(|s| s.to_string());
-            (item.ignore_quiet(), priority == Some("high"), strict)
+            (
+                item.ignore_quiet(),
+                priority == Some("high"),
+                strict,
+                voice_clip.map(str::to_owned),
+            )
         }
         None => {
             payload.text = pick_template();
             payload.item_id = None;
-            (false, false, false)
+            (false, false, false, None)
         }
     };
     if strict {
@@ -105,6 +158,15 @@ pub fn remind(
     }
     if escalate {
         payload.escalate = Some(escalate_level);
+    }
+
+    if cfg.voice_enabled {
+        payload.voice_clip_id = resolve_voice_clip(
+            voice_choice.as_deref(),
+            payload.item_id.as_deref(),
+            payload.name.as_deref(),
+            &payload.text,
+        );
     }
 
     // 节日祝福只附加在当天第一条弹幕上
@@ -161,19 +223,24 @@ pub fn remind(
 
 /// 直接广播弹幕（番茄钟结束/补打卡确认等，豁免静默规则）
 pub fn send_direct(app: &AppHandle, text: &str, sound: bool, volume: f64) {
+    let cfg = app.state::<AppState>().store.lock().unwrap().config.clone();
     let payload = ReminderPayload {
         text: text.to_string(),
         sound,
         volume,
-        audio_url: None,
+        audio_url: audio_url(app, &cfg),
         item_id: None,
         name: None,
         priority: None,
-        sound_preset: None,
+        sound_preset: Some(cfg.sound_preset.clone()),
+        voice_clip_id: cfg
+            .voice_enabled
+            .then(|| voice_clip_id(None, None, text).to_string()),
+        voice_volume: Some(cfg.voice_volume),
+        voice_gap_ms: Some(cfg.voice_gap_ms),
         strict: None,
         escalate: None,
     };
-    let cfg = app.state::<AppState>().store.lock().unwrap().config.clone();
     if crate::overlay::broadcast(app, &cfg, payload) == 0 {
         let _ = app
             .notification()
@@ -181,6 +248,42 @@ pub fn send_direct(app: &AppHandle, text: &str, sound: bool, volume: f64) {
             .title("SoftNotify")
             .body(text)
             .show();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{resolve_voice_clip, voice_clip_id};
+
+    #[test]
+    fn maps_common_voice_clips() {
+        assert_eq!(
+            voice_clip_id(Some("water"), Some("喝水"), "该提醒了"),
+            "water"
+        );
+        assert_eq!(voice_clip_id(None, None, "休息一下眼睛"), "eye");
+        assert_eq!(
+            voice_clip_id(None, None, "专注完成，休息一下"),
+            "focus-complete"
+        );
+        assert_eq!(voice_clip_id(None, None, "休息结束，继续加油"), "break-end");
+        assert_eq!(voice_clip_id(None, None, "该提醒了"), "generic");
+    }
+
+    #[test]
+    fn respects_per_item_voice_choice() {
+        assert_eq!(
+            resolve_voice_clip(Some("eye"), Some("water"), Some("喝水"), "喝口水吧"),
+            Some("eye".into())
+        );
+        assert_eq!(
+            resolve_voice_clip(Some("off"), Some("water"), Some("喝水"), "喝口水吧"),
+            None
+        );
+        assert_eq!(
+            resolve_voice_clip(None, Some("water"), Some("喝水"), "喝口水吧"),
+            Some("water".into())
+        );
     }
 }
 

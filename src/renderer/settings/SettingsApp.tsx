@@ -27,6 +27,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { playPreset, SOUND_PRESETS } from '../audio/chime'
+import { previewVoiceClip } from '../audio/voice'
 import { SectionTitle, SettingsGroup, SettingsRow } from './SettingsGroup'
 
 const REPO_URL = 'https://github.com/JudyOne1/SoftNotify'
@@ -136,6 +137,7 @@ export default function SettingsApp(): React.JSX.Element {
   const [config, setConfig] = useState<Config | null>(null)
   const [toast, setToast] = useState('')
   const [testingReminder, setTestingReminder] = useState(false)
+  const [testingVoice, setTestingVoice] = useState(false)
   const [audioNote, setAudioNote] = useState('')
   const [appVersion, setAppVersion] = useState('')
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>('idle')
@@ -261,6 +263,21 @@ export default function SettingsApp(): React.JSX.Element {
       await new Audio(`media://localhost/${config.audioFileName}`).play()
     } catch {
       setToast('提示音试听失败')
+    }
+    setTimeout(() => setToast(''), 1800)
+  }
+
+  async function previewVoice(): Promise<void> {
+    if (!config?.voiceEnabled || testingVoice) return
+    setTestingVoice(true)
+    setToast('正在试听语音提醒')
+    try {
+      await previewVoiceClip(config.voicePack, 'generic', config.voiceVolume)
+      setToast('语音试听完成')
+    } catch {
+      setToast('语音素材尚未安装或播放失败')
+    } finally {
+      setTestingVoice(false)
     }
     setTimeout(() => setToast(''), 1800)
   }
@@ -496,6 +513,46 @@ export default function SettingsApp(): React.JSX.Element {
                     </span>
                   </SettingsRow>
                 )}
+              </SettingsGroup>
+              <SettingsGroup title="语音提醒" hint="提示音播放完成后，再播放预生成的语音片段；语音默认关闭">
+                <SettingsRow label="启用语音提醒">
+                  <Switch
+                    checked={config.voiceEnabled}
+                    onCheckedChange={(v) => void patch({ voiceEnabled: v })}
+                  />
+                </SettingsRow>
+                <SettingsRow label="语音音量">
+                  <div className="w-48">
+                    <Slider
+                      value={[config.voiceVolume]}
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      disabled={!config.voiceEnabled}
+                      onValueChange={([v]) => void patch({ voiceVolume: v })}
+                    />
+                  </div>
+                </SettingsRow>
+                <SettingsRow label="语音包" hint="首个内置包：轻柔播报·简短">
+                  <span className="flex items-center gap-2">
+                    <Select
+                      value={config.voicePack}
+                      disabled={!config.voiceEnabled}
+                      onValueChange={(v) => void patch({ voicePack: v })}
+                    >
+                      <SelectTrigger className="min-w-40">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="softnotify-zh-calm">轻柔播报·简短</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Button variant="secondary" size="sm" disabled={!config.voiceEnabled || testingVoice} onClick={() => void previewVoice()}>
+                      <Play />
+                      {testingVoice ? '播放中' : '试听'}
+                    </Button>
+                  </span>
+                </SettingsRow>
               </SettingsGroup>
               <SettingsGroup title="通知行为">
                 <SettingsRow label="重要提醒系统通知" hint="标为重要的提醒同时发送 Windows 通知">

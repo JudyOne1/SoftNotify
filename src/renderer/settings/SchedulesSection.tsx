@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, Flag, Pencil, Play, Repeat2, Target, Trash2 } from 'lucide-react'
-import type { ScheduleItem, SoundPreset } from '@shared/types'
+import type { ScheduleItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { SCHEDULE_PRESETS } from '@shared/templates'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
 import { EditorRow, EditorSection, EditorSheet } from '@/components/editor-sheet'
@@ -13,6 +13,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { SOUND_PRESETS } from '../audio/chime'
+import { VOICE_CLIP_OPTIONS } from '../audio/voice-options'
 import { newId, timeIso, todayIso } from './util'
 
 const WEEKDAYS = [
@@ -296,6 +297,17 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
             <SelectContent>
               <SelectItem value="global">跟随全局</SelectItem>
               {SOUND_PRESETS.map((preset) => <SelectItem key={preset.value} value={preset.value}>{preset.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </EditorRow>
+        <EditorRow label="语音内容" hint="自动匹配会根据日程名称和文案选择；可单独关闭这条日程的语音">
+          <Select
+            value={item.voiceClip ?? 'auto'}
+            onValueChange={(value) => onChange({ voiceClip: value === 'auto' ? undefined : (value as VoiceClipChoice) })}
+          >
+            <SelectTrigger className="min-w-32 text-[13px]"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {VOICE_CLIP_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
             </SelectContent>
           </Select>
         </EditorRow>
