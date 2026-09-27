@@ -8,16 +8,23 @@ interface Params {
   config: Config | null
   setConfig: (next: Config) => void
   show: (text: string, kind?: ToastKind) => void
+  /** 标记"本窗口发起的写"，让并发检测不把自家广播当成外部改动 */
+  write: <T>(op: () => Promise<T>) => Promise<T>
 }
 
 /** 设置窗口的全部异步动作与反馈：保存、测试提醒、试听、选择音频、删除模式。 */
-export function useSettingsActions({ config, setConfig, show }: Params) {
+export function useSettingsActions({ config, setConfig, show, write }: Params) {
   const [testingReminder, setTestingReminder] = useState(false)
   const [testingVoice, setTestingVoice] = useState(false)
 
   async function patch(p: Partial<Config>): Promise<void> {
     try {
-      setConfig(await window.notifyAPI.setConfig(p))
+      const next = await write(() => window.notifyAPI.setConfig(p))
+      setConfig(next)
+      if (p.autostart !== undefined && next.autostart !== p.autostart) {
+        show('系统没有接受自启设置，请在「系统设置 ▸ 通用 ▸ 登录项」里手动开启', 'error')
+        return
+      }
       show('已保存')
     } catch {
       show('保存失败，请重试', 'error')

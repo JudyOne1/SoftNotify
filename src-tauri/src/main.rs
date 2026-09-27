@@ -28,31 +28,43 @@ use state::AppState;
 /// 配置变更后的统一收尾：同步调度器 + 广播前端 + 刷新托盘
 pub fn apply_config_change(app: &tauri::AppHandle) {
     let state: State<AppState> = app.state();
-    let (reminders, schedules, cfg) = {
+    let (mut cfg, reminders, schedules) = {
         let st = state.store.lock().unwrap();
-        (st.config.reminders.clone(), st.config.schedules.clone(), st.config.clone())
+        (
+            st.config.clone(),
+            st.config.reminders.clone(),
+            st.config.schedules.clone(),
+        )
     };
     if let Some(s) = state.scheduler.lock().unwrap().as_ref() {
         s.sync(scheduler::SyncData { reminders, schedules });
         s.set_missed_policy(&cfg.missed_policy);
     }
     state.pomodoro.set_auto_loop(cfg.pomodoro_auto_loop);
-    apply_autostart(app, cfg.autostart);
+    let actual_autostart = apply_autostart(app, cfg.autostart);
+    if actual_autostart != cfg.autostart {
+        // 系统没接受就别把「已开启」广播出去，否则界面和现实长期不一致
+        cfg.autostart = actual_autostart;
+        let mut st = state.store.lock().unwrap();
+        st.config.autostart = actual_autostart;
+        st.save();
+    }
     drop(state);
     let _ = app.emit("config:changed", cfg);
     tray::refresh_tray(app);
 }
 
 /// 开机自启（移植自 Electron autostart.ts 的 setLoginItemSettings）
-fn apply_autostart(app: &tauri::AppHandle, enable: bool) {
+fn apply_autostart(app: &tauri::AppHandle, enable: bool) -> bool {
     use tauri_plugin_autostart::ManagerExt;
     let m = app.autolaunch();
-    let enabled = m.is_enabled().unwrap_or(false);
-    if enable && !enabled {
+    if enable {
         let _ = m.enable();
-    } else if !enable && enabled {
+    } else {
         let _ = m.disable();
     }
+    // enable() 在权限被拒或企业管控下不报错但也不生效，只能回读系统实际状态
+    m.is_enabled().unwrap_or(false)
 }
 
 /// 临时暂停到期后清理状态并刷新所有窗口与托盘。

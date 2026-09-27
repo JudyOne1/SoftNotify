@@ -106,7 +106,19 @@ export default function SettingsApp(): React.JSX.Element {
   const { toast, show } = useToast()
   const pomodoro = usePomodoroState()
   const mainRef = useRef<HTMLElement>(null)
-  const actions = useSettingsActions({ config, setConfig, show })
+  const [externalChange, setExternalChange] = useState(false)
+  /** 本窗口自己发起的写请求数；用于区分 config:changed 是别人改的还是自己改的 */
+  const inflight = useRef(0)
+
+  /** 包一层：写请求在飞期间收到的 config 广播算自己，飞完之后再收到的算别处 */
+  const write = useCallback(<T,>(op: () => Promise<T>): Promise<T> => {
+    inflight.current += 1
+    return op().finally(() => {
+      inflight.current -= 1
+    })
+  }, [])
+
+  const actions = useSettingsActions({ config, setConfig, show, write })
 
   const { group, leaf: current } = findLeaf(leaf)
 
@@ -136,6 +148,7 @@ export default function SettingsApp(): React.JSX.Element {
       if (next) setLeaf(next)
     })
     const offConfig = window.notifyAPI.onConfigChanged((next) => {
+      if (inflight.current === 0) setExternalChange(true)
       setConfig(next)
       refreshStatus()
     })
@@ -235,7 +248,7 @@ export default function SettingsApp(): React.JSX.Element {
               if (profile) {
                 show(`已切到「${profile.name}」· ${describeDelta(toRefs(cfg.reminders, cfg.schedules), profile)}`, 'info')
               }
-              void window.notifyAPI.applyProfile(id).then(setConfig)
+              void write(() => window.notifyAPI.applyProfile(id)).then(setConfig)
             }}
             onTestReminder={() => void actions.testReminder()}
           />
@@ -265,12 +278,12 @@ export default function SettingsApp(): React.JSX.Element {
             activeProfile={cfg.activeProfile}
             reminders={cfg.reminders}
             schedules={cfg.schedules}
-            onApply={(id) => void window.notifyAPI.applyProfile(id).then(setConfig)}
-            onClear={() => void window.notifyAPI.clearProfile().then(setConfig)}
-            onEnableAll={() => void window.notifyAPI.enableAllReminders().then(setConfig)}
-            onSave={(name) => void window.notifyAPI.saveProfile(name).then(setConfig)}
+            onApply={(id) => void write(() => window.notifyAPI.applyProfile(id)).then(setConfig)}
+            onClear={() => void write(() => window.notifyAPI.clearProfile()).then(setConfig)}
+            onEnableAll={() => void write(() => window.notifyAPI.enableAllReminders()).then(setConfig)}
+            onSave={(name) => void write(() => window.notifyAPI.saveProfile(name)).then(setConfig)}
             onDelete={(id) => void actions.deleteProfile(id)}
-            onUpdateItems={(id, itemIds) => void window.notifyAPI.updateProfileItems(id, itemIds).then(setConfig)}
+            onUpdateItems={(id, itemIds) => void write(() => window.notifyAPI.updateProfileItems(id, itemIds)).then(setConfig)}
           />
         )
       case 'sound':
@@ -375,6 +388,19 @@ export default function SettingsApp(): React.JSX.Element {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {pomodoro.state?.active && <FocusStatusBar state={pomodoro.state} onStop={() => void pomodoro.stop()} />}
+        {externalChange && (
+          <div
+            role="status"
+            className="flex shrink-0 items-center gap-3 border-b border-border bg-warning/10 px-6 py-2 text-note text-warning"
+          >
+            <span className="min-w-0 flex-1">
+              设置刚刚在别处改动过（比如托盘面板）。如果这里有开着没关的编辑面板，建议先关掉重开，免得保存时盖掉那一次改动。
+            </span>
+            <Button variant="ghost" size="sm" onClick={() => setExternalChange(false)}>
+              知道了
+            </Button>
+          </div>
+        )}
         <main ref={mainRef} id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto outline-none">
           <div data-testid="settings-content" className="w-full px-6 pt-5 pb-6 lg:px-8">
             <div key={leaf} className="settings-section-enter">

@@ -56,6 +56,7 @@ const baseConfig: Config = {
 let config: Config = baseConfig
 let pomodoro: TrayPanelSnapshot['pomodoro'] = { active: false, phase: null, remainingMs: 0 }
 const reminderListeners = new Set<(payload: ReminderPayload) => void>()
+const configListeners = new Set<(c: Config) => void>()
 
 function stats(): StatsSummary {
   const perDay: Array<{ date: string; count: number }> = []
@@ -98,6 +99,8 @@ const mock = {
   setConfig: async (patch: Partial<Config>): Promise<Config> => {
     if (q.get('fail') === 'config') return Promise.reject(new Error('io'))
     config = { ...config, ...patch }
+    // 模拟系统拒绝自启：请求写进去了，回读时又变回 false
+    if (q.get('fail') === 'autostart' && patch.autostart) config = { ...config, autostart: false }
     return config
   },
   testReminder: async (): Promise<{ overlayDelivered: boolean }> => ({ overlayDelivered: true }),
@@ -190,7 +193,10 @@ const mock = {
     onReady?.()
     return () => reminderListeners.delete(callback)
   },
-  onConfigChanged: (_cb: (c: Config) => void) => () => undefined,
+  onConfigChanged: (cb: (c: Config) => void) => {
+    configListeners.add(cb)
+    return () => configListeners.delete(cb)
+  },
   onOverlayHover: (_cb: (id: number | null) => void) => () => undefined
 }
 
@@ -238,3 +244,8 @@ if (q.get('mode')) config = { ...config, themeMode: q.get('mode') as Config['the
 if (q.get('fail') === 'displays') config = { ...config, displayMode: 'custom' }
 
 window.notifyAPI = mock as unknown as typeof window.notifyAPI
+/** 预览专用：模拟「别的窗口改了设置」，用来验证并发提示 */
+;(window as unknown as Record<string, unknown>).__broadcastConfig = (patch: Partial<Config>): void => {
+  config = { ...config, ...patch }
+  configListeners.forEach((cb) => cb(config))
+}
