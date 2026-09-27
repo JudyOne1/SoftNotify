@@ -143,7 +143,7 @@ export default function TrayPanelApp(): React.JSX.Element {
   const toggle = (next: Panel): void => setPanel((current) => (current === next ? 'status' : next))
 
   return (
-    <div className="relative flex h-screen select-none flex-col overflow-hidden bg-background text-foreground">
+    <div className="anim-panel-in relative flex h-screen select-none flex-col overflow-hidden bg-background text-foreground">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3.5">
         <span className="flex size-6 items-center justify-center rounded-md bg-primary/12 text-primary">
           <BellRing className="size-3.5" />
@@ -263,7 +263,7 @@ export default function TrayPanelApp(): React.JSX.Element {
             <div className="min-w-0 px-3.5 py-2.5">
               <div className="mb-1 text-[11px] text-muted-foreground">今日 {today.checkins} 次打卡</div>
               <div className="h-1 overflow-hidden rounded-full bg-muted">
-                <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${progress}%` }} />
+                <div className="h-full rounded-full bg-primary transition-[width] duration-[400ms] ease-[var(--ease-signature)]" style={{ width: `${progress}%` }} />
               </div>
               <div className="mt-1 text-[10px] text-muted-foreground">
                 {today.goalItems > 0

@@ -31,7 +31,7 @@ function CreateMenu<T extends string | number>({
         <PopoverPrimitive.Content
           align="end"
           sideOffset={6}
-          className="z-50 w-56 rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-[var(--neu-raised)]"
+          className="anim-pop-in z-50 w-56 rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-[var(--neu-raised)]"
         >
           {options.map((option) => (
             <PopoverPrimitive.Close key={option.value} asChild>

@@ -112,7 +112,7 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
                 )}
               </span>
               <div className="h-1.5 w-28 flex-none overflow-hidden rounded-full bg-muted">
-                <div className={cn('h-full rounded-full transition-[width]', pct >= 100 ? 'bg-success' : 'bg-primary')} style={{ width: `${pct}%` }} />
+                <div className={cn('h-full rounded-full transition-[width] duration-[400ms] ease-[var(--ease-signature)]', pct >= 100 ? 'bg-success' : 'bg-primary')} style={{ width: `${pct}%` }} />
               </div>
               <span className={cn('w-10 flex-none text-right text-xs tabular-nums', pct >= 100 ? 'text-success' : 'text-muted-foreground')}>
                 {done}/{r.dailyGoal}

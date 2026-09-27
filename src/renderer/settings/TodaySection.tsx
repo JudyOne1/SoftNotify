@@ -161,7 +161,7 @@ export default function TodaySection({
                       align="end"
                       side="bottom"
                       sideOffset={8}
-                      className="z-50 w-52 rounded-lg border border-border bg-popover p-1.5 shadow-[var(--neu-raised)]"
+                      className="anim-pop-in z-50 w-52 rounded-lg border border-border bg-popover p-1.5 shadow-[var(--neu-raised)]"
                     >
                       {pauseActive ? (
                         <PopoverPrimitive.Close asChild>
@@ -325,7 +325,7 @@ export default function TodaySection({
                         {item.priority === 'high' && <Flag className="size-3 flex-none text-warning" aria-label="重要提醒" />}
                         <div className="h-1.5 w-24 flex-none overflow-hidden rounded-full bg-muted">
                           <div
-                            className={cn('h-full rounded-full transition-[width]', reached ? 'bg-success' : 'bg-primary')}
+                            className={cn('h-full rounded-full transition-[width] duration-[400ms] ease-[var(--ease-signature)]', reached ? 'bg-success' : 'bg-primary')}
                             style={{ width: `${Math.min(100, Math.round((done / goal) * 100))}%` }}
                           />
                         </div>

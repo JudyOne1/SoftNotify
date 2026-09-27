@@ -73,7 +73,7 @@ html.overlay-document #root {
   color: #e6e9f0;
   line-height: 1;
   text-shadow: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  transition: border-color 0.15s var(--ease-signature), box-shadow 0.15s var(--ease-signature);
 }
 
 .danmaku-capsule:hover,
@@ -126,6 +126,12 @@ html.overlay-document #root {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 10px rgba(0, 0, 0, 0.35);
 }
 
+/* 弹幕是唯一主动闯入视野的元素，hover 只淡入，不做缩放与位移 */
+@keyframes dm-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 /* 打卡按钮：悬停时追加在胶囊右侧，不遮挡提醒文案 */
 .dm-actions {
   display: none;
@@ -140,6 +146,7 @@ html.overlay-document #root {
 .danmaku-wrap:hover .dm-actions,
 .danmaku-wrap.danmaku-hover .dm-actions {
   display: inline-flex;
+  animation: dm-fade 140ms var(--ease-signature) both;
 }
 
 .dm-btn {
@@ -167,7 +174,7 @@ html.overlay-document #root {
 }
 
 .danmaku-wrap.is-completing .danmaku {
-  animation: dm-complete 220ms ease-out forwards;
+  animation: dm-complete 280ms var(--ease-signature) forwards;
 }
 
 @keyframes dm-complete {
@@ -186,13 +193,20 @@ html.overlay-document #root {
   }
 }
 
+/* 降低动效：去掉缩放与位移，只保留淡入淡出；飘行本身是功能，不受影响 */
 @media (prefers-reduced-motion: reduce) {
   .danmaku-capsule,
   .dm-actions {
     transition-duration: 1ms !important;
   }
 
+  .danmaku-wrap:hover .dm-actions,
+  .danmaku-wrap.danmaku-hover .dm-actions {
+    animation: none;
+  }
+
   .danmaku-wrap.is-completing .danmaku {
     animation-duration: 1ms !important;
+    transform: none !important;
   }
 }

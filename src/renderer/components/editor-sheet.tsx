@@ -20,6 +20,17 @@ function EditorSheet({ open, title, description, onClose, children }: EditorShee
   const panelRef = React.useRef<HTMLElement>(null)
   const onCloseRef = React.useRef(onClose)
   onCloseRef.current = onClose
+  const [closing, setClosing] = React.useState(false)
+  const SHEET_EXIT_MS = 320
+
+  /** 先播完退场动画再真正卸载 */
+  const requestClose = React.useCallback(() => {
+    setClosing((already) => {
+      if (already) return already
+      window.setTimeout(() => onCloseRef.current(), SHEET_EXIT_MS)
+      return true
+    })
+  }, [])
 
   React.useEffect(() => {
     if (!open) return
@@ -33,7 +44,7 @@ function EditorSheet({ open, title, description, onClose, children }: EditorShee
       if (event.key === 'Escape') {
         if (event.target instanceof Element && !panelRef.current?.contains(event.target)) return
         event.preventDefault()
-        onCloseRef.current()
+        requestClose()
         return
       }
       if (event.key !== 'Tab' || !panelRef.current) return
@@ -68,10 +79,10 @@ function EditorSheet({ open, title, description, onClose, children }: EditorShee
   return createPortal(
     <div className="fixed inset-0 z-40">
       <div
-        className="absolute inset-0 bg-black/45 backdrop-blur-[1px]"
+        className="anim-overlay-in absolute inset-0 bg-black/45 backdrop-blur-[1px]"
         aria-hidden="true"
         onMouseDown={(event) => {
-          if (event.target === event.currentTarget) onClose()
+          if (event.target === event.currentTarget) requestClose()
         }}
       />
       <section
@@ -80,7 +91,10 @@ function EditorSheet({ open, title, description, onClose, children }: EditorShee
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="absolute inset-y-0 right-0 flex w-[440px] max-w-full flex-col border-l border-border bg-background shadow-[-16px_0_40px_rgba(0,0,0,0.28)] outline-none max-sm:w-full max-sm:border-l-0"
+        className={cn(
+          'absolute inset-y-0 right-0 flex w-[440px] max-w-full flex-col border-l border-border bg-background shadow-[-16px_0_40px_rgba(0,0,0,0.28)] outline-none max-sm:w-full max-sm:border-l-0',
+          closing ? 'anim-sheet-out' : 'anim-sheet-in'
+        )}
       >
         <header className="flex min-h-16 shrink-0 items-center gap-3 border-b border-border px-5 py-3">
           <div className="min-w-0 flex-1">
@@ -88,7 +102,7 @@ function EditorSheet({ open, title, description, onClose, children }: EditorShee
             {description && <p className="mt-0.5 truncate text-xs text-muted-foreground">{description}</p>}
           </div>
           <Tooltip label="关闭编辑面板">
-            <Button variant="ghost" size="icon" title="关闭" aria-label="关闭编辑面板" onClick={onClose}>
+            <Button variant="ghost" size="icon" title="关闭" aria-label="关闭编辑面板" onClick={requestClose}>
               <X />
             </Button>
           </Tooltip>
@@ -98,7 +112,7 @@ function EditorSheet({ open, title, description, onClose, children }: EditorShee
         </div>
         <footer className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-t border-border px-5 py-2.5">
           <span className="text-xs text-muted-foreground">修改会自动保存</span>
-          <Button variant="default" size="sm" onClick={onClose}>完成</Button>
+          <Button variant="default" size="sm" onClick={requestClose}>完成</Button>
         </footer>
       </section>
     </div>,

@@ -325,14 +325,15 @@ export default function SettingsApp(): React.JSX.Element {
               </button>
               {expanded && (
                 <div className="mt-0.5 flex flex-col gap-px pl-2.5">
-                  {item.leaves.map((child) => (
+                  {item.leaves.map((child, childIndex) => (
                     <button
                       key={child.key}
                       type="button"
+                      style={{ animationDelay: `${childIndex * 24}ms` }}
                       onClick={() => setLeaf(child.key)}
                       aria-current={child.key === leaf ? 'page' : undefined}
                       className={cn(
-                        'relative h-8 cursor-pointer rounded-md pl-4 pr-2 text-left text-[13px] transition-colors before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full',
+                        'anim-nav-item relative h-8 cursor-pointer rounded-md pl-4 pr-2 text-left text-[13px] transition-colors before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full',
                         child.key === leaf
                           ? 'bg-primary/10 font-medium text-primary before:bg-primary'
                           : 'text-muted-foreground before:bg-transparent hover:bg-accent hover:text-foreground'

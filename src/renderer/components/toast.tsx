@@ -6,7 +6,10 @@ export type ToastKind = 'success' | 'info' | 'error'
 export interface ToastMessage {
   text: string
   kind: ToastKind
+  leaving?: boolean
 }
+
+const LEAVE_MS = 180
 
 const DURATION: Record<ToastKind, number> = { success: 1400, info: 1800, error: 3200 }
 
@@ -17,14 +20,22 @@ export function useToast(): {
 } {
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const timer = useRef<number | undefined>(undefined)
+  const leaveTimer = useRef<number | undefined>(undefined)
 
   const show = useCallback((text: string, kind: ToastKind = 'success'): void => {
     window.clearTimeout(timer.current)
+    window.clearTimeout(leaveTimer.current)
     setToast({ text, kind })
-    timer.current = window.setTimeout(() => setToast(null), DURATION[kind])
+    timer.current = window.setTimeout(() => {
+      setToast((current) => (current ? { ...current, leaving: true } : current))
+      leaveTimer.current = window.setTimeout(() => setToast(null), LEAVE_MS)
+    }, DURATION[kind])
   }, [])
 
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  useEffect(() => () => {
+    window.clearTimeout(timer.current)
+    window.clearTimeout(leaveTimer.current)
+  }, [])
 
   return { toast, show }
 }
@@ -43,7 +54,8 @@ export function Toast({
       role="status"
       aria-live="polite"
       className={cn(
-        'toast-enter z-50 flex items-center gap-2 rounded-lg border border-border bg-popover text-[13px] shadow-[var(--neu-raised)]',
+        'z-50 flex items-center gap-2 rounded-lg border border-border bg-popover text-[13px] shadow-[var(--neu-raised)]',
+        toast.leaving ? 'toast-leave anim-toast-out' : 'toast-enter',
         position === 'top-right' && 'fixed top-3.5 right-4 px-3 py-2',
         position === 'bottom-bar' && 'pointer-events-none absolute right-3 bottom-12 left-3 px-3 py-2 text-center text-xs',
         toast.kind === 'error' && 'border-destructive/40'

@@ -40,6 +40,13 @@
   --input: #141923;
   --ring: #7aa2ff;
   --radius: 0.625rem;
+  /* ============ 动效令牌：Premium 调性，零回弹 ============ */
+  --dur-quick: 150ms;
+  --dur-standard: 280ms;
+  --dur-slow: 480ms;
+  --ease-signature: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-entrance: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
 
   /* 兼容现有类名：双向拟物阴影改为单向投影与细描边。 */
   --neu-light: rgba(255, 255, 255, 0.04);
@@ -150,6 +157,54 @@
   }
 }
 
+
+/* ============ 动效：入场范式 = 淡入 + 短距位移，落点缓出，全程零回弹 ============ */
+@keyframes overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes sheet-out {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(24px); }
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes nav-item-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes toast-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-6px); }
+}
+
+.anim-overlay-in { animation: overlay-in 200ms var(--ease-entrance) both; }
+.anim-sheet-in { animation: sheet-in var(--dur-slow) var(--ease-entrance) both; }
+.anim-sheet-out { animation: sheet-out 320ms var(--ease-exit) both; }
+.anim-pop-in { animation: pop-in 200ms var(--ease-entrance) both; }
+.anim-rise-in { animation: rise-in var(--dur-standard) var(--ease-entrance) both; }
+.anim-nav-item { animation: nav-item-in 220ms var(--ease-signature) both; }
+.anim-toast-out { animation: toast-out 180ms var(--ease-exit) both; }
+
+/* 紧跟鼠标点击，必须快于 200ms 才不觉得卡 —— Premium 时长档的有意例外 */
+.anim-panel-in { animation: rise-in 200ms var(--ease-entrance) both; }
+
 /* ============ 滚动条（全窗口统一，替代系统默认的突兀白条） ============ */
 * {
   scrollbar-width: thin;
@@ -231,7 +286,7 @@ body.native-material {
 
 /* 设置分区切换与反馈提示：短、轻，避免打断连续操作。 */
 .settings-section-enter {
-  animation: settings-section-in 180ms ease-out both;
+  animation: settings-section-in var(--dur-standard) var(--ease-entrance) both;
 }
 
 @keyframes settings-section-in {
@@ -246,7 +301,7 @@ body.native-material {
 }
 
 .toast-enter {
-  animation: toast-in 180ms ease-out both;
+  animation: toast-in var(--dur-standard) var(--ease-entrance) both;
 }
 
 .ui-tooltip-content {
@@ -269,19 +324,29 @@ body.native-material {
   }
 }
 
+/* 降低动效：去掉位移与缩放，只保留 opacity，状态变化仍然可辨 */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
+    animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+    animation-delay: 0ms !important;
   }
 
+  .anim-sheet-in,
+  .anim-sheet-out,
+  .anim-pop-in,
+  .anim-rise-in,
+  .anim-nav-item,
+  .anim-toast-out,
   .settings-section-enter,
-  .toast-enter {
-    animation-duration: 1ms !important;
+  .toast-enter,
+  .toast-leave {
+    transform: none !important;
   }
 }
 
