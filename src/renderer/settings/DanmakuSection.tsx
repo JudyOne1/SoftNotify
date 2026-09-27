@@ -152,7 +152,7 @@ export default function DanmakuSection({
           </Select>
         </SettingsRow>
         {config.displayMode === 'custom' && (
-          <div className="flex flex-wrap gap-2 py-3">
+          <div className="flex max-h-40 flex-wrap content-start gap-2 overflow-y-auto py-3">
             {(displays ?? []).map((item) => {
               const on = config.customDisplays.includes(item.index)
               return (

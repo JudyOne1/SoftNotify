@@ -98,7 +98,10 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
 
       <div className="overflow-x-auto rounded-lg bg-card p-4 shadow-[var(--neu-raised)]">
         {stats ? (
-          <ActivityCalendar
+          /* 53 周网格固定约 440px：不给 min-width 的话窄窗口下 SVG 直接被容器裁掉，
+             容器又因为子元素宽度 100% 而报不出 overflow，后几个月既看不见也滚不到 */
+          <div className="min-w-[440px]">
+            <ActivityCalendar
             data={calendar}
             theme={{
               light: ['#e3e6ec', '#c6e9fb', '#7dd3fc', '#38bdf8', '#0284c7'],
@@ -115,7 +118,8 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
               weekdays: ['日', '一', '二', '三', '四', '五', '六'],
               legend: { less: '少', more: '多' }
             }}
-          />
+            />
+          </div>
         ) : statsFailed ? (
           <ErrorBlock text="统计数据读取失败，重试即可恢复" onRetry={load} className="py-3" />
         ) : (
@@ -125,6 +129,11 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
             ))}
             <div className="pt-3 text-center text-xs text-muted-foreground">正在读取最近 365 天…</div>
           </div>
+        )}
+        {stats && calendar.every((d) => d.count === 0) && (
+          <p className="pt-2 text-center text-note text-muted-foreground">
+            {metric === 'checkins' ? '最近 365 天还没有打卡记录' : '最近 365 天还没有活跃时长记录'}
+          </p>
         )}
       </div>
 

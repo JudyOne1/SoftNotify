@@ -19,6 +19,7 @@ export default function SoundSection({
   actions: SettingsActions
 }): React.JSX.Element {
   const [audioMissing, setAudioMissing] = useState(false)
+  const knownPack = config.voicePack === 'softnotify-zh-calm'
   useEffect(() => {
     if (config.audioMode !== 'file' || !config.audioFileName) {
       setAudioMissing(false)
@@ -121,13 +122,18 @@ export default function SoundSection({
             onCommit={(v) => void actions.patch({ voiceVolume: v })}
           />
         </SettingsRow>
-        <SettingsRow label="语音包" hint="首个内置包：轻柔播报·简短">
+        <SettingsRow
+          label="语音包"
+          hint={knownPack ? '首个内置包：轻柔播报·简短' : `配置里的语音包 ${config.voicePack} 未安装，提醒会只播提示音`}
+        >
           <Select value={config.voicePack} disabled={!config.voiceEnabled} onValueChange={(v) => void actions.patch({ voicePack: v })}>
             <SelectTrigger className="min-w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="softnotify-zh-calm">轻柔播报·简短</SelectItem>
+              {/* 配置里存着别的 id 时不能显示成空白，也不能假装选中了内置包 */}
+              {!knownPack && <SelectItem value={config.voicePack}>未安装 · {config.voicePack}</SelectItem>}
             </SelectContent>
           </Select>
           <Button
