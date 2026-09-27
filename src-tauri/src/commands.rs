@@ -45,6 +45,31 @@ pub fn notify_test(app: AppHandle, state: State<AppState>, item_id: Option<Strin
     json!({ "overlayDelivered": delivered > 0 })
 }
 
+/// 无条件发一条系统通知：macOS 首次调用会触发授权框，也是用户验证权限的唯一办法。
+/// 桌面端拿不到真实权限状态（插件 permission_state 在 desktop 恒返回 Granted），所以只能试。
+#[tauri::command]
+pub fn notify_system_test(app: AppHandle) {
+    use tauri_plugin_notification::NotificationExt;
+    let _ = app
+        .notification()
+        .builder()
+        .title("SoftNotify · 测试系统通知")
+        .body("看到这条说明系统通知可用；没看到请检查系统设置里的通知权限")
+        .show();
+}
+
+#[tauri::command]
+pub fn open_notification_settings() {
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open")
+        .arg("x-apple.systempreferences:com.apple.preference.notifications")
+        .spawn();
+    #[cfg(target_os = "windows")]
+    let _ = std::process::Command::new("explorer")
+        .arg("ms-settings:notifications")
+        .spawn();
+}
+
 #[tauri::command]
 pub fn remind_next(state: State<AppState>, item_id: String) -> Option<i64> {
     let mirror = state.next_mirror.lock().unwrap();

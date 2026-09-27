@@ -131,6 +131,18 @@ export default function SoundSection({
             onCheckedChange={(v) => void actions.patch({ highPriorityNotify: v })}
           />
         </SettingsRow>
+        <SettingsRow
+          label="系统通知权限"
+          hint="弹幕被拦截时靠它兜底。macOS 第一次发送会弹出授权框；没弹或此前拒绝了，可在系统设置里改"
+        >
+          <Button variant="secondary" size="sm" onClick={() => void window.notifyAPI.testSystemNotification()}>
+            <BellRing />
+            发一条测试通知
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => void window.notifyAPI.openNotificationSettings()}>
+            打开系统设置
+          </Button>
+        </SettingsRow>
         <SettingsRow label="测试提醒" hint="立即触发一次提醒，检查弹幕与声音">
           <Button variant="secondary" size="sm" disabled={actions.testingReminder} onClick={() => void actions.testReminder()}>
             <BellRing />

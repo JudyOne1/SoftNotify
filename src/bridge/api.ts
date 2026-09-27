@@ -30,6 +30,9 @@ export const api = {
   getConfig: (): Promise<Config> => invoke('config_get'),
   setConfig: (patch: Partial<Config>): Promise<Config> => invoke('config_set', { patch }),
   testReminder: (itemId?: string): Promise<{ overlayDelivered: boolean }> => invoke('notify_test', { itemId }),
+  /** 桌面端无法读取真实通知权限，只能发一条让用户自己确认 */
+  testSystemNotification: (): Promise<void> => invoke('notify_system_test'),
+  openNotificationSettings: (): Promise<void> => invoke('open_notification_settings'),
   nextFireFor: (itemId: string): Promise<number | null> => invoke('remind_next', { itemId }),
   chooseAudio: (): Promise<AudioChoiceResult> => invoke('audio_choose'),
   applyProfile: (id: string): Promise<Config> => invoke('profile_apply', { id }),

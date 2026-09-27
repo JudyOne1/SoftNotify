@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlarmClock,
+  BellOff,
   BellRing,
   Check,
   ChevronLeft,
@@ -152,6 +153,8 @@ export default function TrayPanelApp(): React.JSX.Element {
   const memberTotal = activeProfile
     ? memberCount(toRefs(config.reminders, config.schedules), activeProfile.itemIds)
     : 0
+  /** 弹幕窗口被拦截时后端回退系统通知；这里把「没能飘出来」的事实告诉用户 */
+  const downgraded = recent.filter((entry) => entry.result === 'system' || entry.result === 'direct').length
   const { status, pomodoro, today } = snapshot
   const tone = statusTone(status.kind)
   const pauseActive = config.paused || Boolean(config.pausedUntil && config.pausedUntil > Date.now())
@@ -201,6 +204,13 @@ export default function TrayPanelApp(): React.JSX.Element {
             </Button>
           )}
         </section>
+
+        {downgraded > 0 && (
+          <section className="flex shrink-0 items-center gap-2 border-b border-border bg-warning/10 px-3.5 py-1.5 text-[11px] leading-tight text-warning">
+            <BellOff className="size-3.5 flex-none" aria-hidden="true" />
+            <span className="min-w-0 flex-1">最近 {downgraded} 条弹幕没能显示，已改走系统通知</span>
+          </section>
+        )}
 
         {panel === 'pause' ? (
           <section className="flex min-h-0 flex-1 flex-col border-b border-border px-2 py-2">

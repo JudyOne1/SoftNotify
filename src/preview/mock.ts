@@ -100,6 +100,8 @@ const mock = {
     return config
   },
   testReminder: async (): Promise<{ overlayDelivered: boolean }> => ({ overlayDelivered: true }),
+  testSystemNotification: async (): Promise<void> => undefined,
+  openNotificationSettings: async (): Promise<void> => undefined,
   nextFireFor: async (itemId: string): Promise<number | null> =>
     itemId === 'r3' ? now + 3 * 3_600_000 : now + 18 * 60_000,
   chooseAudio: async () => ({ canceled: true }),

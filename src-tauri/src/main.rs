@@ -127,6 +127,8 @@ fn main() {
             commands::config_get,
             commands::config_set,
             commands::notify_test,
+            commands::notify_system_test,
+            commands::open_notification_settings,
             commands::remind_next,
             commands::app_version,
             commands::ui_env,
