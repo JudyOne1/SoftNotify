@@ -96,6 +96,7 @@ function snapshot(): TrayPanelSnapshot {
 const mock = {
   getConfig: async (): Promise<Config> => config,
   setConfig: async (patch: Partial<Config>): Promise<Config> => {
+    if (q.get('fail') === 'config') return Promise.reject(new Error('io'))
     config = { ...config, ...patch }
     return config
   },

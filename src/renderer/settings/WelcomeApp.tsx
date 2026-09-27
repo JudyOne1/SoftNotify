@@ -76,11 +76,23 @@ const BUNDLES: Array<{
 export default function WelcomeApp(): React.JSX.Element {
   const [picked, setPicked] = useState('coder')
 
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState('')
+
   async function start(): Promise<void> {
+    if (busy) return
     const bundle = BUNDLES.find((b) => b.id === picked) ?? BUNDLES[0]
-    await window.notifyAPI.setConfig(bundle.build())
-    window.location.hash = '#/settings'
-    window.location.reload()
+    setBusy(true)
+    setFailed('')
+    try {
+      await window.notifyAPI.setConfig(bundle.build())
+      window.location.hash = '#/settings'
+      window.location.reload()
+    } catch {
+      // 写入失败不能照样跳到设置页：用户会以为预设已经建好
+      setFailed('没能写入配置，可能是磁盘或权限问题，可以再试一次')
+      setBusy(false)
+    }
   }
 
   function skip(): void {
@@ -115,11 +127,16 @@ export default function WelcomeApp(): React.JSX.Element {
           ))}
         </div>
         <div className="flex gap-3 pt-2">
-          <Button onClick={() => void start()}>开始使用</Button>
-          <Button variant="ghost" onClick={skip}>
+          <Button disabled={busy} onClick={() => void start()}>{busy ? '创建中…' : '开始使用'}</Button>
+          <Button variant="ghost" disabled={busy} onClick={skip}>
             跳过，自己配置
           </Button>
         </div>
+        {failed && (
+          <p role="alert" className="mt-2 text-note leading-relaxed text-destructive">
+            {failed}
+          </p>
+        )}
         <p className="mt-4 text-note leading-relaxed text-muted-foreground">
           第一次发提醒时 macOS 会询问是否允许通知——允许它即可。弹幕是主提醒方式，
           系统通知是它在被安全软件拦截时的兜底；不想授权也能用，只是那种情况下没有备份通道。

@@ -116,7 +116,7 @@ export default function TodaySection({
   const fallbackStatus: TrayPanelSnapshot['status'] = state?.active
     ? state.phase === 'break'
       ? { kind: 'break', label: '休息中', detail: '休息结束后会提醒你', resumeAt: null }
-      : { kind: 'focus', label: '专注中', detail: '其他提醒暂时静默', resumeAt: null }
+      : { kind: 'focus', label: '专注中', detail: quietNow ? `其他提醒暂时静默 · 专注结束后仍静默到 ${config.quietEnd}` : '其他提醒暂时静默', resumeAt: null }
     : pauseActive
       ? { kind: 'paused', label: '已暂停', detail: '所有自动提醒暂时停止', resumeAt: config.pausedUntil ?? null }
       : quietNow

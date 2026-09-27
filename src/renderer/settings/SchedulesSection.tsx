@@ -163,7 +163,10 @@ function ScheduleRow({ item, done, selected, divided, onChange, onEdit, onTest }
           )}
         </span>
         <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-note text-muted-foreground">
-          <span className="inline-flex items-center gap-1 tabular-nums"><CalendarDays className="size-3" />{item.date ? `${item.date} ${item.time}` : item.time}</span>
+          <span className="inline-flex min-w-0 items-center gap-1 tabular-nums" title={item.date ? `${item.date} ${item.time}` : item.time}>
+            <CalendarDays className="size-3 flex-none" />
+            <span className="truncate">{item.date ? `${item.date} ${item.time}` : item.time}</span>
+          </span>
           <span className="inline-flex items-center gap-1"><Repeat2 className="size-3" />{item.date ? '单次' : describeRepeat(item.weekdays)}</span>
           {item.dailyGoal && (
             <span className={cn('inline-flex items-center gap-1', done >= item.dailyGoal && 'text-success')}>
