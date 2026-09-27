@@ -11,11 +11,6 @@ use crate::remind::ReminderPayload;
 
 /// 每个显示器一个透明置顶穿透弹幕窗口（移植自 Electron 版 overlay.ts）
 pub fn create_overlays(app: &AppHandle) {
-    // 先转成 Accessory 再建窗：实测窗口是在哪种进程身份下建立的会影响它能否加入全屏 Space
-    #[cfg(target_os = "macos")]
-    if let Err(e) = app.set_activation_policy(tauri::ActivationPolicy::Accessory) {
-        eprintln!("[overlay] ActivationPolicy::Accessory failed, danmaku cannot cover fullscreen: {e}");
-    }
     let monitors = app.available_monitors().unwrap_or_default();
     for (i, m) in monitors.iter().enumerate() {
         spawn_overlay(app, i, &m);
@@ -72,16 +67,16 @@ fn spawn_overlay(app: &AppHandle, i: usize, m: &tauri::Monitor) {
 tauri_nspanel::tauri_panel! {
     panel!(DanmakuPanel {
         config: {
-            can_become_key_window: false,
+            can_become_key_window: true,
             is_floating_panel: true
         }
     })
 }
 
 /**
- * 弹幕要浮在别 App 的原生全屏 Space 上，实测三件事缺一不可：进程要是 Accessory、窗口要有
- * CanJoinAllSpaces|FullScreenAuxiliary 且 level 抬到 24（tao 只给 CanJoinAllSpaces 和 level 5），
- * 并且承载 WKWebView 的窗口必须是 NSPanel —— 同样的属性打在普通 NSWindow 上，webview 内容依然不进那个 Space。
+ * 弹幕要浮在别 App 的原生全屏 Space 上，实测三件事缺一不可：窗口必须是 NSPanel（同样的属性
+ * 打在普通 NSWindow 上不出现，但 NSPanel 不需要进程转 Accessory，Dock 图标得以保留）、
+ * 要有 CanJoinAllSpaces|FullScreenAuxiliary（tao 只给前者）、level 要抬到 24（tao 默认给 5）。
  */
 #[cfg(target_os = "macos")]
 fn convert_to_danmaku_panel(w: &tauri::WebviewWindow) {
@@ -91,6 +86,8 @@ fn convert_to_danmaku_panel(w: &tauri::WebviewWindow) {
         eprintln!("[overlay] to_panel failed, danmaku cannot cover native fullscreen");
         return;
     };
+    // mouse-moved 只投递给 key window，所以面板必须能成为 key window，否则 CSS :hover 永不触发
+    handle.set_accepts_mouse_moved_events(true);
     let panel = handle.as_panel();
     unsafe {
         panel.setStyleMask(panel.styleMask() | NSWindowStyleMask::NonactivatingPanel);
@@ -257,10 +254,16 @@ pub fn start_hover_polling(app: &AppHandle) {
                     .unwrap_or_default();
                 let mut hover = false;
                 if !ui.is_empty() {
-                    if let (Ok(p), Ok(s)) = (win.outer_position(), win.outer_size()) {
-                        let lx = cx - p.x;
-                        let ly = cy - p.y;
-                        if lx >= 0 && ly >= 0 && lx < s.width as i32 && ly < s.height as i32 {
+                    // 渲染层上报的是 CSS 逻辑点，而光标与窗口尺寸都是物理像素，
+                    // Retina 下必须先除以 scale_factor，否则命中区整体缩小一半。scale=1 时数值不变。
+                    if let (Ok(p), Ok(s), Ok(scale)) =
+                        (win.outer_position(), win.outer_size(), win.scale_factor())
+                    {
+                        let lx = ((cx - p.x) as f64 / scale).floor() as i32;
+                        let ly = ((cy - p.y) as f64 / scale).floor() as i32;
+                        let sw = (s.width as f64 / scale).floor() as i32;
+                        let sh = (s.height as f64 / scale).floor() as i32;
+                        if lx >= 0 && ly >= 0 && lx < sw && ly < sh {
                             hover = ui.iter().any(|r| {
                                 lx >= r.x && lx <= r.x + r.w && ly >= r.y && ly <= r.y + r.h
                             });
