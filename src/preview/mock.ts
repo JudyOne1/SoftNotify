@@ -1,0 +1,183 @@
+/* 临时 UI 预览壳：在纯浏览器里渲染真实前端组件，用于设计走查。不参与打包与发布。 */
+import type { Config, ReminderPayload, StatsSummary, TrayPanelSnapshot } from '@shared/types'
+
+const now = Date.now()
+
+const baseConfig: Config = {
+  reminders: [
+    { id: 'r1', name: '喝水', enabled: true, intervalSeconds: 3600, texts: ['起来喝口水吧'], dailyGoal: 6, priority: undefined },
+    { id: 'r2', name: '护眼', enabled: true, intervalSeconds: 2700, texts: ['看看 20 米外的地方'], dailyGoal: 8, nightTexts: ['夜深了，让眼睛休息下'] },
+    { id: 'r3', name: '拉伸', enabled: true, intervalSeconds: 5400, texts: ['活动一下肩颈'], soundPreset: 'marimba' },
+    { id: 'r4', name: '久坐提醒', enabled: false, intervalSeconds: 1800, texts: ['站起来走两步'], strict: true }
+  ],
+  schedules: [
+    { id: 's1', name: '下班打卡', enabled: true, time: '18:30', weekdays: [1, 2, 3, 4, 5], texts: ['到点了，收拾收拾下班吧'], ignoreQuiet: false, dailyGoal: 1 },
+    { id: 's2', name: '该睡觉啦', enabled: true, time: '23:00', weekdays: [], texts: ['放下手机，早点休息'], ignoreQuiet: true, priority: 'high' }
+  ],
+  profiles: [
+    { id: 'p1', name: '工作', itemIds: ['r:r1', 'r:r2', 'r:r3', 's:s1'] },
+    { id: 'p2', name: '周末', itemIds: ['r:r1', 's:s2'] }
+  ],
+  activeProfile: 'p1',
+  soundEnabled: true,
+  volume: 0.6,
+  autostart: true,
+  paused: false,
+  pausedUntil: null,
+  quietEnabled: true,
+  quietStart: '22:30',
+  quietEnd: '07:00',
+  meetingDetect: true,
+  fullscreenDetect: true,
+  pomodoroAutoLoop: false,
+  missedPolicy: 'skip',
+  theme: 'sky',
+  speedSeconds: 11,
+  danmaku: { opacity: 0.95, fontScale: 1.1, stroke: true, capsule: true },
+  festivalEnabled: true,
+  highPriorityNotify: true,
+  hoverInteraction: true,
+  escalateEnabled: true,
+  displayMode: 'all',
+  customDisplays: [0],
+  danmakuZone: 'top-half',
+  zoneStart: 0,
+  zoneEnd: 30,
+  themeMode: 'dark',
+  audioMode: 'synth',
+  audioFileName: '',
+  soundPreset: 'classic',
+  voiceEnabled: false,
+  voicePack: 'softnotify-zh-calm',
+  voiceVolume: 0.8,
+  voiceGapMs: 400
+}
+
+let config: Config = baseConfig
+let pomodoro: TrayPanelSnapshot['pomodoro'] = { active: false, phase: null, remainingMs: 0 }
+const reminderListeners = new Set<(payload: ReminderPayload) => void>()
+
+function stats(): StatsSummary {
+  const perDay: Array<{ date: string; count: number }> = []
+  for (let i = 0; i < 365; i++) {
+    const d = new Date()
+    d.setDate(d.getDate() - i)
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    perDay.push({ date: key, count: Math.max(0, Math.round(8 * Math.abs(Math.sin(i * 1.7)))) })
+  }
+  return {
+    checkinsPerDay: perDay,
+    activeMinutes: {},
+    todayByItem: { r1: 4, r2: 5, r3: 1, s1: 0, s2: 0 },
+    todayTotal: 10,
+    itemDaily: {},
+    todayFocus: 2
+  }
+}
+
+function snapshot(): TrayPanelSnapshot {
+  const focusActive = pomodoro.active
+  return {
+    status: focusActive
+      ? { kind: pomodoro.phase === 'break' ? 'break' : 'focus', label: pomodoro.phase === 'break' ? '休息中' : '专注中', detail: '其他提醒暂时静默', resumeAt: null }
+      : config.paused || (config.pausedUntil ?? 0) > Date.now()
+        ? { kind: 'paused', label: '已暂停', detail: '所有自动提醒暂时停止', resumeAt: config.pausedUntil ?? null }
+        : { kind: 'running', label: '正常运行', detail: '提醒会按计划出现', resumeAt: null },
+    next: { id: 'r1', name: '喝水', at: now + 18 * 60_000, kind: 'interval' },
+    today: { checkins: 10, goalItems: 3, goalsCompleted: 2, focusSessions: 2 },
+    pomodoro
+  }
+}
+
+const mock = {
+  getConfig: async (): Promise<Config> => config,
+  setConfig: async (patch: Partial<Config>): Promise<Config> => {
+    config = { ...config, ...patch }
+    return config
+  },
+  testReminder: async (): Promise<{ overlayDelivered: boolean }> => ({ overlayDelivered: true }),
+  nextFireFor: async (itemId: string): Promise<number | null> =>
+    itemId === 'r3' ? now + 3 * 3_600_000 : now + 18 * 60_000,
+  chooseAudio: async () => ({ canceled: true }),
+  /** 与 Rust profile_apply 一致：成员内启用、成员外停用 */
+  applyProfile: async (id: string): Promise<Config> => {
+    const target = config.profiles.find((item) => item.id === id)
+    const wanted = new Set(target?.itemIds ?? [])
+    config = {
+      ...config,
+      activeProfile: id,
+      reminders: config.reminders.map((item) => ({ ...item, enabled: wanted.has(`r:${item.id}`) })),
+      schedules: config.schedules.map((item) => ({ ...item, enabled: wanted.has(`s:${item.id}`) }))
+    }
+    return config
+  },
+  clearProfile: async (): Promise<Config> => ({ ...config, activeProfile: null }),
+  enableAllReminders: async (): Promise<Config> => config,
+  saveProfile: async (name: string): Promise<Config> => {
+    config = { ...config, profiles: [...config.profiles, { id: `p${Date.now()}`, name, itemIds: [] }] }
+    return config
+  },
+  updateProfileItems: async (id: string, itemIds: string[]): Promise<Config> => {
+    config = {
+      ...config,
+      profiles: config.profiles.map((p) => (p.id === id ? { ...p, itemIds } : p))
+    }
+    return config
+  },
+  getAppVersion: async (): Promise<string> => '0.7.1',
+  openExternal: async (): Promise<void> => undefined,
+  checkUpdate: async () => ({ status: 'up-to-date' as const }),
+  onUpdateStatus: (_cb: (s: never) => void) => () => undefined,
+  onUiNavigate: (_cb: (s: string) => void) => () => undefined,
+  getHistory: async () => [
+    { text: '起来喝口水吧', name: '喝水', at: now - 5 * 60_000, result: 'overlay' as const },
+    { text: '看看 20 米外的地方', name: '护眼', at: now - 42 * 60_000, result: 'overlay+system' as const },
+    { text: '放下手机，早点休息', name: '该睡觉啦', at: now - 26 * 3_600_000, result: 'system' as const },
+    { text: '活动一下肩颈', name: '拉伸', at: now - 30 * 3_600_000 }
+  ],
+  getUiEnv: async () => ({ nativeMaterial: false }),
+  startFocus: async (minutes: number): Promise<void> => {
+    pomodoro = { active: true, phase: 'focus', remainingMs: minutes * 60_000 }
+  },
+  stopPomodoro: async (): Promise<void> => {
+    pomodoro = { active: false, phase: null, remainingMs: 0 }
+  },
+  getPomodoroState: async () => ({ ...pomodoro, todayFocus: 2 }),
+  getDisplays: async () => [
+    { index: 0, primary: true, width: 1512, height: 982 },
+    { index: 1, primary: false, width: 1920, height: 1080 }
+  ],
+  setOverlayUiRects: (): void => undefined,
+  overlayReady: (): void => {
+    const samples: ReminderPayload[] = [
+      { text: '起来喝口水吧', sound: false, volume: 0, itemId: 'r1', name: '喝水' },
+      { text: '该睡觉啦：放下手机，早点休息', sound: false, volume: 0, itemId: 's2', name: '该睡觉啦', priority: 'high' },
+      { text: '活动一下肩颈，看看窗外', sound: false, volume: 0, itemId: 'r3', name: '拉伸', escalate: 2 }
+    ]
+    samples.forEach((payload, index) => {
+      setTimeout(() => reminderListeners.forEach((cb) => cb(payload)), 300 + index * 900)
+    })
+  },
+  checkin: async (): Promise<void> => undefined,
+  snoozeReminder: async (): Promise<void> => undefined,
+  getStats: async (): Promise<StatsSummary> => stats(),
+  getTrayPanelState: async (): Promise<TrayPanelSnapshot> => snapshot(),
+  openMain: async (): Promise<void> => undefined,
+  onTrayRefresh: (_cb: () => void) => () => undefined,
+  exportStats: async () => ({ canceled: false }),
+  onReminder: (callback: (payload: ReminderPayload) => void, onReady?: () => void) => {
+    reminderListeners.add(callback)
+    onReady?.()
+    return () => reminderListeners.delete(callback)
+  },
+  onConfigChanged: (_cb: (c: Config) => void) => () => undefined,
+  onOverlayHover: (_cb: (id: number | null) => void) => () => undefined
+}
+
+/** 预览开关：?capsule=0 看裸文字模式，?theme=light 看亮色 */
+const q = new URLSearchParams(location.search)
+if (q.get('capsule') === '0') config = { ...config, danmaku: { ...config.danmaku, capsule: false } }
+if (q.get('stroke') === '0') config = { ...config, danmaku: { ...config.danmaku, stroke: false } }
+if (q.get('theme')) config = { ...config, theme: q.get('theme') as Config['theme'] }
+
+window.notifyAPI = mock as unknown as typeof window.notifyAPI
