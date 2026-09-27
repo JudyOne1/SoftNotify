@@ -255,6 +255,12 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  /* 圆角档位按元素高度取，不要按感觉取：
+       ≤18px 的小方块（复选框、指示点）→ rounded-sm 4px
+       19–40px 的控件与小块（按钮 / 输入框 / 下拉项 / 标签 / 提示）→ rounded-md 7px
+       >40px 的容器（卡片 / 浮层 / 侧板分区块）→ rounded-lg 10px
+       进度条 / 开关 / 圆点 → rounded-full
+     图标线宽同理：16px 一律用 lucide 默认 2（不写 strokeWidth），≤12px 的小勾用 3 */
   --radius-sm: calc(var(--radius) - 6px);
   --radius-md: calc(var(--radius) - 3px);
   --radius-lg: var(--radius);
@@ -353,7 +359,7 @@ body.native-material {
 /* 搜索跳转后短暂标出目标设置行 */
 .setting-flash {
   animation: setting-flash 1.6s ease-out 1;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 
 @keyframes setting-flash {

@@ -8,7 +8,7 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
   return (
     <CheckboxPrimitive.Root
       className={cn(
-        'flex size-4 flex-none cursor-pointer items-center justify-center rounded-[5px] bg-card shadow-[var(--neu-raised-sm)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] data-[state=checked]:bg-primary/25 data-[state=checked]:shadow-[var(--neu-inset-sm)] disabled:cursor-not-allowed disabled:opacity-50',
+        'flex size-4 flex-none cursor-pointer items-center justify-center rounded-sm bg-card shadow-[var(--neu-raised-sm)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] data-[state=checked]:bg-primary/25 data-[state=checked]:shadow-[var(--neu-inset-sm)] disabled:cursor-not-allowed disabled:opacity-50',
         className
       )}
       {...props}

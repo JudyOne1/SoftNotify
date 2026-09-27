@@ -331,7 +331,7 @@ export default function SettingsApp(): React.JSX.Element {
                     : 'text-muted-foreground hover:bg-accent hover:text-foreground'
                 )}
               >
-                <Icon className="size-4" strokeWidth={1.8} />
+                <Icon className="size-4" />
                 {item.label}
               </button>
               {expanded && (
