@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import type { Config, DanmakuStyle } from '@shared/types'
 import { playReminderSequence } from '../audio/voice'
+import { formatNow } from '@/lib/format'
 import { unlockAudio } from '../audio/chime'
 import './overlay.css'
 
@@ -76,10 +77,6 @@ function iconFor(name: string | undefined, text: string): LucideIcon {
   return Clock3
 }
 
-function formatTime(): string {
-  return new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date())
-}
-
 function randomItem(
   text: string,
   itemId: string | undefined,
@@ -118,7 +115,7 @@ function randomItem(
     escalate,
     lane,
     accent: THEME_ACCENTS[config?.theme ?? 'sky'],
-    time: formatTime(),
+    time: formatNow(),
     name
   }
 }
@@ -128,6 +125,7 @@ export default function OverlayApp(): React.JSX.Element {
   const configRef = useRef<Config | null>(null)
   const [style, setStyle] = useState<DanmakuStyle>(DEFAULT_STYLE)
   const [hoverEnabled, setHoverEnabled] = useState(true)
+  const [hoveredId, setHoveredId] = useState<number | null>(null)
   /** 各弹幕交互区元素引用，用于向主进程上报可点击区域 */
   const wrapperRefs = useRef(new Map<number, HTMLElement>())
   /** 各车道当前占用数（固定 MAX_LANES 长度，实际使用前 zone.laneCount 个） */
@@ -215,10 +213,10 @@ export default function OverlayApp(): React.JSX.Element {
         }
         return
       }
-      const rects = Array.from(wrapperRefs.current.values()).map((el) => {
+      const rects = Array.from(wrapperRefs.current.entries()).map(([id, el]) => {
         const r = el.getBoundingClientRect()
         // 打卡胶囊覆盖在文字上，范围略放宽便于命中
-        return { x: Math.round(r.left) - 6, y: Math.round(r.top) - 6, w: Math.round(r.width) + 12, h: Math.round(r.height + 12) }
+        return { id, x: Math.round(r.left) - 6, y: Math.round(r.top) - 6, w: Math.round(r.width) + 12, h: Math.round(r.height + 12) }
       })
       const key = JSON.stringify(rects)
       if (key !== last) {
@@ -227,6 +225,14 @@ export default function OverlayApp(): React.JSX.Element {
       }
     }, 120)
     return () => clearInterval(timer)
+  }, [hoverEnabled])
+
+  useEffect(() => {
+    if (!hoverEnabled) {
+      setHoveredId(null)
+      return
+    }
+    return window.notifyAPI.onOverlayHover(setHoveredId)
   }, [hoverEnabled])
 
   const remove = (id: number): void => {
@@ -245,12 +251,14 @@ export default function OverlayApp(): React.JSX.Element {
   }
 
   return (
+    // 弹幕窗口是非激活窗口（NonactivatingPanel），永远拿不到键盘焦点，
+    // 所以这里只提供指针交互；键盘打卡走主窗口与托盘面板。
     <div className="overlay-root">
       {items.map((item) => (
         <div
           key={item.id}
           data-dm-ui
-          className={`danmaku-wrap${item.completing ? ' is-completing' : ''}`}
+          className={`danmaku-wrap${item.completing ? ' is-completing' : ''}${hoveredId === item.id ? ' danmaku-hover' : ''}`}
           ref={(el) => {
             if (el) wrapperRefs.current.set(item.id, el)
             else wrapperRefs.current.delete(item.id)
@@ -273,15 +281,7 @@ export default function OverlayApp(): React.JSX.Element {
                     opacity: style.opacity,
                     '--dm-accent': item.accent
                   } as React.CSSProperties}
-                  role={item.itemId && hoverEnabled ? 'button' : undefined}
-                  tabIndex={item.itemId && hoverEnabled ? 0 : undefined}
                   onClick={() => done(item)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault()
-                      done(item)
-                    }
-                  }}
                   title={item.itemId && hoverEnabled ? '点击完成提醒' : undefined}
                 >
                   <Icon aria-hidden="true" />
@@ -298,15 +298,7 @@ export default function OverlayApp(): React.JSX.Element {
                 color: item.color,
                 opacity: style.opacity
               }}
-              role={item.itemId && hoverEnabled ? 'button' : undefined}
-              tabIndex={item.itemId && hoverEnabled ? 0 : undefined}
               onClick={() => done(item)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  done(item)
-                }
-              }}
               title={item.itemId && hoverEnabled ? '点击完成提醒' : undefined}
             >
               {item.text}
