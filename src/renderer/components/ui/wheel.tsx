@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { WheelPicker, WheelPickerWrapper } from '@ncdai/react-wheel-picker'
 import type { WheelPickerOption } from '@ncdai/react-wheel-picker'
 import { cn } from '@/lib/utils'
@@ -31,11 +31,30 @@ export function Wheel({ value, min, max, step = 1, onChange, label, className }:
     [min, max, step, count]
   )
 
+  const groupRef = useRef<HTMLDivElement>(null)
+
+  // 库的可聚焦根节点不转发任何 props，spinbutton 语义只能挂载后补写
+  useEffect(() => {
+    const node = groupRef.current?.querySelector<HTMLElement>('[data-rwp]')
+    if (!node) return
+    node.setAttribute('role', 'spinbutton')
+    node.setAttribute('aria-label', label)
+    node.setAttribute('aria-valuemin', String(min))
+    node.setAttribute('aria-valuemax', String(max))
+    node.setAttribute('aria-valuenow', String(value))
+    node.setAttribute('aria-valuetext', `${value} ${label}`)
+    // 两列滚动的可视列表是装饰性的，读屏只需 spinbutton 的当前值
+    for (const list of node.querySelectorAll<HTMLElement>('[data-rwp-options], [data-rwp-highlight-list]')) {
+      list.setAttribute('aria-hidden', 'true')
+    }
+  }, [label, min, max, value])
+
   return (
     <div
+      ref={groupRef}
       className={cn('flex flex-col items-center gap-0.5', className)}
       role="group"
-      aria-label={`${label}，当前 ${value}`}
+      aria-label={label}
     >
       {/* 拟物凹槽窗口：高度为轮盘的 1/3，居中裁切（透过窗口看轮盘正中的选中值） */}
       <WheelPickerWrapper className="h-[85px] w-full items-center rounded-md shadow-[var(--neu-inset-sm)]">
