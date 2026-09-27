@@ -90,7 +90,7 @@ export default function ProfilesSection({
         </Button>
       </div>
 
-      <article className="mb-2 flex min-h-[66px] items-center gap-3 rounded-lg border border-border bg-card px-3.5 py-2.5 shadow-[var(--neu-raised-sm)]">
+      <article className="mb-2 flex min-h-[70px] items-center gap-3 rounded-lg border border-border bg-card px-3.5 py-2.5 shadow-[var(--neu-raised-sm)]">
         <span className={cn(
           'flex size-9 shrink-0 items-center justify-center rounded-md',
           activeProfile === null ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
@@ -118,7 +118,7 @@ export default function ProfilesSection({
             const previewing = previewId === profile.id
             return (
               <div key={profile.id} className={index > 0 ? 'border-t border-border' : undefined}>
-                <article className={cn('flex min-h-[66px] items-center gap-3 px-3.5 py-2.5', previewing && 'bg-accent/40')}>
+                <article className={cn('flex min-h-[70px] items-center gap-3 px-3.5 py-2.5', previewing && 'bg-accent/40')}>
                   <span className={cn(
                     'flex size-9 shrink-0 items-center justify-center rounded-md',
                     active ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
