@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
+import { useId } from 'react'
 import { cn } from '@/lib/utils'
+import { RowLabelId } from '@/components/row-label'
 
 interface EditorSheetProps {
   open: boolean
@@ -96,7 +98,7 @@ function EditorSheet({ open, title, description, onClose, children }: EditorShee
         </div>
         <footer className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-t border-border px-5 py-2.5">
           <span className="text-xs text-muted-foreground">修改会自动保存</span>
-          <Button variant="solid" size="sm" onClick={onClose}>完成</Button>
+          <Button variant="default" size="sm" onClick={onClose}>完成</Button>
         </footer>
       </section>
     </div>,
@@ -139,13 +141,19 @@ function EditorRow({
   children: React.ReactNode
   className?: string
 }): React.JSX.Element {
+  const labelId = useId()
   return (
-    <div className={cn('flex min-h-10 items-center justify-between gap-4', className)}>
+    <div
+      data-setting={label}
+      className={cn('flex min-h-10 items-center justify-between gap-4', className)}
+    >
       <div className="min-w-0">
-        <div className="text-sm">{label}</div>
+        <div id={labelId} className="text-sm">{label}</div>
         {hint && <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{hint}</div>}
       </div>
-      <div className="shrink-0">{children}</div>
+      <RowLabelId.Provider value={labelId}>
+        <div className="shrink-0">{children}</div>
+      </RowLabelId.Provider>
     </div>
   )
 }

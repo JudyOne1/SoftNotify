@@ -1,0 +1,85 @@
+/**
+ * 设置项索引，供搜索跳转到具体行。label 与界面上的 SettingsRow / EditorRow 文案一一对应，
+ * 由脚本从源码抽取生成；新增设置行后重新生成即可。
+ */
+export interface SettingEntry {
+  label: string
+  /** 目标二级目的地 */
+  leaf: string
+  /** 该设置位于某条提醒/日程的编辑面板内，只能导航到列表 */
+  inEditor?: boolean
+  keywords: string
+}
+
+export const SETTING_INDEX: SettingEntry[] = [
+  { label: '今天', leaf: 'overview', keywords: '概览 状态 下个提醒' },
+  { label: '统计', leaf: 'stats', keywords: '打卡 活跃 年' },
+  { label: '历史', leaf: 'history', keywords: '记录 日志' },
+  { label: '间隔提醒', leaf: 'reminders', keywords: '周期 每几分钟' },
+  { label: '定时日程', leaf: 'schedules', keywords: '每天 几点 重复' },
+  { label: '模式', leaf: 'profiles', keywords: '场景 组合 切换' },
+  { label: '通知与声音', leaf: 'sound', keywords: '声音 提示音 语音' },
+  { label: '免打扰', leaf: 'quiet', keywords: '安静时段 会议 全屏' },
+  { label: '弹幕与显示', leaf: 'danmaku', keywords: '弹幕 胶囊 速度 屏幕' },
+  { label: '应用与数据', leaf: 'app', keywords: '自启 主题 更新 导出' },
+  { label: '声音提醒', leaf: 'sound', keywords: '静音 关闭声音' },
+  { label: '音量', leaf: 'sound', keywords: '声音大小' },
+  { label: '提示音来源', leaf: 'sound', keywords: '' },
+  { label: '提示音色', leaf: 'sound', keywords: '音色 音效' },
+  { label: '音频文件', leaf: 'sound', keywords: '' },
+  { label: '启用语音提醒', leaf: 'sound', keywords: '语音 TTS 播报' },
+  { label: '语音音量', leaf: 'sound', keywords: '' },
+  { label: '语音包', leaf: 'sound', keywords: 'TTS' },
+  { label: '重要提醒系统通知', leaf: 'sound', keywords: '系统通知 弹窗' },
+  { label: '测试提醒', leaf: 'sound', keywords: '测试 试发' },
+  { label: '启用安静时段', leaf: 'quiet', keywords: '夜间 免打扰 安静时段' },
+  { label: '时段范围', leaf: 'quiet', keywords: '夜间 免打扰' },
+  { label: '会议进行中', leaf: 'quiet', keywords: '会议 摄像头 麦克风' },
+  { label: '全屏应用', leaf: 'quiet', keywords: '全屏 游戏 视频' },
+  { label: '休眠错过的提醒', leaf: 'quiet', keywords: '休眠 错过 补发' },
+  { label: '颜色主题', leaf: 'danmaku', keywords: '弹幕颜色 壁纸' },
+  { label: '飘过速度', leaf: 'danmaku', keywords: '速度 快慢' },
+  { label: '速度精调', leaf: 'danmaku', keywords: '' },
+  { label: '不透明度', leaf: 'danmaku', keywords: '透明' },
+  { label: '字号缩放', leaf: 'danmaku', keywords: '字号 大小' },
+  { label: '文字描边', leaf: 'danmaku', keywords: '' },
+  { label: '半透明胶囊', leaf: 'danmaku', keywords: '胶囊 气泡 样式' },
+  { label: '输出屏幕', leaf: 'danmaku', keywords: '多屏 显示器 副屏' },
+  { label: '显示区域', leaf: 'danmaku', keywords: '区域 上半屏 位置' },
+  { label: '悬停操作', leaf: 'danmaku', keywords: '悬停 鼠标' },
+  { label: '逐级升级', leaf: 'danmaku', keywords: '升级 贪睡' },
+  { label: '节日祝福', leaf: 'danmaku', keywords: '节日 春节' },
+  { label: '开机自启', leaf: 'app', keywords: '启动 登录' },
+  { label: '外观', leaf: 'app', keywords: '主题 深色 浅色 夜间模式' },
+  { label: '使用数据', leaf: 'app', keywords: '统计 历史 导出' },
+  { label: '启用提醒', leaf: 'reminders', inEditor: true, keywords: '' },
+  { label: '提醒间隔', leaf: 'reminders', inEditor: true, keywords: '间隔 多久' },
+  { label: '每日目标', leaf: 'reminders', inEditor: true, keywords: '目标 打卡次数' },
+  { label: '重要程度', leaf: 'reminders', inEditor: true, keywords: '重要 标记' },
+  { label: '提示音色', leaf: 'reminders', inEditor: true, keywords: '音色 音效' },
+  { label: '语音内容', leaf: 'reminders', inEditor: true, keywords: '' },
+  { label: '严格模式', leaf: 'reminders', inEditor: true, keywords: '不可忽略 强制' },
+  { label: '启用日程', leaf: 'schedules', inEditor: true, keywords: '' },
+  { label: '触发时间', leaf: 'schedules', inEditor: true, keywords: '时间 几点' },
+  { label: '单次日程', leaf: 'schedules', inEditor: true, keywords: '一次性 倒计时' },
+  { label: '触发日期', leaf: 'schedules', inEditor: true, keywords: '' },
+  { label: '每日目标', leaf: 'schedules', inEditor: true, keywords: '目标 打卡次数' },
+  { label: '重要程度', leaf: 'schedules', inEditor: true, keywords: '重要 标记' },
+  { label: '提示音色', leaf: 'schedules', inEditor: true, keywords: '音色 音效' },
+  { label: '语音内容', leaf: 'schedules', inEditor: true, keywords: '' },
+  { label: '忽略安静时段', leaf: 'schedules', inEditor: true, keywords: '免打扰 睡前' },
+]
+
+/** 二级目的地 → 页面名，搜索结果用它标注归属 */
+export const LEAF_PAGE: Record<string, string> = {
+  overview: '今天',
+  stats: '统计',
+  history: '历史',
+  reminders: '间隔提醒',
+  schedules: '定时日程',
+  profiles: '模式',
+  sound: '通知与声音',
+  quiet: '免打扰',
+  danmaku: '弹幕与显示',
+  app: '应用与数据'
+}

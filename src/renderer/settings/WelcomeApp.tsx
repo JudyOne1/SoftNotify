@@ -91,7 +91,7 @@ export default function WelcomeApp(): React.JSX.Element {
   return (
     <div className="flex h-screen items-center justify-center overflow-auto bg-background text-foreground">
       <div className="w-full max-w-[440px] px-8 py-10">
-        <h1 className="mb-3 text-xl font-bold">欢迎使用 SoftNotify 👋</h1>
+        <h1 className="mb-3 text-xl font-bold">欢迎使用 SoftNotify</h1>
         <p className="mb-5 text-[13px] leading-relaxed text-muted-foreground">
           到点后一段轻音效 + 弹幕从屏幕飘过，提醒你喝水、护眼、活动一下——不打断你的焦点。
           先挑一个预设开始，之后随时可以改。
@@ -103,8 +103,10 @@ export default function WelcomeApp(): React.JSX.Element {
               type="button"
               onClick={() => setPicked(b.id)}
               className={cn(
-                'flex cursor-pointer flex-col gap-1 rounded-lg bg-card p-3.5 text-left shadow-[var(--neu-raised)] transition-all',
-                picked === b.id ? 'ring-1 ring-primary' : 'hover:brightness-110'
+                'flex cursor-pointer flex-col gap-1 rounded-lg bg-card p-3.5 text-left shadow-[var(--neu-raised-sm)] transition-all',
+                picked === b.id
+                  ? 'ring-1 ring-primary'
+                  : 'border border-border hover:border-primary/40 hover:brightness-110'
               )}
             >
               <span className="text-sm font-semibold">{b.title}</span>

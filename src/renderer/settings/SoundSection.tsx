@@ -1,0 +1,140 @@
+import type { Config } from '@shared/types'
+import { BellRing, Play } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { DebouncedSlider } from '@/components/debounced-slider'
+import { SOUND_PRESETS } from '../audio/chime'
+import { SettingsGroup, SettingsRow } from './SettingsGroup'
+import { SettingsSwitch } from '@/components/settings-switch'
+import type { SettingsActions } from './useSettingsActions'
+
+const percent = (value: number): string => `${Math.round(value * 100)}%`
+
+export default function SoundSection({
+  config,
+  actions
+}: {
+  config: Config
+  actions: SettingsActions
+}): React.JSX.Element {
+  return (
+    <>
+      <SettingsGroup title="提醒声音" hint="关闭后所有提醒保持静音，弹幕仍会正常显示">
+        <SettingsRow label="声音提醒">
+          <SettingsSwitch checked={config.soundEnabled} onCheckedChange={(v) => void actions.patch({ soundEnabled: v })} />
+        </SettingsRow>
+        <SettingsRow label="音量">
+          <DebouncedSlider
+            className="w-full"
+            value={config.volume}
+            min={0}
+            max={1}
+            step={0.05}
+            disabled={!config.soundEnabled}
+            format={percent}
+            onCommit={(v) => void actions.patch({ volume: v })}
+          />
+        </SettingsRow>
+      </SettingsGroup>
+
+      <SettingsGroup title="音源" hint="选择内置合成音色，或使用本机音频文件">
+        <SettingsRow label="提示音来源">
+          <Select value={config.audioMode} onValueChange={(v) => void actions.patch({ audioMode: v as Config['audioMode'] })}>
+            <SelectTrigger className="min-w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="synth">合成提示音</SelectItem>
+              <SelectItem value="file">自定义音频</SelectItem>
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+        <SettingsRow label="提示音色" hint={config.audioMode === 'file' ? '自定义音频启用时不生效' : undefined}>
+          <Select
+            value={config.soundPreset}
+            disabled={config.audioMode === 'file'}
+            onValueChange={(v) => void actions.patch({ soundPreset: v as Config['soundPreset'] })}
+          >
+            <SelectTrigger className="min-w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SOUND_PRESETS.map((p) => (
+                <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button variant="secondary" size="sm" disabled={config.audioMode === 'file'} onClick={actions.previewPresetSound}>
+            <Play />
+            试听
+          </Button>
+        </SettingsRow>
+        {config.audioMode === 'file' && (
+          <SettingsRow label="音频文件" hint={config.audioFileName || '尚未选择文件'}>
+            <Button variant="secondary" size="sm" onClick={() => void actions.chooseAudioFile()}>
+              {config.audioFileName ? '更换' : '选择文件'}
+            </Button>
+            {config.audioFileName && (
+              <Button variant="secondary" size="sm" onClick={() => void actions.previewAudioFile()}>
+                <Play />
+                试听
+              </Button>
+            )}
+          </SettingsRow>
+        )}
+      </SettingsGroup>
+
+      <SettingsGroup title="语音提醒" hint="提示音播放完成后，再播放预生成的语音片段；语音默认关闭">
+        <SettingsRow label="启用语音提醒">
+          <SettingsSwitch checked={config.voiceEnabled} onCheckedChange={(v) => void actions.patch({ voiceEnabled: v })} />
+        </SettingsRow>
+        <SettingsRow label="语音音量">
+          <DebouncedSlider
+            className="w-full"
+            value={config.voiceVolume}
+            min={0}
+            max={1}
+            step={0.05}
+            disabled={!config.voiceEnabled}
+            format={percent}
+            onCommit={(v) => void actions.patch({ voiceVolume: v })}
+          />
+        </SettingsRow>
+        <SettingsRow label="语音包" hint="首个内置包：轻柔播报·简短">
+          <Select value={config.voicePack} disabled={!config.voiceEnabled} onValueChange={(v) => void actions.patch({ voicePack: v })}>
+            <SelectTrigger className="min-w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="softnotify-zh-calm">轻柔播报·简短</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!config.voiceEnabled || actions.testingVoice}
+            onClick={() => void actions.previewVoice()}
+          >
+            <Play />
+            {actions.testingVoice ? '播放中' : '试听'}
+          </Button>
+        </SettingsRow>
+      </SettingsGroup>
+
+      <SettingsGroup title="通知行为">
+        <SettingsRow label="重要提醒系统通知" hint="标为重要的提醒同时发送系统通知">
+          <SettingsSwitch
+            checked={config.highPriorityNotify}
+            onCheckedChange={(v) => void actions.patch({ highPriorityNotify: v })}
+          />
+        </SettingsRow>
+        <SettingsRow label="测试提醒" hint="立即触发一次提醒，检查弹幕与声音">
+          <Button variant="secondary" size="sm" disabled={actions.testingReminder} onClick={() => void actions.testReminder()}>
+            <BellRing />
+            {actions.testingReminder ? '发送中…' : '测试提醒'}
+          </Button>
+        </SettingsRow>
+      </SettingsGroup>
+    </>
+  )
+}

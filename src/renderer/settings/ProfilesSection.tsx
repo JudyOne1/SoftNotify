@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { profileDelta } from '@/lib/profile'
 
 interface ItemRef {
   key: string
@@ -19,6 +20,8 @@ interface Props {
   reminders: ReminderItem[]
   schedules: ScheduleItem[]
   onApply: (id: string) => void
+  onClear: () => void
+  onEnableAll: () => void
   onSave: (name: string) => void
   onDelete: (id: string) => void
   onUpdateItems: (id: string, itemIds: string[]) => void
@@ -30,6 +33,8 @@ export default function ProfilesSection({
   reminders,
   schedules,
   onApply,
+  onClear,
+  onEnableAll,
   onSave,
   onDelete,
   onUpdateItems
@@ -37,11 +42,13 @@ export default function ProfilesSection({
   const [name, setName] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [awaitingCreate, setAwaitingCreate] = useState(false)
+  const [previewId, setPreviewId] = useState<string | null>(null)
   const knownIds = useRef(new Set(profiles.map((profile) => profile.id)))
   const selected = profiles.find((profile) => profile.id === selectedId) ?? null
   const reminderRefs: ItemRef[] = reminders.map((item) => ({ key: `r:${item.id}`, name: item.name, enabled: item.enabled }))
   const scheduleRefs: ItemRef[] = schedules.map((item) => ({ key: `s:${item.id}`, name: item.name, enabled: item.enabled }))
-  const validKeys = new Set([...reminderRefs, ...scheduleRefs].map((item) => item.key))
+  const allRefs = [...reminderRefs, ...scheduleRefs]
+  const validKeys = new Set(allRefs.map((item) => item.key))
 
   function save(): void {
     const nextName = name.trim()
@@ -79,49 +86,98 @@ export default function ProfilesSection({
             if (event.key === 'Enter') save()
           }}
         />
-        <Button variant="solid" size="sm" disabled={!name.trim() || awaitingCreate} onClick={save}>
+        <Button variant="default" size="sm" disabled={!name.trim() || awaitingCreate} onClick={save}>
           <Plus />创建模式
         </Button>
       </div>
+
+      <article className="mb-2 flex min-h-[66px] items-center gap-3 rounded-lg border border-border bg-card px-3.5 py-2.5 shadow-[var(--neu-raised-sm)]">
+        <span className={cn(
+          'flex size-9 shrink-0 items-center justify-center rounded-md',
+          activeProfile === null ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
+        )}>
+          {activeProfile === null ? <Check className="size-4" /> : <Layers3 className="size-4" />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">自定义组合</span>
+          <span className="mt-1 block text-[11px] text-muted-foreground">
+            {activeProfile === null ? '当前使用' : '未启用'} · 每条提醒保持自己的开关
+          </span>
+        </div>
+        <Button variant={activeProfile === null ? 'ghost' : 'secondary'} size="sm" disabled={activeProfile === null} onClick={onClear}>
+          {activeProfile === null ? '当前' : '应用'}
+        </Button>
+        <Button variant="ghost" size="sm" onClick={onEnableAll} title="强制启用全部提醒与日程">全部启用</Button>
+      </article>
 
       {profiles.length > 0 ? (
         <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
           {profiles.map((profile, index) => {
             const itemCount = profile.itemIds.filter((id) => validKeys.has(id)).length
             const active = activeProfile === profile.id
+            const delta = profileDelta(allRefs, profile.itemIds)
+            const previewing = previewId === profile.id
             return (
-              <article
-                key={profile.id}
-                className={cn(
-                  'flex min-h-[66px] items-center gap-3 px-3.5 py-2.5 transition-colors',
-                  index > 0 && 'border-t border-border',
-                  selectedId === profile.id && 'bg-accent/55'
-                )}
-              >
-                <span className={cn(
-                  'flex size-9 shrink-0 items-center justify-center rounded-md',
-                  active ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
-                )}>
-                  {active ? <Check className="size-4" /> : <Layers3 className="size-4" />}
-                </span>
-                <button type="button" className="min-w-0 flex-1 cursor-pointer text-left" onClick={() => setSelectedId(profile.id)}>
-                  <span className="block truncate text-sm font-medium">{profile.name}</span>
-                  <span className="mt-1 block text-[11px] text-muted-foreground">
-                    {active ? '当前使用' : '未启用'} · 包含 {itemCount} 项提醒
+              <div key={profile.id} className={index > 0 ? 'border-t border-border' : undefined}>
+                <article className={cn('flex min-h-[66px] items-center gap-3 px-3.5 py-2.5', previewing && 'bg-accent/40')}>
+                  <span className={cn(
+                    'flex size-9 shrink-0 items-center justify-center rounded-md',
+                    active ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
+                  )}>
+                    {active ? <Check className="size-4" /> : <Layers3 className="size-4" />}
                   </span>
-                </button>
-                <Button
-                  variant={active ? 'ghost' : 'secondary'}
-                  size="sm"
-                  disabled={active}
-                  onClick={() => onApply(profile.id)}
-                >
-                  {active ? '当前' : '应用'}
-                </Button>
-                <Button variant="ghost" size="icon" title="编辑模式" aria-label={`编辑${profile.name}`} onClick={() => setSelectedId(profile.id)}>
-                  <Pencil />
-                </Button>
-              </article>
+                  <button type="button" className="min-w-0 flex-1 cursor-pointer text-left" onClick={() => setSelectedId(profile.id)}>
+                    <span className="block truncate text-sm font-medium">{profile.name}</span>
+                    <span className="mt-1 block text-[11px] text-muted-foreground">
+                      {active ? '当前使用' : `共 ${itemCount} 项 · 应用后停用 ${delta.disable.length} 项`}
+                    </span>
+                  </button>
+                  <Button
+                    variant={active ? 'ghost' : 'secondary'}
+                    size="sm"
+                    disabled={active}
+                    aria-expanded={previewing}
+                    onClick={() => setPreviewId(previewing ? null : profile.id)}
+                  >
+                    {active ? '当前' : '应用'}
+                  </Button>
+                  <Button variant="ghost" size="icon" title="编辑模式" aria-label={`编辑${profile.name}`} onClick={() => setSelectedId(profile.id)}>
+                    <Pencil />
+                  </Button>
+                </article>
+
+                {previewing && !active && (
+                  <div className="border-t border-border bg-muted/40 px-3.5 py-3">
+                    <p className="text-xs text-muted-foreground">
+                      模式会记住一组启用状态，应用后不在这个模式里的提醒会被停用。
+                    </p>
+                    {delta.enable.length + delta.disable.length === 0 ? (
+                      <p className="mt-2 text-[13px] text-success">当前状态已与「{profile.name}」一致，应用不会改动任何提醒</p>
+                    ) : (
+                      <div className="mt-2 flex flex-col gap-2">
+                        {delta.enable.length > 0 && (
+                          <DeltaList title="将启用" names={delta.enable.map((item) => item.name)} tone="text-success" />
+                        )}
+                        {delta.disable.length > 0 && (
+                          <DeltaList title="将停用" names={delta.disable.map((item) => item.name)} tone="text-warning" />
+                        )}
+                      </div>
+                    )}
+                    <div className="mt-3 flex justify-end gap-2">
+                      <Button variant="ghost" size="sm" onClick={() => setPreviewId(null)}>取消</Button>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setPreviewId(null)
+                          onApply(profile.id)
+                        }}
+                      >
+                        确认应用
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
             )
           })}
         </div>
@@ -227,6 +283,15 @@ function ItemList({ items, selectedIds, onToggle, empty }: {
           </label>
         )
       })}
+    </div>
+  )
+}
+
+function DeltaList({ title, names, tone }: { title: string; names: string[]; tone: string }): React.JSX.Element {
+  return (
+    <div className="flex items-start gap-2 text-[13px]">
+      <span className={cn('w-14 flex-none text-xs leading-5', tone)}>{title}</span>
+      <span className="min-w-0 flex-1 leading-5 text-muted-foreground">{names.join('、')}</span>
     </div>
   )
 }

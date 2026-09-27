@@ -66,7 +66,7 @@ export default function FocusSection({ config, state, compact = false, onPatch, 
           自动循环
           <span className="block text-xs text-muted-foreground">休息结束后自动开始下一轮专注</span>
         </span>
-        <Switch checked={config.pomodoroAutoLoop} onCheckedChange={(v) => onPatch({ pomodoroAutoLoop: v })} />
+        <Switch aria-label="自动循环" checked={config.pomodoroAutoLoop} onCheckedChange={(v) => onPatch({ pomodoroAutoLoop: v })} />
       </div>
 
       <div className="text-xs text-muted-foreground">今日已完成 {state?.todayFocus ?? 0} 个专注</div>

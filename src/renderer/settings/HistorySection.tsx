@@ -3,6 +3,7 @@ import { FilterX, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { formatListTime } from '@/lib/format'
 
 interface Entry {
   text: string
@@ -13,14 +14,6 @@ interface Entry {
 
 type Range = 'all' | 'today' | 'week'
 type ResultFilter = 'all' | 'overlay' | 'system' | 'direct'
-
-function formatTime(at: number): string {
-  const d = new Date(at)
-  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-  const today = new Date()
-  if (d.toDateString() === today.toDateString()) return hm
-  return `${d.getMonth() + 1}-${d.getDate()} ${hm}`
-}
 
 /** 回顾视图：最近 50 条提醒记录。 */
 export default function HistorySection(): React.JSX.Element {
@@ -101,7 +94,7 @@ export default function HistorySection(): React.JSX.Element {
       )}
       {filtered !== null && filtered.length === 0 && (
         <div className="rounded-lg p-4 text-center text-[13px] text-muted-foreground shadow-[var(--neu-inset-sm)]">
-          {items?.length ? '没有符合条件的记录' : '还没有飘过的弹幕'}
+          {items?.length ? '没有符合条件的记录' : '还没有提醒记录'}
         </div>
       )}
       {filtered !== null &&
@@ -111,7 +104,7 @@ export default function HistorySection(): React.JSX.Element {
               <span className="text-[13px] leading-relaxed">{it.text}</span>
               <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">{resultLabel(it.result)}</span>
             </div>
-            <span className="text-[11px] text-muted-foreground">{it.name ? `${it.name} · ` : ''}{formatTime(it.at)}</span>
+            <span className="text-[11px] text-muted-foreground">{it.name ? `${it.name} · ` : ''}{formatListTime(it.at)}</span>
           </div>
         ))}
     </div>

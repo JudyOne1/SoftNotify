@@ -7,9 +7,11 @@ import { EditorRow, EditorSection, EditorSheet } from '@/components/editor-sheet
 import { GoalInput } from '@/components/goal-input'
 import { TimeField } from '@/components/time-picker'
 import { Button } from '@/components/ui/button'
+import { Tooltip } from '@/components/ui/tooltip'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { SettingsSwitch } from '@/components/settings-switch'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { SOUND_PRESETS } from '../audio/chime'
@@ -37,12 +39,14 @@ const CREATE_OPTIONS: Array<CreateMenuOption<'countdown' | 'blank' | number>> = 
 ]
 
 interface Props {
+  /** 今日各项打卡数 */
+  todayByItem?: Record<string, number>
   schedules: ScheduleItem[]
   onChange: (next: ScheduleItem[]) => void
   onTest: (id: string) => void
 }
 
-export default function SchedulesSection({ schedules, onChange, onTest }: Props): React.JSX.Element {
+export default function SchedulesSection({ todayByItem = {}, schedules, onChange, onTest }: Props): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const selected = schedules.find((item) => item.id === selectedId) ?? null
 
@@ -98,6 +102,7 @@ export default function SchedulesSection({ schedules, onChange, onTest }: Props)
             <ScheduleRow
               key={item.id}
               item={item}
+              done={todayByItem[item.id] ?? 0}
               selected={item.id === selectedId}
               divided={index > 0}
               onChange={(patch) => update(item.id, patch)}
@@ -126,8 +131,9 @@ export default function SchedulesSection({ schedules, onChange, onTest }: Props)
   )
 }
 
-function ScheduleRow({ item, selected, divided, onChange, onEdit, onTest }: {
+function ScheduleRow({ item, done, selected, divided, onChange, onEdit, onTest }: {
   item: ScheduleItem
+  done: number
   selected: boolean
   divided: boolean
   onChange: (patch: Partial<ScheduleItem>) => void
@@ -150,7 +156,7 @@ function ScheduleRow({ item, selected, divided, onChange, onEdit, onTest }: {
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-medium">{item.name || '未命名日程'}</span>
           {item.priority === 'high' && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-500/12 px-1.5 py-0.5 text-[11px] text-amber-500">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-warning/12 px-1.5 py-0.5 text-[11px] text-warning">
               <Flag className="size-3" />重要
             </span>
           )}
@@ -158,16 +164,24 @@ function ScheduleRow({ item, selected, divided, onChange, onEdit, onTest }: {
         <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
           <span className="inline-flex items-center gap-1 tabular-nums"><CalendarDays className="size-3" />{item.date ? `${item.date} ${item.time}` : item.time}</span>
           <span className="inline-flex items-center gap-1"><Repeat2 className="size-3" />{item.date ? '单次' : describeRepeat(item.weekdays)}</span>
-          {item.dailyGoal && <span className="inline-flex items-center gap-1"><Target className="size-3" />{item.dailyGoal}/天</span>}
+          {item.dailyGoal && (
+            <span className={cn('inline-flex items-center gap-1', done >= item.dailyGoal && 'text-success')}>
+              <Target className="size-3" />{done}/{item.dailyGoal}
+            </span>
+          )}
         </span>
       </button>
       <div className="flex shrink-0 items-center">
-        <Button variant="ghost" size="icon" title="发送测试提醒" aria-label={`测试${item.name}`} onClick={onTest}>
-          <Play />
-        </Button>
-        <Button variant="ghost" size="icon" title="编辑日程" aria-label={`编辑${item.name}`} onClick={onEdit}>
-          <Pencil />
-        </Button>
+        <Tooltip label="发送测试日程">
+          <Button variant="ghost" size="icon" title="发送测试日程" aria-label={`测试${item.name}`} onClick={onTest}>
+            <Play />
+          </Button>
+        </Tooltip>
+        <Tooltip label="编辑日程">
+          <Button variant="ghost" size="icon" title="编辑日程" aria-label={`编辑${item.name}`} onClick={onEdit}>
+            <Pencil />
+          </Button>
+        </Tooltip>
       </div>
     </article>
   )
@@ -225,13 +239,13 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
           />
         </Field>
         <EditorRow label="启用日程">
-          <Switch checked={item.enabled} onCheckedChange={(value) => onChange({ enabled: value })} />
+          <SettingsSwitch checked={item.enabled} onCheckedChange={(value) => onChange({ enabled: value })} />
         </EditorRow>
         <EditorRow label="触发时间">
           <TimeField value={item.time} onChange={(value) => onChange({ time: value })} />
         </EditorRow>
         <EditorRow label="单次日程" hint="触发后自动停用；关闭则按星期重复">
-          <Switch checked={isOnce} onCheckedChange={(value) => onChange(value ? { date: item.date ?? todayIso() } : { date: undefined })} />
+          <SettingsSwitch checked={isOnce} onCheckedChange={(value) => onChange(value ? { date: item.date ?? todayIso() } : { date: undefined })} />
         </EditorRow>
         {isOnce ? (
           <EditorRow label="触发日期">
@@ -315,7 +329,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
 
       <EditorSection title="高级">
         <EditorRow label="忽略安静时段" hint="适合睡觉、服药等必须触发的日程">
-          <Switch checked={item.ignoreQuiet} onCheckedChange={(value) => onChange({ ignoreQuiet: value })} />
+          <SettingsSwitch checked={item.ignoreQuiet} onCheckedChange={(value) => onChange({ ignoreQuiet: value })} />
         </EditorRow>
       </EditorSection>
 

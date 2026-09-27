@@ -7,12 +7,15 @@ import { EditorRow, EditorSection, EditorSheet } from '@/components/editor-sheet
 import { GoalInput } from '@/components/goal-input'
 import { DateTimeField } from '@/components/time-picker'
 import { Button } from '@/components/ui/button'
+import { Tooltip } from '@/components/ui/tooltip'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { SettingsSwitch } from '@/components/settings-switch'
 import { Textarea } from '@/components/ui/textarea'
 import { Wheel } from '@/components/ui/wheel'
 import { cn } from '@/lib/utils'
+import { formatClock } from '@/lib/format'
 import { SOUND_PRESETS } from '../audio/chime'
 import { VOICE_CLIP_OPTIONS } from '../audio/voice-options'
 import { newId } from './util'
@@ -42,12 +45,14 @@ const CREATE_OPTIONS: Array<CreateMenuOption<'blank' | number>> = [
 ]
 
 interface Props {
+  /** 今日各项打卡数 */
+  todayByItem?: Record<string, number>
   reminders: ReminderItem[]
   onChange: (next: ReminderItem[]) => void
   onTest: (id: string) => void
 }
 
-export default function RemindersSection({ reminders, onChange, onTest }: Props): React.JSX.Element {
+export default function RemindersSection({ todayByItem = {}, reminders, onChange, onTest }: Props): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const selected = reminders.find((item) => item.id === selectedId) ?? null
 
@@ -91,6 +96,7 @@ export default function RemindersSection({ reminders, onChange, onTest }: Props)
             <ReminderRow
               key={item.id}
               item={item}
+              done={todayByItem[item.id] ?? 0}
               selected={item.id === selectedId}
               divided={index > 0}
               onChange={(patch) => update(item.id, patch)}
@@ -119,8 +125,9 @@ export default function RemindersSection({ reminders, onChange, onTest }: Props)
   )
 }
 
-function ReminderRow({ item, selected, divided, onChange, onEdit, onTest }: {
+function ReminderRow({ item, done, selected, divided, onChange, onEdit, onTest }: {
   item: ReminderItem
+  done: number
   selected: boolean
   divided: boolean
   onChange: (patch: Partial<ReminderItem>) => void
@@ -162,7 +169,7 @@ function ReminderRow({ item, selected, divided, onChange, onEdit, onTest }: {
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-medium">{item.name || '未命名提醒'}</span>
           {item.priority === 'high' && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-500/12 px-1.5 py-0.5 text-[11px] text-amber-500">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-warning/12 px-1.5 py-0.5 text-[11px] text-warning">
               <Flag className="size-3" />重要
             </span>
           )}
@@ -170,16 +177,24 @@ function ReminderRow({ item, selected, divided, onChange, onEdit, onTest }: {
         <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
           <span className="inline-flex items-center gap-1"><Clock3 className="size-3" />每 {describeSeconds(item.intervalSeconds)}</span>
           <span className="tabular-nums">{item.enabled ? `下次 ${formatNext(nextAt)}` : '已暂停'}</span>
-          {item.dailyGoal && <span className="inline-flex items-center gap-1"><Target className="size-3" />{item.dailyGoal}/天</span>}
+          {item.dailyGoal && (
+            <span className={cn('inline-flex items-center gap-1', done >= item.dailyGoal && 'text-success')}>
+              <Target className="size-3" />{done}/{item.dailyGoal}
+            </span>
+          )}
         </span>
       </button>
       <div className="flex shrink-0 items-center">
-        <Button variant="ghost" size="icon" title="发送测试提醒" aria-label={`测试${item.name}`} onClick={onTest}>
-          <Play />
-        </Button>
-        <Button variant="ghost" size="icon" title="编辑提醒" aria-label={`编辑${item.name}`} onClick={onEdit}>
-          <Pencil />
-        </Button>
+        <Tooltip label="发送测试提醒">
+          <Button variant="ghost" size="icon" title="发送测试提醒" aria-label={`测试${item.name}`} onClick={onTest}>
+            <Play />
+          </Button>
+        </Tooltip>
+        <Tooltip label="编辑提醒">
+          <Button variant="ghost" size="icon" title="编辑提醒" aria-label={`编辑${item.name}`} onClick={onEdit}>
+            <Pencil />
+          </Button>
+        </Tooltip>
       </div>
     </article>
   )
@@ -237,7 +252,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
           />
         </Field>
         <EditorRow label="启用提醒">
-          <Switch checked={item.enabled} onCheckedChange={(value) => onChange({ enabled: value })} />
+          <SettingsSwitch checked={item.enabled} onCheckedChange={(value) => onChange({ enabled: value })} />
         </EditorRow>
         <EditorRow label="提醒间隔">
           <Select value={selectValue} onValueChange={(value) => {
@@ -253,24 +268,6 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
             </SelectContent>
           </Select>
         </EditorRow>
-        <Field label="时间精调" hint="用于预设之外的精确间隔">
-          <div className="grid grid-cols-4 gap-1.5">
-            <Wheel label="天" value={d} min={0} max={7} onChange={(value) => setIntervalParts({ d: value })} />
-            <Wheel label="时" value={h} min={0} max={23} onChange={(value) => setIntervalParts({ h: value })} />
-            <Wheel label="分" value={m} min={0} max={59} onChange={(value) => setIntervalParts({ m: value })} />
-            <Wheel label="秒" value={s} min={0} max={59} step={5} onChange={(value) => setIntervalParts({ s: value })} />
-          </div>
-        </Field>
-        <Field label="起始时间" hint="留空时从当前时间起算；设置后会按整周期顺延">
-          <div className="flex flex-col gap-2">
-            <DateTimeField value={item.anchorAt} onChange={(milliseconds) => onChange({ anchorAt: milliseconds })} />
-            {item.anchorAt && (
-              <Button variant="link" size="sm" className="h-auto self-start p-0" onClick={() => onChange({ anchorAt: undefined })}>
-                恢复从当前时间起算
-              </Button>
-            )}
-          </div>
-        </Field>
       </EditorSection>
 
       <EditorSection title="内容" hint="每行一条，触发时随机选取；留空则使用内置文案">
@@ -317,10 +314,28 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
         </EditorRow>
       </EditorSection>
 
-      <EditorSection title="高级">
+      <EditorSection title="高级" hint="少用的排程与送达细节">
         <EditorRow label="严格模式" hint="弹幕不可忽略，只能完成或贪睡">
-          <Switch checked={item.strict ?? false} onCheckedChange={(value) => onChange({ strict: value || undefined })} />
+          <SettingsSwitch checked={item.strict ?? false} onCheckedChange={(value) => onChange({ strict: value || undefined })} />
         </EditorRow>
+        <Field label="时间精调" hint="用于预设之外的精确间隔">
+          <div className="grid grid-cols-4 gap-1.5">
+            <Wheel label="天" value={d} min={0} max={7} onChange={(value) => setIntervalParts({ d: value })} />
+            <Wheel label="时" value={h} min={0} max={23} onChange={(value) => setIntervalParts({ h: value })} />
+            <Wheel label="分" value={m} min={0} max={59} onChange={(value) => setIntervalParts({ m: value })} />
+            <Wheel label="秒" value={s} min={0} max={59} step={5} onChange={(value) => setIntervalParts({ s: value })} />
+          </div>
+        </Field>
+        <Field label="起始时间" hint="留空时从当前时间起算；设置后会按整周期顺延">
+          <div className="flex flex-col gap-2">
+            <DateTimeField value={item.anchorAt} onChange={(milliseconds) => onChange({ anchorAt: milliseconds })} />
+            {item.anchorAt && (
+              <Button variant="link" size="sm" className="h-auto self-start p-0" onClick={() => onChange({ anchorAt: undefined })}>
+                恢复从当前时间起算
+              </Button>
+            )}
+          </div>
+        </Field>
       </EditorSection>
 
       <EditorSection title="危险操作" tone="danger">
@@ -355,15 +370,7 @@ function splitLines(value: string): string[] {
 }
 
 function formatNext(at: number | null): string {
-  if (!at) return '待计算'
-  const date = new Date(at)
-  const hm = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-  const today = new Date()
-  const tomorrow = new Date(today)
-  tomorrow.setDate(tomorrow.getDate() + 1)
-  if (date.toDateString() === today.toDateString()) return `今天 ${hm}`
-  if (date.toDateString() === tomorrow.toDateString()) return `明天 ${hm}`
-  return `${date.getMonth() + 1}/${date.getDate()} ${hm}`
+  return at ? formatClock(at) : '待计算'
 }
 
 function decompose(seconds: number): { d: number; h: number; m: number; s: number } {

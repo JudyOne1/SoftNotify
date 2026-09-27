@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Timer } from 'lucide-react'
+import { Flame, Timer } from 'lucide-react'
 import { ActivityCalendar } from 'react-activity-calendar'
 import type { Config, StatsSummary } from '@shared/types'
 import { computeStreak } from '@shared/streak-core'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 type Metric = 'checkins' | 'usage'
@@ -65,7 +66,7 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
         <Button variant="secondary" size="sm" onClick={() => void exportStats()}>
           导出 JSON
         </Button>
-        {exported && <span className="text-xs text-[var(--ok,#34d399)]">已导出</span>}
+        {exported && <span className="text-xs text-success">已导出</span>}
       </div>
 
       <div className="overflow-x-auto rounded-lg bg-card p-4 shadow-[var(--neu-raised)]">
@@ -78,7 +79,15 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
             }}
             colorScheme={theme}
             fontSize={11}
-            labels={{ legend: { less: '少', more: '多' } }}
+            blockSize={6}
+            blockMargin={2}
+            blockRadius={2}
+            labels={{
+              totalCount: '{{year}} 年共 {{count}} 次打卡',
+              months: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+              weekdays: ['日', '一', '二', '三', '四', '五', '六'],
+              legend: { less: '少', more: '多' }
+            }}
           />
         ) : (
           <div className="py-6 text-center text-sm text-muted-foreground">加载中…</div>
@@ -92,25 +101,34 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
           const pct = Math.min(100, Math.round((done / (r.dailyGoal ?? 1)) * 100))
           const streak = computeStreak(stats?.itemDaily[r.id] ?? {}, r.dailyGoal ?? 1)
           return (
-            <div key={r.id} className="rounded-lg bg-card p-3 shadow-[var(--neu-raised-sm)]">
-              <div className="mb-1.5 flex justify-between text-[13px]">
-                <span>
-                  {r.name}
-                  {streak > 0 && <span className="ml-1.5 text-primary">🔥{streak}</span>}
-                </span>
-                <span className="tabular-nums text-muted-foreground">
-                  {done}/{r.dailyGoal}
-                </span>
+            <div key={r.id} className="flex items-center gap-3 rounded-lg bg-card px-3 py-2.5 shadow-[var(--neu-raised-sm)]">
+              <span className="min-w-0 flex-1 truncate text-[13px]">
+                {r.name}
+                {streak > 0 && (
+                  <span className="ml-1.5 inline-flex items-center gap-0.5 align-middle text-warning">
+                    <Flame className="size-3" />
+                    {streak}
+                  </span>
+                )}
+              </span>
+              <div className="h-1.5 w-28 flex-none overflow-hidden rounded-full bg-muted">
+                <div className={cn('h-full rounded-full transition-[width]', pct >= 100 ? 'bg-success' : 'bg-primary')} style={{ width: `${pct}%` }} />
               </div>
-              <div className="h-2 overflow-hidden rounded-full shadow-[var(--neu-inset-sm)]">
-                <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${pct}%` }} />
-              </div>
+              <span className={cn('w-10 flex-none text-right text-xs tabular-nums', pct >= 100 ? 'text-success' : 'text-muted-foreground')}>
+                {done}/{r.dailyGoal}
+              </span>
             </div>
           )
         })}
         {otherItems.length > 0 && (
-          <div className="rounded-lg bg-card p-3 text-[13px] text-muted-foreground shadow-[var(--neu-raised-sm)]">
-            其他：{otherItems.map((r) => `${r.name} ${stats?.todayByItem[r.id] ?? 0} 次`).join(' · ')}
+          <div className="rounded-lg bg-card px-3 py-1 shadow-[var(--neu-raised-sm)]">
+            <p className="py-2 text-xs text-muted-foreground">其他已启用的提醒</p>
+            {otherItems.map((item) => (
+              <div key={item.id} className="flex items-center justify-between gap-3 border-t border-border py-2 text-[13px]">
+                <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                <span className="flex-none tabular-nums text-muted-foreground">{stats?.todayByItem[item.id] ?? 0} 次</span>
+              </div>
+            ))}
           </div>
         )}
         {stats && stats.todayFocus > 0 && (
@@ -121,7 +139,7 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
         )}
         {stats?.todayTotal === 0 && (
           <div className="rounded-lg p-4 text-center text-[13px] text-muted-foreground shadow-[var(--neu-inset-sm)]">
-            今天还没有打卡，悬停弹幕点「✓ 完成了」试试
+            今天还没有打卡，点一下飘过的提醒就算完成
           </div>
         )}
       </div>

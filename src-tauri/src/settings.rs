@@ -15,7 +15,7 @@ fn open_hash_window(app: &AppHandle, label: &str, hash: &str, width: f64, height
     if let Ok(win) = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
         .title("SoftNotify")
         .inner_size(width, height)
-        .min_inner_size(580.0, 560.0)
+        .min_inner_size(580.0, 640.0)
         .build()
     {
         let _ = win.set_focus();
