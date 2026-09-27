@@ -120,6 +120,10 @@ export default function WelcomeApp(): React.JSX.Element {
             跳过，自己配置
           </Button>
         </div>
+        <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">
+          第一次发提醒时 macOS 会询问是否允许通知——允许它即可。弹幕是主提醒方式，
+          系统通知是它在被安全软件拦截时的兜底；不想授权也能用，只是那种情况下没有备份通道。
+        </p>
       </div>
     </div>
   )
