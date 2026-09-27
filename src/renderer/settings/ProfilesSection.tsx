@@ -252,7 +252,10 @@ function ProfileEditor({ profile, active, reminders, schedules, onUpdateItems, o
       <EditorSection title="危险操作" tone="danger">
         {deleteArmed ? (
           <div className="flex flex-wrap items-center justify-end gap-2 rounded-md bg-destructive/8 px-3 py-2.5">
-            <span className="mr-auto text-xs text-destructive">确定删除“{profile.name}”？</span>
+            <span className="mr-auto text-xs text-destructive">
+              确定删除“{profile.name}”？
+              {active && '它正在使用中，删除后所有提醒会回到各自独立的开关状态。'}
+            </span>
             <Button variant="ghost" size="sm" onClick={() => setDeleteArmed(false)}>取消</Button>
             <Button variant="destructive" size="sm" onClick={onDelete}>确认删除</Button>
           </div>

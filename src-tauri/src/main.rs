@@ -135,6 +135,7 @@ fn main() {
             commands::displays_list,
             commands::open_external,
             commands::audio_choose,
+            commands::audio_missing,
             commands::history_get,
             commands::checkin,
             commands::snooze,

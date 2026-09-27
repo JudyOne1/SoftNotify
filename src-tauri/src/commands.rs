@@ -129,6 +129,11 @@ pub fn audio_choose(app: AppHandle) -> Value {
     crate::audio::choose_audio(&app)
 }
 
+#[tauri::command]
+pub fn audio_missing(app: AppHandle, file_name: String) -> bool {
+    crate::audio::is_missing(&app, &file_name)
+}
+
 /// 只用数字三段比较，避免为一次更新检查引入依赖；None 表示格式不认识
 fn version_newer(candidate: &str, current: &str) -> Option<bool> {
     let parse = |s: &str| -> Option<Vec<u64>> {

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { Config } from '@shared/types'
 import { BellRing, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -17,6 +18,22 @@ export default function SoundSection({
   config: Config
   actions: SettingsActions
 }): React.JSX.Element {
+  const [audioMissing, setAudioMissing] = useState(false)
+  useEffect(() => {
+    if (config.audioMode !== 'file' || !config.audioFileName) {
+      setAudioMissing(false)
+      return
+    }
+    let alive = true
+    void window.notifyAPI.audioMissing(config.audioFileName).then(
+      (missing) => alive && setAudioMissing(missing),
+      () => alive && setAudioMissing(false)
+    )
+    return () => {
+      alive = false
+    }
+  }, [config.audioMode, config.audioFileName])
+
   return (
     <>
       <SettingsGroup title="提醒声音" hint="关闭后所有提醒保持静音，弹幕仍会正常显示">
@@ -70,12 +87,16 @@ export default function SoundSection({
           </Button>
         </SettingsRow>
         {config.audioMode === 'file' && (
-          <SettingsRow label="音频文件" hint={config.audioFileName || '尚未选择文件'}>
+          <SettingsRow
+            label="音频文件"
+            hint={config.audioFileName || '尚未选择文件'}
+            error={audioMissing ? '这个文件已经不在应用目录里了，提示音会退回静音' : undefined}
+          >
             <Button variant="secondary" size="sm" onClick={() => void actions.chooseAudioFile()}>
               {config.audioFileName ? '更换' : '选择文件'}
             </Button>
             {config.audioFileName && (
-              <Button variant="secondary" size="sm" onClick={() => void actions.previewAudioFile()}>
+              <Button variant="secondary" size="sm" disabled={audioMissing} onClick={() => void actions.previewAudioFile()}>
                 <Play />
                 试听
               </Button>

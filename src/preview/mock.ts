@@ -105,6 +105,7 @@ const mock = {
   nextFireFor: async (itemId: string): Promise<number | null> =>
     itemId === 'r3' ? now + 3 * 3_600_000 : now + 18 * 60_000,
   chooseAudio: async () => ({ canceled: true }),
+  audioMissing: async (): Promise<boolean> => q.get('edge') === '1',
   /** 与 Rust profile_apply 一致：成员内启用、成员外停用 */
   applyProfile: async (id: string): Promise<Config> => {
     const target = config.profiles.find((item) => item.id === id)
@@ -160,7 +161,7 @@ const mock = {
     pomodoro = { active: false, phase: null, remainingMs: 0 }
   },
   getPomodoroState: async () => ({ ...pomodoro, todayFocus: 2 }),
-  getDisplays: async (): Promise<Array<{ index: number; primary: boolean; width: number; height: number }>> => (q.get('fail') === 'displays' ? [] : [
+  getDisplays: async (): Promise<Array<{ index: number; primary: boolean; width: number; height: number }>> => (q.get('fail') === 'displays' ? Promise.reject(new Error('io')) : [
     { index: 0, primary: true, width: 1512, height: 982 },
     { index: 1, primary: false, width: 1920, height: 1080 }
   ]),
@@ -216,8 +217,8 @@ function applyEdge(): void {
     voiceVolume: 1,
     danmaku: { opacity: 0.3, fontScale: 1.6, stroke: false, capsule: true },
     speedSeconds: 30,
-    quietStart: '00:00',
-    quietEnd: '23:59',
+    quietStart: '23:00',
+    quietEnd: '07:00',
     audioMode: 'file',
     audioFileName: 'missing-file.mp3'
   }
@@ -233,5 +234,6 @@ if (q.get('capsule') === '0') config = { ...config, danmaku: { ...config.danmaku
 if (q.get('stroke') === '0') config = { ...config, danmaku: { ...config.danmaku, stroke: false } }
 if (q.get('theme')) config = { ...config, theme: q.get('theme') as Config['theme'] }
 if (q.get('mode')) config = { ...config, themeMode: q.get('mode') as Config['themeMode'] }
+if (q.get('fail') === 'displays') config = { ...config, displayMode: 'custom' }
 
 window.notifyAPI = mock as unknown as typeof window.notifyAPI

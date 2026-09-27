@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Bell, CalendarDays, Flag, Pencil, Play, Repeat2, Target, Trash2 } from 'lucide-react'
 import type { ScheduleItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { SCHEDULE_PRESETS } from '@shared/templates'
@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { SettingsSwitch } from '@/components/settings-switch'
+import { RowErrorId as FieldErrorId } from '@/components/row-label'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { SOUND_PRESETS } from '../audio/chime'
@@ -361,12 +362,29 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
   )
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }): React.JSX.Element {
+function Field({
+  label,
+  hint,
+  error,
+  children
+}: {
+  label: string
+  hint?: string
+  /** 行内校验错误：role=alert 播报，并作为控件的 aria-describedby */
+  error?: string
+  children: React.ReactNode
+}): React.JSX.Element {
+  const errorId = useId()
   return (
     <label className="flex flex-col gap-1.5">
       <span className="text-sm">{label}</span>
       {hint && <span className="-mt-1 text-[11px] leading-relaxed text-muted-foreground">{hint}</span>}
-      {children}
+      <FieldErrorId.Provider value={error ? errorId : null}>{children}</FieldErrorId.Provider>
+      {error && (
+        <span id={errorId} role="alert" className="text-[11px] leading-relaxed text-destructive">
+          {error}
+        </span>
+      )}
     </label>
   )
 }

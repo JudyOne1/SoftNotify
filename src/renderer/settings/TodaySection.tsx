@@ -339,6 +339,13 @@ export default function TodaySection({
                       </div>
                     )
                   })}
+                  {goalItems.length === 0 && (
+                    <p className="py-2 text-[13px] leading-relaxed text-muted-foreground">
+                      {config.reminders.length + config.schedules.length === 0
+                        ? '还没有提醒，先建一条它才会飘过屏幕'
+                        : '这些提醒都没设每日目标，打卡仍会记进统计'}
+                    </p>
+                  )}
                   {goalItems.length > 3 && (
                     <p className="py-2 text-xs text-muted-foreground">另有 {goalItems.length - 3} 项设有目标</p>
                   )}

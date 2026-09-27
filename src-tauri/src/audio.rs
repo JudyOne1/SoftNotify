@@ -16,6 +16,14 @@ pub fn audio_path(app: &tauri::AppHandle, file_name: &str) -> Option<PathBuf> {
     audio_dir(app).map(|d| d.join(file_name))
 }
 
+/// 自定义音频是应用目录里的普通文件，被手动删掉时设置页要能说实话。
+pub fn is_missing(app: &tauri::AppHandle, file_name: &str) -> bool {
+    match audio_path(app, file_name) {
+        Some(p) => !p.is_file(),
+        None => true,
+    }
+}
+
 /// 弹选择框，把选中的音频复制到 userData/audio/（覆盖旧的 custom.*），返回结果（移植自 Electron audio.ts）
 pub fn choose_audio(app: &tauri::AppHandle) -> Value {
     let (tx, rx) = std::sync::mpsc::channel();

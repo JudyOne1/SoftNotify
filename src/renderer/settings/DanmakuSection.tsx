@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Config } from '@shared/types'
 import { cn } from '@/lib/utils'
+import { ErrorBlock } from '@/components/error-block'
 import { DebouncedSlider } from '@/components/debounced-slider'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import ZonePicker from './ZonePicker'
@@ -27,10 +28,15 @@ export interface DisplayInfo {
 export default function DanmakuSection({
   config,
   displays,
+  displaysFailed,
+  onRetryDisplays,
   actions
 }: {
   config: Config
   displays: DisplayInfo[] | null
+  /** 读显示器列表失败：不能显示成「只有一块屏」或空白 */
+  displaysFailed: boolean
+  onRetryDisplays: () => void
   actions: SettingsActions
 }): React.JSX.Element {
   const [tuneOpen, setTuneOpen] = useState(false)
@@ -173,7 +179,10 @@ export default function DanmakuSection({
                 </button>
               )
             })}
-            {displays && displays.length === 0 && <span className="text-xs text-muted-foreground">未检测到显示器</span>}
+            {displaysFailed && <ErrorBlock text="没读到显示器列表" onRetry={onRetryDisplays} className="w-full rounded-md px-3 py-1.5" />}
+            {!displaysFailed && displays && displays.length === 0 && (
+              <span className="text-xs text-muted-foreground">未检测到显示器</span>
+            )}
             {displays && displays.length > 0 && (
               <span className="w-full text-[11px] text-muted-foreground">
                 勾选多块屏幕时，每块屏幕各飘一条弹幕（序号按屏幕从左到右）

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { WheelPicker, WheelPickerWrapper } from '@ncdai/react-wheel-picker'
 import type { WheelPickerOption } from '@ncdai/react-wheel-picker'
 import { cn } from '@/lib/utils'
+import { useRowErrorId } from '@/components/row-label'
 
 interface WheelProps {
   /** 当前值（受控） */
@@ -32,6 +33,7 @@ export function Wheel({ value, min, max, step = 1, onChange, label, className }:
   )
 
   const groupRef = useRef<HTMLDivElement>(null)
+  const errorId = useRowErrorId()
 
   // 库的可聚焦根节点不转发任何 props，spinbutton 语义只能挂载后补写
   useEffect(() => {
@@ -43,11 +45,13 @@ export function Wheel({ value, min, max, step = 1, onChange, label, className }:
     node.setAttribute('aria-valuemax', String(max))
     node.setAttribute('aria-valuenow', String(value))
     node.setAttribute('aria-valuetext', `${value} ${label}`)
+    if (errorId) node.setAttribute('aria-describedby', errorId)
+    else node.removeAttribute('aria-describedby')
     // 两列滚动的可视列表是装饰性的，读屏只需 spinbutton 的当前值
     for (const list of node.querySelectorAll<HTMLElement>('[data-rwp-options], [data-rwp-highlight-list]')) {
       list.setAttribute('aria-hidden', 'true')
     }
-  }, [label, min, max, value])
+  }, [label, min, max, value, errorId])
 
   return (
     <div

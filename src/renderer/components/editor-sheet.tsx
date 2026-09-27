@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useId } from 'react'
 import { cn } from '@/lib/utils'
-import { RowLabelId } from '@/components/row-label'
+import { RowLabelId, RowErrorId } from '@/components/row-label'
 
 interface EditorSheetProps {
   open: boolean
@@ -147,15 +147,19 @@ function EditorSection({
 function EditorRow({
   label,
   hint,
+  error,
   children,
   className
 }: {
   label: string
   hint?: string
+  /** 行内校验错误；会用 role=alert 播报并作为行内控件的 aria-describedby */
+  error?: string
   children: React.ReactNode
   className?: string
 }): React.JSX.Element {
   const labelId = useId()
+  const errorId = useId()
   return (
     <div
       data-setting={label}
@@ -164,9 +168,16 @@ function EditorRow({
       <div className="min-w-0">
         <div id={labelId} className="text-sm">{label}</div>
         {hint && <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{hint}</div>}
+        {error && (
+          <div id={errorId} role="alert" className="mt-0.5 text-[11px] leading-relaxed text-destructive">
+            {error}
+          </div>
+        )}
       </div>
       <RowLabelId.Provider value={labelId}>
-        <div className="shrink-0">{children}</div>
+        <RowErrorId.Provider value={error ? errorId : null}>
+          <div className="shrink-0">{children}</div>
+        </RowErrorId.Provider>
       </RowLabelId.Provider>
     </div>
   )

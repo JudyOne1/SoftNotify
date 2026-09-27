@@ -93,6 +93,7 @@ export default function SettingsApp(): React.JSX.Element {
   const [loadError, setLoadError] = useState(false)
   const [leaf, setLeaf] = useState<LeafKey>('overview')
   const [displays, setDisplays] = useState<DisplayInfo[] | null>(null)
+  const [displaysFailed, setDisplaysFailed] = useState(false)
   const [statusSnapshot, setStatusSnapshot] = useState<TrayPanelSnapshot | null>(null)
   const [update, setUpdate] = useState<UpdateEvent>({ status: 'idle' })
   const [appVersion, setAppVersion] = useState('')
@@ -119,7 +120,10 @@ export default function SettingsApp(): React.JSX.Element {
   useEffect(() => {
     loadConfig()
     void window.notifyAPI.getAppVersion().then(setAppVersion).catch(() => undefined)
-    void window.notifyAPI.getDisplays().then(setDisplays).catch(() => undefined)
+    void window.notifyAPI.getDisplays().then(
+      (next) => { setDisplays(next); setDisplaysFailed(false) },
+      () => setDisplaysFailed(true)
+    )
     const refreshStatus = (): void => {
       void window.notifyAPI.getTrayPanelState().then(setStatusSnapshot).catch(() => undefined)
       void window.notifyAPI.getStats().then((next) => setTodayByItem(next.todayByItem)).catch(() => undefined)
@@ -274,7 +278,7 @@ export default function SettingsApp(): React.JSX.Element {
       case 'quiet':
         return <QuietSection config={cfg} actions={actions} />
       case 'danmaku':
-        return <DanmakuSection config={cfg} displays={displays} actions={actions} />
+        return <DanmakuSection config={cfg} displays={displays} displaysFailed={displaysFailed} onRetryDisplays={() => void window.notifyAPI.getDisplays().then(setDisplays, () => setDisplaysFailed(true))} actions={actions} />
       default:
         return (
           <AppSection

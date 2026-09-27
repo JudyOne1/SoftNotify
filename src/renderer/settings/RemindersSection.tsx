@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Bell, Clock3, Flag, Pencil, Play, Target, Trash2 } from 'lucide-react'
 import type { ReminderItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { REMINDER_PRESETS } from '@shared/templates'
@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { SettingsSwitch } from '@/components/settings-switch'
+import { RowErrorId as FieldErrorId } from '@/components/row-label'
 import { Textarea } from '@/components/ui/textarea'
 import { Wheel } from '@/components/ui/wheel'
 import { cn } from '@/lib/utils'
@@ -215,6 +216,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
   const [texts, setTexts] = useState(item.texts.join('\n'))
   const [nightTexts, setNightTexts] = useState((item.nightTexts ?? []).join('\n'))
   const [deleteArmed, setDeleteArmed] = useState(false)
+  const [intervalError, setIntervalError] = useState('')
   const lastCommitted = useRef({ name: item.name, texts: item.texts.join('\n'), nightTexts: (item.nightTexts ?? []).join('\n') })
   const { d, h, m, s } = decompose(item.intervalSeconds)
   const presetMatch = INTERVAL_PRESETS.find((preset) => preset.value === item.intervalSeconds)
@@ -238,7 +240,14 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
 
   function setIntervalParts(part: Partial<{ d: number; h: number; m: number; s: number }>): void {
     const next = { ...decompose(item.intervalSeconds), ...part }
-    onChange({ intervalSeconds: Math.max(5, next.d * 86_400 + next.h * 3600 + next.m * 60 + next.s) })
+    const total = next.d * 86_400 + next.h * 3600 + next.m * 60 + next.s
+    if (total < 5) {
+      // 静默 clamp 会写出用户没同意的「每 5 秒」，所以拦住并说明
+      setIntervalError('间隔至少 5 秒，太短的提醒会互相盖掉')
+      return
+    }
+    setIntervalError('')
+    onChange({ intervalSeconds: total })
   }
 
   return (
@@ -329,7 +338,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
             onCheckedChange={(value) => onChange({ systemNotify: value || undefined })}
           />
         </EditorRow>
-        <Field label="时间精调" hint="用于预设之外的精确间隔">
+        <Field label="时间精调" hint="用于预设之外的精确间隔" error={intervalError || undefined}>
           <div className="grid grid-cols-4 gap-1.5">
             <Wheel label="天" value={d} min={0} max={7} onChange={(value) => setIntervalParts({ d: value })} />
             <Wheel label="时" value={h} min={0} max={23} onChange={(value) => setIntervalParts({ h: value })} />
@@ -366,12 +375,29 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
   )
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }): React.JSX.Element {
+function Field({
+  label,
+  hint,
+  error,
+  children
+}: {
+  label: string
+  hint?: string
+  /** 行内校验错误：role=alert 播报，并作为控件的 aria-describedby */
+  error?: string
+  children: React.ReactNode
+}): React.JSX.Element {
+  const errorId = useId()
   return (
     <label className="flex flex-col gap-1.5">
       <span className="text-sm">{label}</span>
       {hint && <span className="-mt-1 text-[11px] leading-relaxed text-muted-foreground">{hint}</span>}
-      {children}
+      <FieldErrorId.Provider value={error ? errorId : null}>{children}</FieldErrorId.Provider>
+      {error && (
+        <span id={errorId} role="alert" className="text-[11px] leading-relaxed text-destructive">
+          {error}
+        </span>
+      )}
     </label>
   )
 }

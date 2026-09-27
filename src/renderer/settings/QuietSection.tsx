@@ -12,15 +12,21 @@ export default function QuietSection({
   config: Config
   actions: SettingsActions
 }): React.JSX.Element {
+  const sameBounds = config.quietStart === config.quietEnd
+  const crossesMidnight = !sameBounds && config.quietStart > config.quietEnd
   return (
     <>
       <SettingsGroup title="安静时段">
         <SettingsRow label="启用安静时段">
           <SettingsSwitch checked={config.quietEnabled} onCheckedChange={(v) => void actions.patch({ quietEnabled: v })} />
         </SettingsRow>
-        <SettingsRow label="时段范围">
+        <SettingsRow
+          label="时段范围"
+          hint={crossesMidnight ? '跨零点：从当天开始到次日结束' : undefined}
+          error={sameBounds ? '开始与结束相同不会静默任何时间' : undefined}
+        >
           <TimeField disabled={!config.quietEnabled} value={config.quietStart} onChange={(v) => void actions.patch({ quietStart: v })} />
-          <span className="text-muted-foreground">至</span>
+          <span className="text-muted-foreground">{crossesMidnight ? '至次日' : '至'}</span>
           <TimeField disabled={!config.quietEnabled} value={config.quietEnd} onChange={(v) => void actions.patch({ quietEnd: v })} />
         </SettingsRow>
       </SettingsGroup>

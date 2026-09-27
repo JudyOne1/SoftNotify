@@ -35,6 +35,7 @@ export const api = {
   openNotificationSettings: (): Promise<void> => invoke('open_notification_settings'),
   nextFireFor: (itemId: string): Promise<number | null> => invoke('remind_next', { itemId }),
   chooseAudio: (): Promise<AudioChoiceResult> => invoke('audio_choose'),
+  audioMissing: (fileName: string): Promise<boolean> => invoke('audio_missing', { fileName }),
   applyProfile: (id: string): Promise<Config> => invoke('profile_apply', { id }),
   clearProfile: (): Promise<Config> => invoke('profile_clear'),
   enableAllReminders: (): Promise<Config> => invoke('profile_enable_all'),
