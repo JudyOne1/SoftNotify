@@ -12,7 +12,7 @@ export function ErrorBlock({
   className?: string
 }): React.JSX.Element {
   return (
-    <div className={`flex items-center gap-3 text-[13px] ${className}`}>
+    <div className={`flex items-center gap-3 text-ui ${className}`}>
       <span className="min-w-0 flex-1 text-muted-foreground">{text}</span>
       <Button variant="secondary" size="sm" className="flex-none" onClick={onRetry}>
         <RefreshCw />

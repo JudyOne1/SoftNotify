@@ -40,8 +40,8 @@ function CreateMenu<T extends string | number>({
                 className="flex w-full cursor-pointer flex-col rounded-md px-3 py-2 text-left outline-none transition-colors hover:bg-accent focus-visible:bg-accent"
                 onClick={() => onSelect(option.value)}
               >
-                <span className="text-[13px] font-medium">{option.label}</span>
-                {option.hint && <span className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{option.hint}</span>}
+                <span className="text-ui font-medium">{option.label}</span>
+                {option.hint && <span className="mt-0.5 text-note leading-relaxed text-muted-foreground">{option.hint}</span>}
               </button>
             </PopoverPrimitive.Close>
           ))}

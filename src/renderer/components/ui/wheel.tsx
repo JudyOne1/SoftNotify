@@ -69,14 +69,14 @@ export function Wheel({ value, min, max, step = 1, onChange, label, className }:
           optionItemHeight={32}
           visibleCount={8}
           classNames={{
-            optionItem: 'text-[13px] tabular-nums text-muted-foreground',
+            optionItem: 'text-ui tabular-nums text-muted-foreground',
             highlightItem: 'text-sm tabular-nums font-semibold text-primary',
             highlightWrapper:
               'before:content-[""] before:absolute before:inset-x-1 before:inset-y-0 before:rounded-md before:bg-primary/10'
           }}
         />
       </WheelPickerWrapper>
-      <span className="text-[11px] text-muted-foreground">{label}</span>
+      <span className="text-note text-muted-foreground">{label}</span>
     </div>
   )
 }

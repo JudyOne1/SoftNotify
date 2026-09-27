@@ -54,7 +54,7 @@ export function Toast({
       role="status"
       aria-live="polite"
       className={cn(
-        'z-50 flex items-center gap-2 rounded-lg border border-border bg-popover text-[13px] shadow-[var(--neu-raised)]',
+        'z-50 flex items-center gap-2 rounded-lg border border-border bg-popover text-ui shadow-[var(--neu-raised)]',
         toast.leaving ? 'toast-leave anim-toast-out' : 'toast-enter',
         position === 'top-right' && 'fixed top-3.5 right-4 px-3 py-2',
         position === 'bottom-bar' && 'pointer-events-none absolute right-3 bottom-12 left-3 px-3 py-2 text-center text-xs',

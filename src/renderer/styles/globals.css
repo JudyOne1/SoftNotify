@@ -264,6 +264,15 @@
   --radius-sm: calc(var(--radius) - 6px);
   --radius-md: calc(var(--radius) - 3px);
   --radius-lg: var(--radius);
+
+  /* 字号档位：只定义 font-size，与原来的 text-[Npx] 行为一致（行高继续从父级继承）。
+       text-ui 13px = 界面正文与行标签；text-note 11px = 说明与次要信息；text-micro 10px = 时间戳。
+     注意：不要在这里配 --text-*--line-height，那会把「继承父级行高」的元素全部改成固定 1.5，
+     实测统计页与应用页都会跟着动。与组件基类（如 SelectTrigger 的 text-sm）冲突时，
+     在调用处显式写 leading-*。 */
+  --text-ui: 13px;
+  --text-note: 11px;
+  --text-micro: 10px;
 }
 
 html,

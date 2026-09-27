@@ -136,7 +136,7 @@ function EditorSection({
   return (
     <section className={cn('border-t border-border py-5 first:border-t-0', className)}>
       <div className="mb-4">
-        <h3 className={cn('text-[13px] font-semibold', tone === 'danger' && 'text-destructive')}>{title}</h3>
+        <h3 className={cn('text-ui font-semibold', tone === 'danger' && 'text-destructive')}>{title}</h3>
         {hint && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{hint}</p>}
       </div>
       <div className="flex flex-col gap-3">{children}</div>
@@ -167,9 +167,9 @@ function EditorRow({
     >
       <div className="min-w-0">
         <div id={labelId} className="text-sm">{label}</div>
-        {hint && <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{hint}</div>}
+        {hint && <div className="mt-0.5 text-note leading-relaxed text-muted-foreground">{hint}</div>}
         {error && (
-          <div id={errorId} role="alert" className="mt-0.5 text-[11px] leading-relaxed text-destructive">
+          <div id={errorId} role="alert" className="mt-0.5 text-note leading-relaxed text-destructive">
             {error}
           </div>
         )}

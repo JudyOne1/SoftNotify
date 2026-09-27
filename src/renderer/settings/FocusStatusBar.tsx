@@ -14,7 +14,7 @@ export default function FocusStatusBar({
   const Icon = resting ? Coffee : Timer
 
   return (
-    <div className="flex h-11 flex-none items-center gap-2 border-b border-border bg-primary/5 px-5 text-[13px]">
+    <div className="flex h-11 flex-none items-center gap-2 border-b border-border bg-primary/5 px-5 text-ui">
       <Icon className="size-4 text-primary" />
       <span className="font-medium">{resting ? '休息中' : '专注中'}</span>
       <span className="tabular-nums text-muted-foreground">{formatCountdown(state.remainingMs)}</span>

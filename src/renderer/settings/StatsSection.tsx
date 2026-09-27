@@ -132,7 +132,7 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
       <div className="flex flex-col gap-2.5">
         {configFailed && <ErrorBlock text="读不到提醒配置，今日进度暂不可用" onRetry={load} />}
         {config && !configFailed && goalItems.length === 0 && otherItems.length === 0 && (
-          <div className="rounded-lg p-4 text-center text-[13px] text-muted-foreground shadow-[var(--neu-inset-sm)]">
+          <div className="rounded-lg p-4 text-center text-ui text-muted-foreground shadow-[var(--neu-inset-sm)]">
             没有启用中的提醒 · 启用一条后即可在此查看进度
           </div>
         )}
@@ -142,7 +142,7 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
           const streak = computeStreak(stats?.itemDaily[r.id] ?? {}, r.dailyGoal ?? 1)
           return (
             <div key={r.id} className="flex items-center gap-3 rounded-lg bg-card px-3 py-2.5 shadow-[var(--neu-raised-sm)]">
-              <span className="min-w-0 flex-1 truncate text-[13px]">
+              <span className="min-w-0 flex-1 truncate text-ui">
                 {r.name}
                 {streak > 0 && (
                   <span className="ml-1.5 inline-flex items-center gap-0.5 align-middle text-warning">
@@ -164,7 +164,7 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
           <div className="rounded-lg bg-card px-3 py-1 shadow-[var(--neu-raised-sm)]">
             <p className="py-2 text-xs text-muted-foreground">其他已启用的提醒</p>
             {otherItems.map((item) => (
-              <div key={item.id} className="flex items-center justify-between gap-3 border-t border-border py-2 text-[13px]">
+              <div key={item.id} className="flex items-center justify-between gap-3 border-t border-border py-2 text-ui">
                 <span className="min-w-0 flex-1 truncate">{item.name}</span>
                 <span className="flex-none tabular-nums text-muted-foreground">{stats?.todayByItem[item.id] ?? 0} 次</span>
               </div>
@@ -172,13 +172,13 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
           </div>
         )}
         {stats && stats.todayFocus > 0 && (
-          <div className="flex items-center gap-2 rounded-lg bg-card p-3 text-[13px] text-muted-foreground shadow-[var(--neu-raised-sm)]">
+          <div className="flex items-center gap-2 rounded-lg bg-card p-3 text-ui text-muted-foreground shadow-[var(--neu-raised-sm)]">
             <Timer className="size-4 text-primary" />
             今日专注 {stats.todayFocus} 个
           </div>
         )}
         {stats?.todayTotal === 0 && (
-          <div className="rounded-lg p-4 text-center text-[13px] text-muted-foreground shadow-[var(--neu-inset-sm)]">
+          <div className="rounded-lg p-4 text-center text-ui text-muted-foreground shadow-[var(--neu-inset-sm)]">
             今天还没有打卡，点一下飘过的提醒就算完成
           </div>
         )}

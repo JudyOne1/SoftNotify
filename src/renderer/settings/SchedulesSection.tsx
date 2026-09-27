@@ -157,12 +157,12 @@ function ScheduleRow({ item, done, selected, divided, onChange, onEdit, onTest }
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-medium">{item.name || '未命名日程'}</span>
           {item.priority === 'high' && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-warning/12 px-1.5 py-0.5 text-[11px] text-warning">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-warning/12 px-1.5 py-0.5 text-note text-warning">
               <Flag className="size-3" />重要
             </span>
           )}
         </span>
-        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-note text-muted-foreground">
           <span className="inline-flex items-center gap-1 tabular-nums"><CalendarDays className="size-3" />{item.date ? `${item.date} ${item.time}` : item.time}</span>
           <span className="inline-flex items-center gap-1"><Repeat2 className="size-3" />{item.date ? '单次' : describeRepeat(item.weekdays)}</span>
           {item.dailyGoal && (
@@ -304,7 +304,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
         </EditorRow>
         <EditorRow label="重要程度" hint="重要提醒显示更醒目，可联动系统通知">
           <Select value={item.priority ?? 'normal'} onValueChange={(value) => onChange({ priority: value === 'high' ? 'high' : undefined })}>
-            <SelectTrigger className="min-w-28 text-[13px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="min-w-28 text-ui"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="normal">普通</SelectItem>
               <SelectItem value="high">重要</SelectItem>
@@ -313,7 +313,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
         </EditorRow>
         <EditorRow label="提示音色">
           <Select value={item.soundPreset ?? 'global'} onValueChange={(value) => onChange({ soundPreset: value === 'global' ? undefined : (value as SoundPreset) })}>
-            <SelectTrigger className="min-w-32 text-[13px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="min-w-32 text-ui"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="global">跟随全局</SelectItem>
               {SOUND_PRESETS.map((preset) => <SelectItem key={preset.value} value={preset.value}>{preset.label}</SelectItem>)}
@@ -325,7 +325,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
             value={item.voiceClip ?? 'auto'}
             onValueChange={(value) => onChange({ voiceClip: value === 'auto' ? undefined : (value as VoiceClipChoice) })}
           >
-            <SelectTrigger className="min-w-32 text-[13px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="min-w-32 text-ui"><SelectValue /></SelectTrigger>
             <SelectContent>
               {VOICE_CLIP_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
             </SelectContent>
@@ -378,10 +378,10 @@ function Field({
   return (
     <label className="flex flex-col gap-1.5">
       <span className="text-sm">{label}</span>
-      {hint && <span className="-mt-1 text-[11px] leading-relaxed text-muted-foreground">{hint}</span>}
+      {hint && <span className="-mt-1 text-note leading-relaxed text-muted-foreground">{hint}</span>}
       <FieldErrorId.Provider value={error ? errorId : null}>{children}</FieldErrorId.Provider>
       {error && (
-        <span id={errorId} role="alert" className="text-[11px] leading-relaxed text-destructive">
+        <span id={errorId} role="alert" className="text-note leading-relaxed text-destructive">
           {error}
         </span>
       )}

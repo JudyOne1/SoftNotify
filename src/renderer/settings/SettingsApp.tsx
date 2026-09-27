@@ -329,7 +329,7 @@ export default function SettingsApp(): React.JSX.Element {
                 aria-current={expanded ? 'page' : undefined}
                 aria-expanded={expanded}
                 className={cn(
-                  'flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] transition-colors',
+                  'flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-ui transition-colors',
                   expanded
                     ? 'font-medium text-primary'
                     : 'text-muted-foreground hover:bg-accent hover:text-foreground'
@@ -348,7 +348,7 @@ export default function SettingsApp(): React.JSX.Element {
                       onClick={() => setLeaf(child.key)}
                       aria-current={child.key === leaf ? 'page' : undefined}
                       className={cn(
-                        'anim-nav-item relative h-8 cursor-pointer rounded-md pl-4 pr-2 text-left text-[13px] transition-colors before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full',
+                        'anim-nav-item relative h-8 cursor-pointer rounded-md pl-4 pr-2 text-left text-ui transition-colors before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full',
                         child.key === leaf
                           ? 'bg-primary/10 font-medium text-primary before:bg-primary'
                           : 'text-muted-foreground before:bg-transparent hover:bg-accent hover:text-foreground'
@@ -364,7 +364,7 @@ export default function SettingsApp(): React.JSX.Element {
         })}
 
         </nav>
-        <div className="border-t border-border px-2.5 py-2.5 text-[10px] text-muted-foreground">
+        <div className="border-t border-border px-2.5 py-2.5 text-micro text-muted-foreground">
           <div className="flex items-center gap-1.5">
             <span className={cn('size-1.5 rounded-full', statusTone(sidebarStatus?.kind).dot)} />
             {sidebarStatus?.label ?? (config.paused ? '提醒已暂停' : '提醒运行中')}

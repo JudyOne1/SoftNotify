@@ -92,7 +92,7 @@ export default function WelcomeApp(): React.JSX.Element {
     <div className="flex h-screen items-center justify-center overflow-auto bg-background text-foreground">
       <div className="w-full max-w-[440px] px-8 py-10">
         <h1 className="mb-3 text-xl font-bold">欢迎使用 SoftNotify</h1>
-        <p className="mb-5 text-[13px] leading-relaxed text-muted-foreground">
+        <p className="mb-5 text-ui leading-relaxed text-muted-foreground">
           到点后一段轻音效 + 弹幕从屏幕飘过，提醒你喝水、护眼、活动一下——不打断你的焦点。
           先挑一个预设开始，之后随时可以改。
         </p>
@@ -120,7 +120,7 @@ export default function WelcomeApp(): React.JSX.Element {
             跳过，自己配置
           </Button>
         </div>
-        <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">
+        <p className="mt-4 text-note leading-relaxed text-muted-foreground">
           第一次发提醒时 macOS 会询问是否允许通知——允许它即可。弹幕是主提醒方式，
           系统通知是它在被安全软件拦截时的兜底；不想授权也能用，只是那种情况下没有备份通道。
         </p>

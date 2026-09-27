@@ -99,7 +99,7 @@ export default function ProfilesSection({
         </span>
         <div className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">自定义组合</span>
-          <span className="mt-1 block text-[11px] text-muted-foreground">
+          <span className="mt-1 block text-note text-muted-foreground">
             {activeProfile === null ? '当前使用' : '未启用'} · 每条提醒保持自己的开关
           </span>
         </div>
@@ -127,7 +127,7 @@ export default function ProfilesSection({
                   </span>
                   <button type="button" className="min-w-0 flex-1 cursor-pointer text-left" onClick={() => setSelectedId(profile.id)}>
                     <span className="block truncate text-sm font-medium">{profile.name}</span>
-                    <span className="mt-1 block text-[11px] text-muted-foreground">
+                    <span className="mt-1 block text-note text-muted-foreground">
                       {active
                         ? `当前使用 · 包含 ${itemCount} 项`
                         : `共 ${itemCount} 项 · 应用后停用 ${delta.disable.length} 项`}
@@ -153,7 +153,7 @@ export default function ProfilesSection({
                       模式会记住一组启用状态，应用后不在这个模式里的提醒会被停用。
                     </p>
                     {delta.enable.length + delta.disable.length === 0 ? (
-                      <p className="mt-2 text-[13px] text-success">当前状态已与「{profile.name}」一致，应用不会改动任何提醒</p>
+                      <p className="mt-2 text-ui text-success">当前状态已与「{profile.name}」一致，应用不会改动任何提醒</p>
                     ) : (
                       <div className="mt-2 flex flex-col gap-2">
                         {delta.enable.length > 0 && (
@@ -285,7 +285,7 @@ function ItemList({ items, selectedIds, onToggle, empty }: {
           <label key={item.key} className={cn('flex min-h-11 cursor-pointer items-center gap-3 py-2', index > 0 && 'border-t border-border')}>
             <Checkbox checked={included} onCheckedChange={() => onToggle(item.key)} />
             <span className={cn('min-w-0 flex-1 truncate text-sm', !included && 'text-muted-foreground')}>{item.name}</span>
-            <span className="shrink-0 text-[11px] text-muted-foreground">{item.enabled ? '当前开启' : '当前关闭'}</span>
+            <span className="shrink-0 text-note text-muted-foreground">{item.enabled ? '当前开启' : '当前关闭'}</span>
           </label>
         )
       })}
@@ -295,7 +295,7 @@ function ItemList({ items, selectedIds, onToggle, empty }: {
 
 function DeltaList({ title, names, tone }: { title: string; names: string[]; tone: string }): React.JSX.Element {
   return (
-    <div className="flex items-start gap-2 text-[13px]">
+    <div className="flex items-start gap-2 text-ui">
       <span className={cn('w-14 flex-none text-xs leading-5', tone)}>{title}</span>
       <span className="min-w-0 flex-1 leading-5 text-muted-foreground">{names.join('、')}</span>
     </div>

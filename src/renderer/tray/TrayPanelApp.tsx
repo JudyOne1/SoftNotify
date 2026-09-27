@@ -170,7 +170,7 @@ export default function TrayPanelApp(): React.JSX.Element {
         <span className="flex size-6 items-center justify-center rounded-md bg-primary/12 text-primary">
           <BellRing className="size-3.5" />
         </span>
-        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">SoftNotify</span>
+        <span className="min-w-0 flex-1 truncate text-ui font-semibold">SoftNotify</span>
         <Tooltip label="打开设置">
           <Button variant="ghost" size="icon" className="size-7" title="打开设置" aria-label="打开设置" onClick={() => void window.notifyAPI.openMain('settings')}>
             <Settings2 className="size-4" />
@@ -182,8 +182,8 @@ export default function TrayPanelApp(): React.JSX.Element {
         <section className="flex shrink-0 items-center gap-2.5 border-b border-border px-3.5 py-2.5">
           <span className={cn('size-2 flex-none rounded-full', tone.dot)} aria-hidden="true" />
           <div className="min-w-0 flex-1">
-            <div className={cn('text-[13px] font-semibold leading-tight', tone.text)}>{status.label}</div>
-            <div className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
+            <div className={cn('text-ui font-semibold leading-tight', tone.text)}>{status.label}</div>
+            <div className="mt-0.5 truncate text-note leading-tight text-muted-foreground">
               {pomodoro.active
                 ? `还剩 ${formatCountdown(pomodoro.remainingMs)}`
                 : status.resumeAt
@@ -206,7 +206,7 @@ export default function TrayPanelApp(): React.JSX.Element {
         </section>
 
         {downgraded > 0 && (
-          <section className="flex shrink-0 items-center gap-2 border-b border-border bg-warning/10 px-3.5 py-1.5 text-[11px] leading-tight text-warning">
+          <section className="flex shrink-0 items-center gap-2 border-b border-border bg-warning/10 px-3.5 py-1.5 text-note leading-tight text-warning">
             <BellOff className="size-3.5 flex-none" aria-hidden="true" />
             <span className="min-w-0 flex-1">最近 {downgraded} 条弹幕没能显示，已改走系统通知</span>
           </section>
@@ -214,12 +214,12 @@ export default function TrayPanelApp(): React.JSX.Element {
 
         {panel === 'pause' ? (
           <section className="flex min-h-0 flex-1 flex-col border-b border-border px-2 py-2">
-            <p className="flex-none px-1.5 pb-1 text-[11px] text-muted-foreground">暂停后不会有任何提醒飘过</p>
+            <p className="flex-none px-1.5 pb-1 text-note text-muted-foreground">暂停后不会有任何提醒飘过</p>
             {PAUSE_OPTIONS.map((minutes) => (
               <button
                 key={minutes}
                 type="button"
-                className="flex w-full flex-1 cursor-pointer items-center rounded-md flex-1 px-2.5 text-left text-[13px] hover:bg-accent"
+                className="flex w-full flex-1 cursor-pointer items-center rounded-md flex-1 px-2.5 text-left text-ui hover:bg-accent"
                 onClick={() => void patch(
                   { paused: false, pausedUntil: Date.now() + minutes * 60_000 },
                   `已暂停 ${minutes >= 60 ? `${minutes / 60} 小时` : `${minutes} 分钟`}`,
@@ -231,7 +231,7 @@ export default function TrayPanelApp(): React.JSX.Element {
             ))}
             <button
               type="button"
-              className="flex w-full flex-1 cursor-pointer items-center rounded-md flex-1 px-2.5 text-left text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="flex w-full flex-1 cursor-pointer items-center rounded-md flex-1 px-2.5 text-left text-ui text-muted-foreground hover:bg-accent hover:text-foreground"
               onClick={() => void patch({ paused: true, pausedUntil: null }, '提醒已暂停', 'info')}
             >
               暂停直到手动恢复
@@ -239,19 +239,19 @@ export default function TrayPanelApp(): React.JSX.Element {
           </section>
         ) : panel === 'checkin' ? (
           <section className="flex min-h-0 flex-1 flex-col border-b border-border px-2 py-2">
-            <p className="flex-none px-1.5 pb-1 text-[11px] text-muted-foreground">补打卡</p>
+            <p className="flex-none px-1.5 pb-1 text-note text-muted-foreground">补打卡</p>
             <div className="min-h-0 flex-1 overflow-y-auto">
               {enabledItems.map((item) => (
                 <button
                   key={item.id}
                   type="button"
-                  className="flex w-full cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-[13px] hover:bg-accent"
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-ui hover:bg-accent"
                   onClick={() => void checkin(item.id, item.name)}
                 >
                   <Check className="size-3.5 flex-none text-muted-foreground" />
                   <span className="min-w-0 flex-1 truncate">{item.name}</span>
                   {item.dailyGoal && (
-                    <span className="flex-none text-[11px] tabular-nums text-muted-foreground">
+                    <span className="flex-none text-note tabular-nums text-muted-foreground">
                       今天 {todayStats?.todayByItem[item.id] ?? 0}/{item.dailyGoal}
                     </span>
                   )}
@@ -261,12 +261,12 @@ export default function TrayPanelApp(): React.JSX.Element {
           </section>
         ) : panel === 'focus' ? (
           <section className="flex min-h-0 flex-1 flex-col border-b border-border px-2 py-2">
-            <p className="flex-none px-1.5 pb-1 text-[11px] text-muted-foreground">开始专注，期间自动静默其他提醒</p>
+            <p className="flex-none px-1.5 pb-1 text-note text-muted-foreground">开始专注，期间自动静默其他提醒</p>
             {FOCUS_OPTIONS.map((minutes) => (
               <button
                 key={minutes}
                 type="button"
-                className="flex w-full cursor-pointer items-center justify-between rounded-md px-1.5 py-2 text-left text-[13px] hover:bg-accent"
+                className="flex w-full cursor-pointer items-center justify-between rounded-md px-1.5 py-2 text-left text-ui hover:bg-accent"
                 onClick={() => void startFocus(minutes)}
               >
                 专注 {minutes} 分钟
@@ -277,24 +277,24 @@ export default function TrayPanelApp(): React.JSX.Element {
         ) : (
           <section className="grid shrink-0 grid-cols-2 divide-x divide-border border-b border-border">
             <div className="min-w-0 px-3.5 py-2.5">
-              <div className="mb-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <div className="mb-1 flex items-center gap-1.5 text-note text-muted-foreground">
                 <AlarmClock className="size-3.5" />下一个提醒
               </div>
               {snapshot.next ? (
                 <>
-                  <div className="truncate text-[13px] font-medium">{snapshot.next.name}</div>
+                  <div className="truncate text-ui font-medium">{snapshot.next.name}</div>
                   <div className="mt-0.5 text-xs font-medium text-primary">{formatDistance(snapshot.next.at)}</div>
                 </>
               ) : (
-                <div className="text-[13px] text-muted-foreground">暂无提醒</div>
+                <div className="text-ui text-muted-foreground">暂无提醒</div>
               )}
             </div>
             <div className="min-w-0 px-3.5 py-2.5">
-              <div className="mb-1 text-[11px] text-muted-foreground">今日 {today.checkins} 次打卡</div>
+              <div className="mb-1 text-note text-muted-foreground">今日 {today.checkins} 次打卡</div>
               <div className="h-1 overflow-hidden rounded-full bg-muted">
                 <div className="h-full rounded-full bg-primary transition-[width] duration-[400ms] ease-[var(--ease-signature)]" style={{ width: `${progress}%` }} />
               </div>
-              <div className="mt-1 text-[10px] text-muted-foreground">
+              <div className="mt-1 text-micro text-muted-foreground">
                 {today.goalItems > 0
                   ? `${today.goalsCompleted}/${today.goalItems} 项目标完成`
                   : today.focusSessions > 0 ? `${today.focusSessions} 个专注` : '继续保持'}
@@ -334,15 +334,15 @@ export default function TrayPanelApp(): React.JSX.Element {
 
         {panel === 'status' && (
         <section className="flex min-h-0 flex-1 flex-col border-b border-border px-3.5 py-2">
-          <p className="mb-1 flex-none text-[11px] text-muted-foreground">最近</p>
+          <p className="mb-1 flex-none text-note text-muted-foreground">最近</p>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {recent.length === 0 ? (
-              <p className="py-1 text-[13px] text-muted-foreground">还没有提醒记录</p>
+              <p className="py-1 text-ui text-muted-foreground">还没有提醒记录</p>
             ) : (
               recent.map((entry) => (
-                <div key={`${entry.at}`} className="flex items-center gap-2 py-1 text-[13px]">
+                <div key={`${entry.at}`} className="flex items-center gap-2 py-1 text-ui">
                   <span className="min-w-0 flex-1 truncate">{entry.text}</span>
-                  <span className="flex-none text-[11px] tabular-nums text-muted-foreground">{formatListTime(entry.at)}</span>
+                  <span className="flex-none text-note tabular-nums text-muted-foreground">{formatListTime(entry.at)}</span>
                 </div>
               ))
             )}
@@ -352,9 +352,9 @@ export default function TrayPanelApp(): React.JSX.Element {
 
         <section className="flex shrink-0 items-center gap-2.5 px-3.5 py-2.5">
           <Layers3 className="size-4 flex-none text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate text-[13px]">
+          <span className="min-w-0 flex-1 truncate text-ui">
             模式
-            <span className="ml-1.5 text-[11px] text-muted-foreground">
+            <span className="ml-1.5 text-note text-muted-foreground">
               {activeProfile ? `包含 ${memberTotal} 项` : '各自独立'}
             </span>
           </span>
@@ -381,7 +381,7 @@ export default function TrayPanelApp(): React.JSX.Element {
             返回
           </Button>
         ) : (
-          <span className="px-1 text-[11px] text-muted-foreground">今日 {today.focusSessions} 个专注</span>
+          <span className="px-1 text-note text-muted-foreground">今日 {today.focusSessions} 个专注</span>
         )}
         <Button className="ml-auto" variant="ghost" size="sm" onClick={() => void window.notifyAPI.openMain('today')}>
           打开 SoftNotify

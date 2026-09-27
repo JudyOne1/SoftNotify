@@ -25,7 +25,7 @@ function SettingsGroup({
   return (
     <section className={cn('mb-4 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]', className)}>
       <div className="border-b border-border px-4 py-2.5">
-        <h2 className="text-[13px] font-semibold">{title}</h2>
+        <h2 className="text-ui font-semibold">{title}</h2>
         {hint && <p className="mt-0.5 text-xs leading-normal text-muted-foreground">{hint}</p>}
       </div>
       <div className="divide-y divide-border px-4">{children}</div>

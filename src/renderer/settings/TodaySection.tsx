@@ -171,7 +171,7 @@ export default function TodaySection({
                         <PopoverPrimitive.Close asChild>
                           <button
                             type="button"
-                            className="flex w-full cursor-pointer rounded-md px-3 py-2 text-left text-[13px] hover:bg-accent"
+                            className="flex w-full cursor-pointer rounded-md px-3 py-2 text-left text-ui hover:bg-accent"
                             onClick={() => onPatch({ paused: false, pausedUntil: null })}
                           >
                             立即恢复提醒
@@ -183,7 +183,7 @@ export default function TodaySection({
                             <PopoverPrimitive.Close key={minutes} asChild>
                               <button
                                 type="button"
-                                className="flex w-full cursor-pointer rounded-md px-3 py-2 text-left text-[13px] hover:bg-accent"
+                                className="flex w-full cursor-pointer rounded-md px-3 py-2 text-left text-ui hover:bg-accent"
                                 onClick={() => onPatch({ paused: false, pausedUntil: Date.now() + minutes * 60_000 })}
                               >
                                 暂停 {minutes >= 60 ? `${minutes / 60} 小时` : `${minutes} 分钟`}
@@ -193,7 +193,7 @@ export default function TodaySection({
                           <PopoverPrimitive.Close asChild>
                             <button
                               type="button"
-                              className="flex w-full cursor-pointer rounded-md px-3 py-2 text-left text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                              className="flex w-full cursor-pointer rounded-md px-3 py-2 text-left text-ui text-muted-foreground hover:bg-accent hover:text-foreground"
                               onClick={() => onPatch({ paused: true, pausedUntil: null })}
                             >
                               暂停直到手动恢复
@@ -207,7 +207,7 @@ export default function TodaySection({
               </div>
 
               <div className="divide-y divide-border border-t border-border">
-                <div className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
+                <div className="flex items-center gap-3 px-4 py-2.5 text-ui">
                   <span className="flex w-16 flex-none items-center gap-1.5 text-xs text-muted-foreground">
                     <AlarmClock className="size-3.5" />
                     下一个
@@ -222,7 +222,7 @@ export default function TodaySection({
                     <span className="text-muted-foreground">暂无启用的提醒</span>
                   )}
                 </div>
-                <div className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
+                <div className="flex items-center gap-3 px-4 py-2.5 text-ui">
                   <span className="flex w-16 flex-none items-center gap-1.5 text-xs text-muted-foreground">
                     <CheckCircle2 className="size-3.5" />
                     今日
@@ -288,7 +288,7 @@ export default function TodaySection({
                 <Select value={activeProfile?.id ?? 'custom'} onValueChange={(value) => {
                   if (value !== 'custom') onApplyProfile(value)
                 }}>
-                  <SelectTrigger className="h-8 w-40 text-[13px]">
+                  <SelectTrigger className="h-8 w-40 text-ui leading-normal">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -309,7 +309,7 @@ export default function TodaySection({
 {goalItems.length > 0 && (
               <section className="mb-3 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
                 <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-                  <h2 className="text-[13px] font-semibold">今日目标</h2>
+                  <h2 className="text-ui font-semibold">今日目标</h2>
                   <button
                     type="button"
                     className="flex cursor-pointer items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
@@ -325,7 +325,7 @@ export default function TodaySection({
                     const reached = done >= goal
                     return (
                       <div key={item.id} className="flex items-center gap-3 border-b border-border py-2 last:border-b-0">
-                        <span className="min-w-0 flex-1 truncate text-[13px]">{item.name}</span>
+                        <span className="min-w-0 flex-1 truncate text-ui">{item.name}</span>
                         {item.priority === 'high' && <Flag className="size-3 flex-none text-warning" aria-label="重要提醒" />}
                         <div className="h-1.5 w-24 flex-none overflow-hidden rounded-full bg-muted">
                           <div
@@ -340,7 +340,7 @@ export default function TodaySection({
                     )
                   })}
                   {goalItems.length === 0 && (
-                    <p className="py-2 text-[13px] leading-relaxed text-muted-foreground">
+                    <p className="py-2 text-ui leading-relaxed text-muted-foreground">
                       {config.reminders.length + config.schedules.length === 0
                         ? '还没有提醒，先建一条它才会飘过屏幕'
                         : '这些提醒都没设每日目标，打卡仍会记进统计'}

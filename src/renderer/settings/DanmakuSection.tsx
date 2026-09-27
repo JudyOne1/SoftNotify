@@ -184,7 +184,7 @@ export default function DanmakuSection({
               <span className="text-xs text-muted-foreground">未检测到显示器</span>
             )}
             {displays && displays.length > 0 && (
-              <span className="w-full text-[11px] text-muted-foreground">
+              <span className="w-full text-note text-muted-foreground">
                 勾选多块屏幕时，每块屏幕各飘一条弹幕（序号按屏幕从左到右）
               </span>
             )}

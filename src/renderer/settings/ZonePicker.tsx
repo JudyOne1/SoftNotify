@@ -54,7 +54,7 @@ export default function ZonePicker({ start, end, onChange }: Props): React.JSX.E
       aria-valuemin={end}
     >
       {/* 屏幕示意：中排吸管的假想内容 */}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-[11px] text-muted-foreground/50">
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-note text-muted-foreground/50">
         屏幕示意
       </div>
       {/* 高亮区域 */}
@@ -62,7 +62,7 @@ export default function ZonePicker({ start, end, onChange }: Props): React.JSX.E
         className="pointer-events-none absolute inset-x-0 border-y border-primary/60 bg-primary/15"
         style={{ top: `${start}%`, height: `${end - start}%` }}
       >
-        <div className="pointer-events-none absolute inset-x-0 top-1 text-center text-[10px] text-primary">
+        <div className="pointer-events-none absolute inset-x-0 top-1 text-center text-micro text-primary">
           弹幕区域 {start}%-{end}%
         </div>
       </div>

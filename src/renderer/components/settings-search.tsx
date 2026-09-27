@@ -74,7 +74,7 @@ export function SettingsSearch({ onJump }: Props): React.JSX.Element {
               setQuery('')
             }
           }}
-          className="h-8 w-full rounded-md bg-transparent pr-2 pl-8 text-[13px] text-foreground shadow-[var(--neu-inset-sm)] transition-shadow placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          className="h-8 w-full rounded-md bg-transparent pr-2 pl-8 text-ui text-foreground shadow-[var(--neu-inset-sm)] transition-shadow placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
         />
       </label>
 
@@ -94,8 +94,8 @@ export function SettingsSearch({ onJump }: Props): React.JSX.Element {
                   index === cursor && 'bg-accent'
                 )}
               >
-                <span className="truncate text-[13px]">{entry.label}</span>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="truncate text-ui">{entry.label}</span>
+                <span className="text-note text-muted-foreground">
                   {LEAF_PAGE[entry.leaf] ?? entry.leaf}
                   {entry.inEditor && ' · 在条目的编辑面板里'}
                 </span>

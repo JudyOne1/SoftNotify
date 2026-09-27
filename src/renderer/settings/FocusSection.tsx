@@ -72,7 +72,7 @@ export default function FocusSection({ config, state, compact = false, onPatch, 
       <div className="text-xs text-muted-foreground">今日已完成 {state?.todayFocus ?? 0} 个专注</div>
 
       {!compact && (
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
+        <p className="text-note leading-relaxed text-muted-foreground">
           专注期间其他提醒自动静默；专注结束时会弹幕提醒你休息 5 分钟。
         </p>
       )}

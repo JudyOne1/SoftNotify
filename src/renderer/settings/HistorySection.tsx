@@ -105,7 +105,7 @@ export default function HistorySection(): React.JSX.Element {
         </div>
       )}
       {filtered !== null && filtered.length === 0 && (
-        <div className="rounded-lg p-4 text-center text-[13px] text-muted-foreground shadow-[var(--neu-inset-sm)]">
+        <div className="rounded-lg p-4 text-center text-ui text-muted-foreground shadow-[var(--neu-inset-sm)]">
           {items?.length ? '没有符合条件的记录' : '还没有提醒记录'}
         </div>
       )}
@@ -113,10 +113,10 @@ export default function HistorySection(): React.JSX.Element {
         filtered.map((it, i) => (
           <div key={`${it.at}-${i}`} className="flex flex-col gap-0.5 rounded-lg bg-card px-3 py-2 shadow-[var(--neu-raised-sm)]">
             <div className="flex items-start justify-between gap-3">
-              <span className="line-clamp-2 min-w-0 text-[13px] leading-relaxed" title={it.text}>{it.text}</span>
-              <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">{resultLabel(it.result)}</span>
+              <span className="line-clamp-2 min-w-0 text-ui leading-relaxed" title={it.text}>{it.text}</span>
+              <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-micro text-muted-foreground">{resultLabel(it.result)}</span>
             </div>
-            <span className="text-[11px] text-muted-foreground">{it.name ? `${it.name} · ` : ''}{formatListTime(it.at)}</span>
+            <span className="text-note text-muted-foreground">{it.name ? `${it.name} · ` : ''}{formatListTime(it.at)}</span>
           </div>
         ))}
     </div>

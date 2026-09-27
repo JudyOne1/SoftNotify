@@ -97,14 +97,14 @@ function DayWheel({ value, onChange }: { value: number; onChange: (offset: numbe
           optionItemHeight={32}
           visibleCount={8}
           classNames={{
-            optionItem: 'text-[13px] tabular-nums text-muted-foreground',
+            optionItem: 'text-ui tabular-nums text-muted-foreground',
             highlightItem: 'text-sm tabular-nums font-semibold text-primary',
             highlightWrapper:
               'before:content-[""] before:absolute before:inset-x-1 before:inset-y-0 before:rounded-md before:bg-primary/10'
           }}
         />
       </WheelPickerWrapper>
-      <span className="text-[11px] text-muted-foreground">天</span>
+      <span className="text-note text-muted-foreground">天</span>
     </div>
   )
 }
