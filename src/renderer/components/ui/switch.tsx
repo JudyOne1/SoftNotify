@@ -2,8 +2,10 @@ import * as React from 'react'
 import * as SwitchPrimitive from '@radix-ui/react-switch'
 import { cn } from '@/lib/utils'
 
+export type SwitchProps = React.ComponentProps<typeof SwitchPrimitive.Root>
+
 /** 中性关闭态、品牌色开启态的紧凑开关。 */
-function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimitive.Root>): React.JSX.Element {
+function Switch({ className, ...props }: SwitchProps): React.JSX.Element {
   return (
     <SwitchPrimitive.Root
       className={cn(

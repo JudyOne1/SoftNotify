@@ -33,6 +33,9 @@
   --accent: #202a3a;
   --accent-foreground: #e6e9f0;
   --destructive: #f87171;
+  /* 语义状态色：绿色只留给完成/达标，琥珀留给重要与需留意 */
+  --success: #34d399;
+  --warning: #f7c873;
   --border: rgba(255, 255, 255, 0.08);
   --input: #141923;
   --ring: #7aa2ff;
@@ -51,10 +54,10 @@
   --thumb-ring: rgba(15, 23, 42, 0.6);
 
   /* 开关只表示状态：关闭为中性灰，开启使用品牌色。 */
-  --sw-track-off: rgba(148, 163, 184, 0.18);
-  --sw-track-on: rgba(91, 140, 255, 0.24);
+  --sw-track-off: rgba(148, 163, 184, 0.26);
+  --sw-track-on: var(--primary);
   --sw-knob-off: #7f8a9d;
-  --sw-knob-on: #7aa2ff;
+  --sw-knob-on: #ffffff;
 
   /* 滚动条 */
   --scrollbar-thumb: rgba(255, 255, 255, 0.16);
@@ -78,6 +81,8 @@
   --accent: #e8efff;
   --accent-foreground: #1c2230;
   --destructive: #dc2626;
+  --success: #0f7a4d;
+  --warning: #b45309;
   --border: rgba(15, 23, 42, 0.1);
   --input: #ffffff;
   --ring: #2f6bff;
@@ -92,10 +97,10 @@
   --thumb: #ffffff;
   --thumb-ring: rgba(15, 23, 42, 0.18);
 
-  --sw-track-off: #cbd3df;
-  --sw-track-on: rgba(47, 107, 255, 0.24);
+  --sw-track-off: #c3ccd9;
+  --sw-track-on: var(--primary);
   --sw-knob-off: #ffffff;
-  --sw-knob-on: #2f6bff;
+  --sw-knob-on: #ffffff;
 
   --scrollbar-thumb: rgba(15, 23, 42, 0.22);
   --scrollbar-thumb-hover: rgba(15, 23, 42, 0.36);
@@ -119,6 +124,8 @@
     --accent: #e8efff;
     --accent-foreground: #1c2230;
     --destructive: #dc2626;
+    --success: #0f7a4d;
+    --warning: #b45309;
     --border: rgba(15, 23, 42, 0.1);
     --input: #ffffff;
     --ring: #2f6bff;
@@ -188,6 +195,8 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -273,5 +282,24 @@ body.native-material {
   .settings-section-enter,
   .toast-enter {
     animation-duration: 1ms !important;
+  }
+}
+
+/* 搜索跳转后短暂标出目标设置行 */
+.setting-flash {
+  animation: setting-flash 1.6s ease-out 1;
+  border-radius: 6px;
+}
+
+@keyframes setting-flash {
+  0%,
+  55% {
+    background: color-mix(in srgb, var(--primary) 16%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent);
+  }
+
+  100% {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px transparent;
   }
 }

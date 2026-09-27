@@ -2,15 +2,13 @@ import * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
-/** 使用兼容海拔令牌的基础按钮。 */
+/** 主按钮为品牌填充，secondary 为卡片面，ghost 为无面。 */
 const buttonVariants = cva(
   "inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-semibold transition-all disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] active:scale-[0.98] [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          'bg-card text-primary shadow-[var(--neu-raised-sm)] hover:text-[var(--primary)] hover:brightness-110 active:shadow-[var(--neu-inset-sm)] active:text-[var(--primary)]',
-        solid:
           'bg-primary text-primary-foreground shadow-[var(--neu-raised-sm)] hover:brightness-110 active:shadow-[var(--neu-inset-sm)]',
         secondary:
           'bg-card text-foreground shadow-[var(--neu-raised-sm)] hover:text-foreground hover:brightness-110 active:shadow-[var(--neu-inset-sm)]',
