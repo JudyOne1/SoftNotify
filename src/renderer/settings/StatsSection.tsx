@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Flame, Timer } from 'lucide-react'
 import { ActivityCalendar } from 'react-activity-calendar'
 import type { Config, StatsSummary } from '@shared/types'
 import { computeStreak } from '@shared/streak-core'
 import { Button } from '@/components/ui/button'
+import { ErrorBlock } from '@/components/error-block'
 import { cn } from '@/lib/utils'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
@@ -13,13 +14,28 @@ type Metric = 'checkins' | 'usage'
 export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): React.JSX.Element {
   const [stats, setStats] = useState<StatsSummary | null>(null)
   const [config, setConfig] = useState<Config | null>(null)
+  const [statsFailed, setStatsFailed] = useState(false)
+  const [configFailed, setConfigFailed] = useState(false)
   const [metric, setMetric] = useState<Metric>('checkins')
   const [exported, setExported] = useState(false)
+  const [exportFailed, setExportFailed] = useState(false)
+
+  const load = useCallback((): void => {
+    setStatsFailed(false)
+    setConfigFailed(false)
+    void window.notifyAPI.getStats().then(
+      (next) => setStats(next),
+      () => setStatsFailed(true)
+    )
+    void window.notifyAPI.getConfig().then(
+      (next) => setConfig(next),
+      () => setConfigFailed(true)
+    )
+  }, [])
 
   useEffect(() => {
-    void window.notifyAPI.getStats().then(setStats)
-    void window.notifyAPI.getConfig().then(setConfig)
-  }, [])
+    load()
+  }, [load])
 
   const calendar = useMemo(() => {
     if (!stats) return []
@@ -46,9 +62,17 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
   const otherItems = allItems.filter((item) => item.enabled && !item.dailyGoal)
 
   async function exportStats(): Promise<void> {
-    const res = await window.notifyAPI.exportStats()
-    if (!res.canceled) setExported(true)
-    setTimeout(() => setExported(false), 1800)
+    setExportFailed(false)
+    try {
+      const res = await window.notifyAPI.exportStats()
+      if (res.failed) setExportFailed(true)
+      else if (!res.canceled) {
+        setExported(true)
+        setTimeout(() => setExported(false), 1800)
+      }
+    } catch {
+      setExportFailed(true)
+    }
   }
 
   return (
@@ -67,6 +91,9 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
           导出 JSON
         </Button>
         {exported && <span className="text-xs text-success">已导出</span>}
+        {exportFailed && (
+          <span className="text-xs text-destructive">没能写入该位置，换一个文件夹再试</span>
+        )}
       </div>
 
       <div className="overflow-x-auto rounded-lg bg-card p-4 shadow-[var(--neu-raised)]">
@@ -89,13 +116,26 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
               legend: { less: '少', more: '多' }
             }}
           />
+        ) : statsFailed ? (
+          <ErrorBlock text="统计数据读取失败，重试即可恢复" onRetry={load} className="py-3" />
         ) : (
-          <div className="py-6 text-center text-sm text-muted-foreground">加载中…</div>
+          <div className="flex flex-col gap-2 py-2" aria-busy="true">
+            {[0, 1, 2, 3, 4, 5, 6].map((row) => (
+              <div key={row} className="h-1.5 w-full animate-pulse rounded-full bg-muted" />
+            ))}
+            <div className="pt-3 text-center text-xs text-muted-foreground">正在读取最近 365 天…</div>
+          </div>
         )}
       </div>
 
       <h2 className="mt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">今日进度</h2>
       <div className="flex flex-col gap-2.5">
+        {configFailed && <ErrorBlock text="读不到提醒配置，今日进度暂不可用" onRetry={load} />}
+        {config && !configFailed && goalItems.length === 0 && otherItems.length === 0 && (
+          <div className="rounded-lg p-4 text-center text-[13px] text-muted-foreground shadow-[var(--neu-inset-sm)]">
+            没有启用中的提醒 · 启用一条后即可在此查看进度
+          </div>
+        )}
         {goalItems.map((r) => {
           const done = stats?.todayByItem[r.id] ?? 0
           const pct = Math.min(100, Math.round((done / (r.dailyGoal ?? 1)) * 100))

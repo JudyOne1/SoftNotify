@@ -16,7 +16,7 @@ function SelectTrigger({
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        'flex h-9 w-fit cursor-pointer items-center justify-between gap-2 rounded-md bg-transparent px-3 py-2 text-sm whitespace-nowrap text-foreground shadow-[var(--neu-raised-sm)] transition-shadow hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
+        'flex h-9 w-fit cursor-pointer items-center justify-between gap-2 rounded-md bg-transparent px-3 py-2 text-sm whitespace-nowrap text-foreground shadow-[var(--neu-raised-sm)] transition-shadow hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 [&>span:first-child]:min-w-0 [&>span:first-child]:truncate',
         className
       )}
       {...props}

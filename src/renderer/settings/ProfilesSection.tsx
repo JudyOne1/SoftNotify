@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { profileDelta } from '@/lib/profile'
+import { memberCount, profileDelta } from '@/lib/profile'
 
 interface ItemRef {
   key: string
@@ -48,7 +48,6 @@ export default function ProfilesSection({
   const reminderRefs: ItemRef[] = reminders.map((item) => ({ key: `r:${item.id}`, name: item.name, enabled: item.enabled }))
   const scheduleRefs: ItemRef[] = schedules.map((item) => ({ key: `s:${item.id}`, name: item.name, enabled: item.enabled }))
   const allRefs = [...reminderRefs, ...scheduleRefs]
-  const validKeys = new Set(allRefs.map((item) => item.key))
 
   function save(): void {
     const nextName = name.trim()
@@ -113,7 +112,7 @@ export default function ProfilesSection({
       {profiles.length > 0 ? (
         <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
           {profiles.map((profile, index) => {
-            const itemCount = profile.itemIds.filter((id) => validKeys.has(id)).length
+            const itemCount = memberCount(allRefs, profile.itemIds)
             const active = activeProfile === profile.id
             const delta = profileDelta(allRefs, profile.itemIds)
             const previewing = previewId === profile.id
@@ -129,7 +128,9 @@ export default function ProfilesSection({
                   <button type="button" className="min-w-0 flex-1 cursor-pointer text-left" onClick={() => setSelectedId(profile.id)}>
                     <span className="block truncate text-sm font-medium">{profile.name}</span>
                     <span className="mt-1 block text-[11px] text-muted-foreground">
-                      {active ? '当前使用' : `共 ${itemCount} 项 · 应用后停用 ${delta.disable.length} 项`}
+                      {active
+                        ? `当前使用 · 包含 ${itemCount} 项`
+                        : `共 ${itemCount} 项 · 应用后停用 ${delta.disable.length} 项`}
                     </span>
                   </button>
                   <Button
@@ -229,7 +230,9 @@ function ProfileEditor({ profile, active, reminders, schedules, onUpdateItems, o
     <EditorSheet
       open
       title={profile.name}
-      description={active ? '当前使用的模式' : `包含 ${profile.itemIds.length} 项提醒`}
+      description={active
+        ? '当前使用的模式'
+        : `包含 ${memberCount([...reminders, ...schedules], profile.itemIds)} 项提醒`}
       onClose={onClose}
     >
       {active && (

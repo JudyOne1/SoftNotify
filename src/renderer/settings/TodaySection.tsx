@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from '@/lib/utils'
 import { statusTone } from '@/lib/status'
 import { formatClock, formatCountdown, formatDistance, formatResumeAt } from '@/lib/format'
+import { memberCount, toRefs } from '@/lib/profile'
 import HistorySection from './HistorySection'
 import StatsSection from './StatsSection'
 import type { PomodoroState } from './usePomodoroState'
@@ -129,6 +130,9 @@ export default function TodaySection({
     [config.reminders, config.schedules]
   )
   const activeProfile = config.profiles.find((profile) => profile.id === config.activeProfile)
+  const memberTotal = activeProfile
+    ? memberCount(toRefs(config.reminders, config.schedules), activeProfile.itemIds)
+    : 0
   const goalsCompleted = todaySnapshot?.goalsCompleted
     ?? goalItems.filter((item) => (stats?.todayByItem[item.id] ?? 0) >= (item.dailyGoal ?? 1)).length
 
@@ -296,7 +300,7 @@ export default function TodaySection({
                 </Select>
                 <span className="text-xs text-muted-foreground">
                   {activeProfile
-                    ? `包含 ${activeProfile.itemIds.length} 项`
+                    ? `包含 ${memberTotal} 项`
                     : `${config.reminders.filter((item) => item.enabled).length} 项提醒各自独立`}
                 </span>
               </div>

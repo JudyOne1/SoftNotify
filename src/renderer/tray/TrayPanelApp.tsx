@@ -16,10 +16,11 @@ import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tooltip } from '@/components/ui/tooltip'
 import { Toast, useToast } from '@/components/toast'
+import { ErrorBlock } from '@/components/error-block'
 import { cn } from '@/lib/utils'
 import { statusTone } from '@/lib/status'
 import { formatCountdown, formatDistance, formatListTime, formatResumeAt } from '@/lib/format'
-import { describeDelta, toRefs } from '@/lib/profile'
+import { describeDelta, memberCount, toRefs } from '@/lib/profile'
 
 /** 面板中部的展开区：一次只展开一个，避免浮层被固定尺寸窗口裁切 */
 type Panel = 'status' | 'pause' | 'checkin' | 'focus'
@@ -33,14 +34,21 @@ export default function TrayPanelApp(): React.JSX.Element {
   const [panel, setPanel] = useState<Panel>('status')
   const [todayStats, setTodayStats] = useState<StatsSummary | null>(null)
   const [recent, setRecent] = useState<Awaited<ReturnType<typeof window.notifyAPI.getHistory>>>([])
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [nonce, setNonce] = useState(0)
   const { toast, show } = useToast()
 
   const refresh = useCallback(async (): Promise<void> => {
-    setSnapshot(await window.notifyAPI.getTrayPanelState())
+    try {
+      setSnapshot(await window.notifyAPI.getTrayPanelState())
+    } catch {
+      // 保留上一次状态，下一秒重试；轮询失败不该刷屏
+    }
   }, [])
 
   useEffect(() => {
     let alive = true
+    setLoadFailed(false)
     void Promise.all([
       window.notifyAPI.getConfig(),
       window.notifyAPI.getTrayPanelState(),
@@ -50,7 +58,7 @@ export default function TrayPanelApp(): React.JSX.Element {
       setConfig(nextConfig)
       setSnapshot(nextSnapshot)
       if (env.nativeMaterial) document.body.classList.add('native-material')
-    })
+    }, () => alive && setLoadFailed(true))
 
     void window.notifyAPI.getHistory().then((list) => alive && setRecent(list.slice(0, 8))).catch(() => undefined)
     const offConfig = window.notifyAPI.onConfigChanged((next) => {
@@ -65,7 +73,7 @@ export default function TrayPanelApp(): React.JSX.Element {
       offRefresh()
       clearInterval(timer)
     }
-  }, [refresh])
+  }, [refresh, nonce])
 
   useEffect(() => {
     if (!config) return
@@ -129,10 +137,21 @@ export default function TrayPanelApp(): React.JSX.Element {
   }
 
   if (!config || !snapshot) {
-    return <div className="flex h-screen items-center justify-center bg-background text-sm text-muted-foreground">正在载入…</div>
+    return (
+      <div className="flex h-screen items-center justify-center bg-background px-3.5 text-sm text-muted-foreground">
+        {loadFailed ? (
+          <div className="w-full">
+            <ErrorBlock text="读不到提醒状态" onRetry={() => setNonce((n) => n + 1)} />
+          </div>
+        ) : '正在载入…'}
+      </div>
+    )
   }
 
   const activeProfile = config.profiles.find((profile) => profile.id === config.activeProfile)
+  const memberTotal = activeProfile
+    ? memberCount(toRefs(config.reminders, config.schedules), activeProfile.itemIds)
+    : 0
   const { status, pomodoro, today } = snapshot
   const tone = statusTone(status.kind)
   const pauseActive = config.paused || Boolean(config.pausedUntil && config.pausedUntil > Date.now())
@@ -326,7 +345,7 @@ export default function TrayPanelApp(): React.JSX.Element {
           <span className="min-w-0 flex-1 truncate text-[13px]">
             模式
             <span className="ml-1.5 text-[11px] text-muted-foreground">
-              {activeProfile ? `包含 ${activeProfile.itemIds.length} 项` : '各自独立'}
+              {activeProfile ? `包含 ${memberTotal} 项` : '各自独立'}
             </span>
           </span>
           {config.profiles.length > 0 && (

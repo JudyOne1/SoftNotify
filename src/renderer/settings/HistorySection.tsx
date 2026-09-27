@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FilterX, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ErrorBlock } from '@/components/error-block'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatListTime } from '@/lib/format'
@@ -18,13 +19,23 @@ type ResultFilter = 'all' | 'overlay' | 'system' | 'direct'
 /** 回顾视图：最近 50 条提醒记录。 */
 export default function HistorySection(): React.JSX.Element {
   const [items, setItems] = useState<Entry[] | null>(null)
+  const [failed, setFailed] = useState(false)
   const [query, setQuery] = useState('')
   const [range, setRange] = useState<Range>('all')
   const [resultFilter, setResultFilter] = useState<ResultFilter>('all')
 
-  useEffect(() => {
-    void window.notifyAPI.getHistory().then(setItems).catch(() => setItems([]))
+  const load = useCallback((): void => {
+    setFailed(false)
+    setItems(null)
+    void window.notifyAPI.getHistory().then(
+      (next) => setItems(next),
+      () => setFailed(true)
+    )
   }, [])
+
+  useEffect(() => {
+    load()
+  }, [load])
 
   const filtered = useMemo(() => {
     if (!items) return null
@@ -59,7 +70,8 @@ export default function HistorySection(): React.JSX.Element {
 
   return (
     <div className="flex flex-col gap-2">
-      {items === null && (
+      {failed && <ErrorBlock text="提醒记录读取失败，重试即可恢复" onRetry={load} />}
+      {!failed && items === null && (
         <div className="rounded-lg p-4 text-center text-sm text-muted-foreground shadow-[var(--neu-inset-sm)]">加载中…</div>
       )}
       {items !== null && (
@@ -101,7 +113,7 @@ export default function HistorySection(): React.JSX.Element {
         filtered.map((it, i) => (
           <div key={`${it.at}-${i}`} className="flex flex-col gap-0.5 rounded-lg bg-card px-3 py-2 shadow-[var(--neu-raised-sm)]">
             <div className="flex items-start justify-between gap-3">
-              <span className="text-[13px] leading-relaxed">{it.text}</span>
+              <span className="line-clamp-2 min-w-0 text-[13px] leading-relaxed" title={it.text}>{it.text}</span>
               <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">{resultLabel(it.result)}</span>
             </div>
             <span className="text-[11px] text-muted-foreground">{it.name ? `${it.name} · ` : ''}{formatListTime(it.at)}</span>
