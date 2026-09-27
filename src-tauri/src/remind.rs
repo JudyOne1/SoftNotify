@@ -117,7 +117,7 @@ pub fn remind(
         escalate: None,
     };
 
-    let (ignore_quiet, high, strict, voice_choice) = match cfg.find_item(item_id) {
+    let (ignore_quiet, high, strict, voice_choice, per_item_notify) = match cfg.find_item(item_id) {
         Some(item) => {
             let (texts, night_texts, priority, preset, voice_clip, strict) = item.texts();
             payload.text = pick_text(texts, night_texts, now);
@@ -129,12 +129,13 @@ pub fn remind(
                 priority == Some("high"),
                 strict,
                 voice_clip.map(str::to_owned),
+                item.system_notify(),
             )
         }
         None => {
             payload.text = pick_template();
             payload.item_id = None;
-            (false, false, false, None)
+            (false, false, false, None, false)
         }
     };
     if strict {
@@ -183,7 +184,8 @@ pub fn remind(
 
     let name = cfg.find_item(item_id).map(|i| i.name().to_string());
     let delivered = crate::overlay::broadcast(app, &cfg, payload.clone());
-    let system_notified = delivered == 0 || (high && cfg.high_priority_notify);
+    // 弹幕没送达时系统通知是兜底；此外「这条提醒勾了」或「重要提醒 + 全局开关」都会额外发一条
+    let system_notified = delivered == 0 || per_item_notify || (high && cfg.high_priority_notify);
 
     if system_notified {
         let title = cfg

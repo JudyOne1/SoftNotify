@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Clock3, Flag, Pencil, Play, Target, Trash2 } from 'lucide-react'
+import { Bell, Clock3, Flag, Pencil, Play, Target, Trash2 } from 'lucide-react'
 import type { ReminderItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { REMINDER_PRESETS } from '@shared/templates'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
@@ -182,6 +182,11 @@ function ReminderRow({ item, done, selected, divided, onChange, onEdit, onTest }
               <Target className="size-3" />{done}/{item.dailyGoal}
             </span>
           )}
+          {item.systemNotify && (
+            <span className="inline-flex items-center gap-1" title="这条提醒会额外发送系统通知">
+              <Bell className="size-3" />系统通知
+            </span>
+          )}
         </span>
       </button>
       <div className="flex shrink-0 items-center">
@@ -317,6 +322,12 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
       <EditorSection title="高级" hint="少用的排程与送达细节">
         <EditorRow label="严格模式" hint="弹幕不可忽略，只能完成或贪睡">
           <SettingsSwitch checked={item.strict ?? false} onCheckedChange={(value) => onChange({ strict: value || undefined })} />
+        </EditorRow>
+        <EditorRow label="系统通知" hint="除弹幕外再发一条系统通知，弹幕被拦截时也能收到">
+          <SettingsSwitch
+            checked={item.systemNotify ?? false}
+            onCheckedChange={(value) => onChange({ systemNotify: value || undefined })}
+          />
         </EditorRow>
         <Field label="时间精调" hint="用于预设之外的精确间隔">
           <div className="grid grid-cols-4 gap-1.5">

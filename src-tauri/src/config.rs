@@ -127,6 +127,9 @@ pub struct ReminderItem {
     /// 预生成语音内容；缺省时按名称和文案自动匹配，off 表示关闭。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_clip: Option<String>,
+    /// 这条提醒除弹幕外额外发一条系统通知（与「重要提醒」全局开关是或的关系）。
+    #[serde(default)]
+    pub system_notify: bool,
     #[serde(default)]
     pub strict: bool,
 }
@@ -159,6 +162,9 @@ pub struct ScheduleItem {
     /// 预生成语音内容；缺省时按名称和文案自动匹配，off 表示关闭。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_clip: Option<String>,
+    /// 这条提醒除弹幕外额外发一条系统通知（与「重要提醒」全局开关是或的关系）。
+    #[serde(default)]
+    pub system_notify: bool,
     #[serde(default)]
     pub ignore_quiet: bool,
 }
@@ -285,6 +291,7 @@ fn default_reminders() -> Vec<ReminderItem> {
         priority: None,
         sound_preset: None,
         voice_clip: None,
+        system_notify: false,
         strict: false,
     }]
 }
@@ -480,6 +487,12 @@ impl ItemRef<'_> {
     }
     pub fn ignore_quiet(&self) -> bool {
         matches!(self, ItemRef::Schedule(s) if s.ignore_quiet)
+    }
+    pub fn system_notify(&self) -> bool {
+        match self {
+            ItemRef::Reminder(r) => r.system_notify,
+            ItemRef::Schedule(s) => s.system_notify,
+        }
     }
     pub fn daily_goal(&self) -> Option<u32> {
         match self {

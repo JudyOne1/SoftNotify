@@ -35,6 +35,8 @@ export interface ReminderItem {
   voiceClip?: VoiceClipChoice
   /** 严格模式：弹幕不可忽略，只能完成或贪睡 */
   strict?: boolean
+  /** 除弹幕外额外发一条系统通知 */
+  systemNotify?: boolean
 }
 
 /** 定时日程：按钟点触发（每天/每周几/一次性），与间隔提醒分开管理 */
@@ -61,6 +63,8 @@ export interface ScheduleItem {
   voiceClip?: VoiceClipChoice
   /** 忽略安静时段（如 23:00 睡前提醒落在安静时段内） */
   ignoreQuiet: boolean
+  /** 除弹幕外额外发一条系统通知 */
+  systemNotify?: boolean
 }
 
 /**

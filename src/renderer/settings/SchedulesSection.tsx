@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CalendarDays, Flag, Pencil, Play, Repeat2, Target, Trash2 } from 'lucide-react'
+import { Bell, CalendarDays, Flag, Pencil, Play, Repeat2, Target, Trash2 } from 'lucide-react'
 import type { ScheduleItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { SCHEDULE_PRESETS } from '@shared/templates'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
@@ -169,6 +169,11 @@ function ScheduleRow({ item, done, selected, divided, onChange, onEdit, onTest }
               <Target className="size-3" />{done}/{item.dailyGoal}
             </span>
           )}
+          {item.systemNotify && (
+            <span className="inline-flex items-center gap-1" title="这条提醒会额外发送系统通知">
+              <Bell className="size-3" />系统通知
+            </span>
+          )}
         </span>
       </button>
       <div className="flex shrink-0 items-center">
@@ -330,6 +335,12 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
       <EditorSection title="高级">
         <EditorRow label="忽略安静时段" hint="适合睡觉、服药等必须触发的日程">
           <SettingsSwitch checked={item.ignoreQuiet} onCheckedChange={(value) => onChange({ ignoreQuiet: value })} />
+        </EditorRow>
+        <EditorRow label="系统通知" hint="除弹幕外再发一条系统通知，弹幕被拦截时也能收到">
+          <SettingsSwitch
+            checked={item.systemNotify ?? false}
+            onCheckedChange={(value) => onChange({ systemNotify: value || undefined })}
+          />
         </EditorRow>
       </EditorSection>
 

@@ -17,3 +17,6 @@ src-tauri/icons/StoreLogo.png
 # Local QA clips currently use IndexTTS's example reference voice. Regenerate from an
 # authorized recording before tracking or publishing them.
 public/voices/softnotify-zh-calm/clips/*.ogg
+
+# Design-chain skill artifacts (spark-output/context, reports, dashboard) — local working notes.
+spark-output/

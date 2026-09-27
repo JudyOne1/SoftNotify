@@ -122,7 +122,10 @@ export default function SoundSection({
       </SettingsGroup>
 
       <SettingsGroup title="通知行为">
-        <SettingsRow label="重要提醒系统通知" hint="标为重要的提醒同时发送系统通知">
+        <SettingsRow
+          label="重要提醒系统通知"
+          hint="标为重要的提醒同时发送系统通知；单条提醒的「系统通知」开关在提醒/日程的编辑面板里，两者满足其一即发送"
+        >
           <SettingsSwitch
             checked={config.highPriorityNotify}
             onCheckedChange={(v) => void actions.patch({ highPriorityNotify: v })}
