@@ -87,6 +87,12 @@ export interface DanmakuStyle {
   stroke: boolean
   /** 半透明胶囊样式；关闭后保留旧版裸文字外观 */
   capsule: boolean
+  /** 呈现形态：横飘 or 固定在角落的卡片 */
+  form: 'danmaku' | 'card'
+  /** 卡片形态停靠的角落 */
+  cardCorner: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left'
+  /** 卡片形态停留秒数 */
+  cardSeconds: number
 }
 
 export interface Config {

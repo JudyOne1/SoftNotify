@@ -33,7 +33,7 @@ const baseConfig: Config = {
   missedPolicy: 'skip',
   theme: 'sky',
   speedSeconds: 11,
-  danmaku: { opacity: 0.95, fontScale: 1.1, stroke: true, capsule: true },
+  danmaku: { opacity: 0.95, fontScale: 1.1, stroke: true, capsule: true, form: 'danmaku', cardCorner: 'bottom-right', cardSeconds: 12 },
   festivalEnabled: true,
   highPriorityNotify: true,
   hoverInteraction: true,
@@ -222,7 +222,7 @@ function applyEdge(): void {
     ],
     volume: 0,
     voiceVolume: 1,
-    danmaku: { opacity: 0.3, fontScale: 1.6, stroke: false, capsule: true },
+    danmaku: { opacity: 0.3, fontScale: 1.6, stroke: false, capsule: true, form: 'danmaku', cardCorner: 'bottom-right', cardSeconds: 12 },
     speedSeconds: 30,
     quietStart: '23:00',
     quietEnd: '07:00',
@@ -239,6 +239,8 @@ if (q.get('edge') === 'empty') {
 }
 if (q.get('capsule') === '0') config = { ...config, danmaku: { ...config.danmaku, capsule: false } }
 if (q.get('stroke') === '0') config = { ...config, danmaku: { ...config.danmaku, stroke: false } }
+if (q.get('style') === 'card') config = { ...config, danmaku: { ...config.danmaku, form: 'card' } }
+if (q.get('corner')) config = { ...config, danmaku: { ...config.danmaku, form: 'card', cardCorner: q.get('corner') as 'bottom-right' } }
 if (q.get('theme')) config = { ...config, theme: q.get('theme') as Config['theme'] }
 if (q.get('mode')) config = { ...config, themeMode: q.get('mode') as Config['themeMode'] }
 if (q.get('fail') === 'displays') config = { ...config, displayMode: 'custom' }

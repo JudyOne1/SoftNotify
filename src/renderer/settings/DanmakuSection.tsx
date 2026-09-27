@@ -43,10 +43,55 @@ export default function DanmakuSection({
   const d = config.danmaku
   const isPresetSpeed = isPresetSpeedValue(config.speedSeconds)
   const showTune = tuneOpen || !isPresetSpeed
+  const isCard = config.danmaku.form === 'card'
 
   return (
     <>
       <SettingsGroup title="外观">
+        <SettingsRow label="呈现形态" hint={isCard ? '固定在屏幕角落出现，读完自动消失' : '从屏幕一侧横飘到另一侧'}>
+          <Select
+            value={config.danmaku.form}
+            onValueChange={(v) => void actions.patch({ danmaku: { ...config.danmaku, form: v as 'danmaku' | 'card' } })}
+          >
+            <SelectTrigger className="min-w-36">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="danmaku">飘行弹幕</SelectItem>
+              <SelectItem value="card">角落卡片</SelectItem>
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+        {isCard && (
+          <>
+            <SettingsRow label="停靠角落" hint="卡片出现的位置，同一条提醒会盖在上一张上方">
+              <Select
+                value={config.danmaku.cardCorner}
+                onValueChange={(v) => void actions.patch({ danmaku: { ...config.danmaku, cardCorner: v as 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left' } })}
+              >
+                <SelectTrigger className="min-w-36">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="bottom-right">右下角</SelectItem>
+                  <SelectItem value="bottom-left">左下角</SelectItem>
+                  <SelectItem value="top-right">右上角</SelectItem>
+                  <SelectItem value="top-left">左上角</SelectItem>
+                </SelectContent>
+              </Select>
+            </SettingsRow>
+            <SettingsRow label="悬浮时长" hint="卡片停留多久后自动淡出">
+              <DebouncedSlider
+                value={config.danmaku.cardSeconds}
+                min={3}
+                max={120}
+                step={1}
+                format={(v) => `${Math.round(v)} 秒`}
+                onCommit={(v) => void actions.patch({ danmaku: { ...config.danmaku, cardSeconds: Math.round(v) } })}
+              />
+            </SettingsRow>
+          </>
+        )}
         <SettingsRow label="颜色主题">
           <Select value={config.theme} onValueChange={(v) => void actions.patch({ theme: v as Config['theme'] })}>
             <SelectTrigger className="min-w-36">
@@ -59,6 +104,9 @@ export default function DanmakuSection({
             </SelectContent>
           </Select>
         </SettingsRow>
+        {/* 飘行专属参数，卡片形态下没有意义 */}
+        {!isCard && (
+        <>
         <SettingsRow
           label="飘过速度"
           hint={`${config.speedSeconds.toFixed(1)} 秒穿过屏幕`}
@@ -107,6 +155,8 @@ export default function DanmakuSection({
               onCommit={(v) => void actions.patch({ speedSeconds: v })}
             />
           </SettingsRow>
+        )}
+        </>
         )}
         <SettingsRow label="不透明度">
           <DebouncedSlider
@@ -190,6 +240,9 @@ export default function DanmakuSection({
             )}
           </div>
         )}
+        {/* 卡片形态的位置由「停靠角落」决定，垂直区域只作用于飘行 */}
+        {!isCard && (
+        <>
         <SettingsRow label="显示区域">
           <Select value={config.danmakuZone} onValueChange={(v) => void actions.patch({ danmakuZone: v as Config['danmakuZone'] })}>
             <SelectTrigger className="min-w-32">
@@ -207,6 +260,8 @@ export default function DanmakuSection({
           <div className="py-4">
             <ZonePicker start={config.zoneStart} end={config.zoneEnd} onChange={(s, e) => void actions.patch({ zoneStart: s, zoneEnd: e })} />
           </div>
+        )}
+        </>
         )}
       </SettingsGroup>
 

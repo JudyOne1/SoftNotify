@@ -6,6 +6,7 @@ import {
   Droplets,
   Eye,
   Timer,
+  X,
   type LucideIcon
 } from 'lucide-react'
 import type { Config, DanmakuStyle } from '@shared/types'
@@ -46,7 +47,18 @@ const THEME_ACCENTS: Record<Config['theme'], string> = {
   mono: '#cbd5e1'
 }
 
-const DEFAULT_STYLE: DanmakuStyle = { opacity: 1, fontScale: 1, stroke: true, capsule: true }
+const DEFAULT_STYLE: DanmakuStyle = {
+  opacity: 1,
+  fontScale: 1,
+  stroke: true,
+  capsule: true,
+  form: 'danmaku',
+  cardCorner: 'bottom-right',
+  cardSeconds: 12
+}
+
+/** 角落卡片形态同屏最多叠几张，超出的沿用合并胶囊 */
+const MAX_CARDS = 4
 
 /** 屏幕纵向车道数：多条弹幕同时出现时避免重叠；窄区域自动减车道 */
 const MAX_LANES = 6
@@ -90,6 +102,7 @@ function randomItem(
   name?: string
 ): DanmakuItem {
   const colors = THEMES[config?.theme ?? 'sky']
+  const isCard = (config?.danmaku?.form ?? 'danmaku') === 'card'
   // speedSeconds 为遍历基准秒，实际区间在其 ±25% 内浮动
   const sec = config?.speedSeconds ?? 11
   const min = sec * 0.78
@@ -97,7 +110,9 @@ function randomItem(
   // 时长按文案长度自适应：长文慢飘，读得完；重要/升级再放慢
   const base = min + Math.random() * (max - min)
   const factor = (0.8 + text.length / 40) * (priority === 'high' ? 1.5 : 1) * (escalate && escalate >= 2 ? 1.3 : 1)
-  const duration = Math.min(max * 1.8, Math.max(min * 0.8, base * factor))
+  const duration = isCard
+    ? config?.danmaku.cardSeconds ?? 12
+    : Math.min(max * 1.8, Math.max(min * 0.8, base * factor))
   // 在显示区域内按车道分布，车道内随机小偏移
   const { start, end, laneCount } = resolveZone(config)
   const laneHeight = (end - start) / laneCount
@@ -159,7 +174,8 @@ export default function OverlayApp(): React.JSX.Element {
         }
       }
       if (lanes.current[lane] > 2) lane = Math.floor(Math.random() * laneCount)
-      const cap = laneCount * 2
+      const isCard = configRef.current?.danmaku.form === 'card'
+      const cap = isCard ? MAX_CARDS : laneCount * 2
       if (visible.current >= cap) {
         // 同屏已经挤满：不再堆叠，多出来的提醒并进一条计数胶囊
         if (mergedId.current !== null) {
@@ -279,10 +295,12 @@ export default function OverlayApp(): React.JSX.Element {
     window.setTimeout(() => remove(item.id), 280)
   }
 
+  const cardForm = style.form === 'card'
+
   return (
     // 弹幕窗口是非激活窗口（NonactivatingPanel），永远拿不到键盘焦点，
     // 所以这里只提供指针交互；键盘打卡走主窗口与托盘面板。
-    <div className="overlay-root">
+    <div className={`overlay-root${cardForm ? ` dm-form-card corner-${style.cardCorner}` : ''}`}>
       {items.map((item) => (
         <div
           key={item.id}
@@ -292,12 +310,21 @@ export default function OverlayApp(): React.JSX.Element {
             if (el) wrapperRefs.current.set(item.id, el)
             else wrapperRefs.current.delete(item.id)
           }}
-          style={{ top: `${item.top}%`, animationDuration: `${item.duration}s`, '--dm-hold': `${item.duration}s` } as React.CSSProperties}
+          /* 卡片形态的位置由角落容器决定，不能再用飘行的车道 top */
+          style={cardForm
+            ? { animationDuration: `${item.duration}s` }
+            : { top: `${item.top}%`, animationDuration: `${item.duration}s`, '--dm-hold': `${item.duration}s` } as React.CSSProperties}
           onAnimationEnd={(event) => {
             // 只认飘行自身结束；子元素（操作条淡入、完成动画）的 animationend 会冒泡上来
             if (event.target === event.currentTarget) remove(item.id)
           }}
         >
+          {cardForm && item.name && (
+            <span className="dm-card-title">
+              {item.name}
+              <time dateTime={item.time}>{item.time}</time>
+            </span>
+          )}
           {style.capsule !== false ? (
             (() => {
               const Icon = iconFor(item.name, item.text)
@@ -359,6 +386,22 @@ export default function OverlayApp(): React.JSX.Element {
                 </button>
               )}
             </span>
+          )}
+          {/* 卡片会停留很久，只给「点击=完成」不够：需要一个不打卡就能收掉的动作 */}
+          {cardForm && (
+            <button
+              type="button"
+              data-dm-ui
+              className="dm-card-close"
+              aria-label="关闭这条提醒（不记打卡）"
+              title="关闭，不记打卡"
+              onClick={(event) => {
+                event.stopPropagation()
+                remove(item.id)
+              }}
+            >
+              <X aria-hidden="true" />
+            </button>
           )}
         </div>
       ))}

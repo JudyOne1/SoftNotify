@@ -93,9 +93,27 @@ pub struct Danmaku {
     /// 是否使用半透明胶囊样式；旧配置缺失时默认开启。
     #[serde(default = "default_true")]
     pub capsule: bool,
+    /// 呈现形态：danmaku = 横飘（默认）；card = 固定在屏幕角落的小卡片，不移动。
+    #[serde(default = "default_form")]
+    pub form: String,
+    /// 卡片形态的停靠角落。
+    #[serde(default = "default_card_corner")]
+    pub card_corner: String,
+    /// 卡片形态的停留秒数。
+    #[serde(default = "default_card_seconds")]
+    pub card_seconds: u64,
 }
 fn default_true_f() -> f64 {
     1.0
+}
+fn default_form() -> String {
+    "danmaku".into()
+}
+fn default_card_corner() -> String {
+    "bottom-right".into()
+}
+fn default_card_seconds() -> u64 {
+    12
 }
 fn default_font_scale() -> f64 {
     1.0
@@ -301,6 +319,9 @@ fn default_danmaku() -> Danmaku {
         font_scale: 1.0,
         stroke: true,
         capsule: true,
+        form: default_form(),
+        card_corner: default_card_corner(),
+        card_seconds: default_card_seconds(),
     }
 }
 
@@ -389,6 +410,14 @@ impl Config {
         self.quiet_end = clean_time(&self.quiet_end);
         self.danmaku.opacity = self.danmaku.opacity.clamp(0.3, 1.0);
         self.danmaku.font_scale = self.danmaku.font_scale.clamp(0.8, 1.6);
+        if !["danmaku", "card"].contains(&self.danmaku.form.as_str()) {
+            self.danmaku.form = default_form();
+        }
+        let corners = ["bottom-right", "bottom-left", "top-right", "top-left"];
+        if !corners.contains(&self.danmaku.card_corner.as_str()) {
+            self.danmaku.card_corner = default_card_corner();
+        }
+        self.danmaku.card_seconds = self.danmaku.card_seconds.clamp(3, 120);
         if !["all", "primary", "custom"].contains(&self.display_mode.as_str()) {
             self.display_mode = "all".into();
         }
