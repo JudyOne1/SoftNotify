@@ -1,6 +1,7 @@
 /**
- * 设置项索引，供搜索跳转到具体行。label 与界面上的 SettingsRow / EditorRow 文案一一对应，
- * 由脚本从源码抽取生成；新增设置行后重新生成即可。
+ * 设置项索引，供搜索跳转到具体行。
+ * 由 scripts/gen-settings-index.mjs 从各分区源码的 label 抽取生成，请勿手改；
+ * 搜索别名在脚本里的 KEYWORDS 表维护。
  */
 export interface SettingEntry {
   label: string
@@ -23,26 +24,27 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '弹幕与显示', leaf: 'danmaku', keywords: '弹幕 胶囊 速度 屏幕' },
   { label: '应用与数据', leaf: 'app', keywords: '自启 主题 更新 导出' },
   { label: '声音提醒', leaf: 'sound', keywords: '静音 关闭声音' },
-  { label: '音量', leaf: 'sound', keywords: '声音大小' },
-  { label: '提示音来源', leaf: 'sound', keywords: '' },
+  { label: '音量', leaf: 'sound', keywords: '声音大小 响度' },
+  { label: '提示音来源', leaf: 'sound', keywords: '自定义音频 提示音' },
   { label: '提示音色', leaf: 'sound', keywords: '音色 音效' },
-  { label: '音频文件', leaf: 'sound', keywords: '' },
+  { label: '音频文件', leaf: 'sound', keywords: '自定义 换声音' },
   { label: '启用语音提醒', leaf: 'sound', keywords: '语音 TTS 播报' },
-  { label: '语音音量', leaf: 'sound', keywords: '' },
+  { label: '语音音量', leaf: 'sound', keywords: '播报音量' },
   { label: '语音包', leaf: 'sound', keywords: 'TTS' },
   { label: '重要提醒系统通知', leaf: 'sound', keywords: '系统通知 弹窗' },
+  { label: '系统通知权限', leaf: 'sound', keywords: '权限 授权 允许通知 系统设置' },
   { label: '测试提醒', leaf: 'sound', keywords: '测试 试发' },
   { label: '启用安静时段', leaf: 'quiet', keywords: '夜间 免打扰 安静时段' },
-  { label: '时段范围', leaf: 'quiet', keywords: '夜间 免打扰' },
+  { label: '时段范围', leaf: 'quiet', keywords: '夜间 免打扰 跨零点' },
   { label: '会议进行中', leaf: 'quiet', keywords: '会议 摄像头 麦克风' },
   { label: '全屏应用', leaf: 'quiet', keywords: '全屏 游戏 视频' },
   { label: '休眠错过的提醒', leaf: 'quiet', keywords: '休眠 错过 补发' },
   { label: '颜色主题', leaf: 'danmaku', keywords: '弹幕颜色 壁纸' },
   { label: '飘过速度', leaf: 'danmaku', keywords: '速度 快慢' },
-  { label: '速度精调', leaf: 'danmaku', keywords: '' },
+  { label: '速度精调', leaf: 'danmaku', keywords: '秒数 快慢' },
   { label: '不透明度', leaf: 'danmaku', keywords: '透明' },
   { label: '字号缩放', leaf: 'danmaku', keywords: '字号 大小' },
-  { label: '文字描边', leaf: 'danmaku', keywords: '' },
+  { label: '文字描边', leaf: 'danmaku', keywords: '边框 描边 清晰' },
   { label: '半透明胶囊', leaf: 'danmaku', keywords: '胶囊 气泡 样式' },
   { label: '输出屏幕', leaf: 'danmaku', keywords: '多屏 显示器 副屏' },
   { label: '显示区域', leaf: 'danmaku', keywords: '区域 上半屏 位置' },
@@ -52,25 +54,27 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '开机自启', leaf: 'app', keywords: '启动 登录' },
   { label: '外观', leaf: 'app', keywords: '主题 深色 浅色 夜间模式' },
   { label: '使用数据', leaf: 'app', keywords: '统计 历史 导出' },
-  { label: '启用提醒', leaf: 'reminders', inEditor: true, keywords: '' },
+  { label: '启用提醒', leaf: 'reminders', inEditor: true, keywords: '开关 停用' },
   { label: '提醒间隔', leaf: 'reminders', inEditor: true, keywords: '间隔 多久' },
   { label: '每日目标', leaf: 'reminders', inEditor: true, keywords: '目标 打卡次数' },
   { label: '重要程度', leaf: 'reminders', inEditor: true, keywords: '重要 标记' },
   { label: '提示音色', leaf: 'reminders', inEditor: true, keywords: '音色 音效' },
-  { label: '语音内容', leaf: 'reminders', inEditor: true, keywords: '' },
+  { label: '语音内容', leaf: 'reminders', inEditor: true, keywords: '语音 播报 TTS' },
   { label: '严格模式', leaf: 'reminders', inEditor: true, keywords: '不可忽略 强制' },
-  { label: '启用日程', leaf: 'schedules', inEditor: true, keywords: '' },
+  { label: '系统通知', leaf: 'reminders', inEditor: true, keywords: '系统通知 弹窗 权限' },
+  { label: '启用日程', leaf: 'schedules', inEditor: true, keywords: '开关 停用' },
   { label: '触发时间', leaf: 'schedules', inEditor: true, keywords: '时间 几点' },
   { label: '单次日程', leaf: 'schedules', inEditor: true, keywords: '一次性 倒计时' },
-  { label: '触发日期', leaf: 'schedules', inEditor: true, keywords: '' },
+  { label: '触发日期', leaf: 'schedules', inEditor: true, keywords: '某一天 单次 日期' },
   { label: '每日目标', leaf: 'schedules', inEditor: true, keywords: '目标 打卡次数' },
   { label: '重要程度', leaf: 'schedules', inEditor: true, keywords: '重要 标记' },
   { label: '提示音色', leaf: 'schedules', inEditor: true, keywords: '音色 音效' },
-  { label: '语音内容', leaf: 'schedules', inEditor: true, keywords: '' },
+  { label: '语音内容', leaf: 'schedules', inEditor: true, keywords: '语音 播报 TTS' },
   { label: '忽略安静时段', leaf: 'schedules', inEditor: true, keywords: '免打扰 睡前' },
+  { label: '系统通知', leaf: 'schedules', inEditor: true, keywords: '系统通知 弹窗 权限' },
 ]
 
-/** 二级目的地 → 页面名，搜索结果用它标注归属 */
+/** leaf → 所属页面标题，搜索结果里标出「在哪个页面」 */
 export const LEAF_PAGE: Record<string, string> = {
   overview: '今天',
   stats: '统计',

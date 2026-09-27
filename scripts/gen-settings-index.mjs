@@ -1,0 +1,162 @@
+#!/usr/bin/env node
+/**
+ * 从各设置分区源码抽取 SettingsRow / EditorRow 的 label，生成 src/renderer/lib/settings-index.ts。
+ * 新增设置行后跑 `npm run gen:settings-index`（也已挂进 build/typecheck 之前的 prebuild 钩子）。
+ * keywords 是手写的搜索别名：源码里出现但别名表没有的行会打印警告，避免新行静默变成搜不到。
+ */
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const out = join(root, 'src/renderer/lib/settings-index.ts')
+
+/** 文件 → 目标 leaf；inEditor 表示该行的编辑面板入口在列表页 */
+const SOURCES = [
+  ['src/renderer/settings/SoundSection.tsx', 'sound', false],
+  ['src/renderer/settings/QuietSection.tsx', 'quiet', false],
+  ['src/renderer/settings/DanmakuSection.tsx', 'danmaku', false],
+  ['src/renderer/settings/AppSection.tsx', 'app', false],
+  ['src/renderer/settings/RemindersSection.tsx', 'reminders', true],
+  ['src/renderer/settings/SchedulesSection.tsx', 'schedules', true],
+  ['src/renderer/settings/ProfilesSection.tsx', 'profiles', true]
+]
+
+/** 页面级条目（侧栏本身），以及各行搜索别名 */
+const PAGES = [
+  ['今天', 'overview', '概览 状态 下个提醒'],
+  ['统计', 'stats', '打卡 活跃 年'],
+  ['历史', 'history', '记录 日志'],
+  ['间隔提醒', 'reminders', '周期 每几分钟'],
+  ['定时日程', 'schedules', '每天 几点 重复'],
+  ['模式', 'profiles', '场景 组合 切换'],
+  ['通知与声音', 'sound', '声音 提示音 语音'],
+  ['免打扰', 'quiet', '安静时段 会议 全屏'],
+  ['弹幕与显示', 'danmaku', '弹幕 胶囊 速度 屏幕'],
+  ['应用与数据', 'app', '自启 主题 更新 导出']
+]
+
+const KEYWORDS = {
+  'sound:音量': '声音大小 响度',
+  'sound:语音音量': '播报音量',
+  'sound:声音提醒': '静音 关闭声音',
+  'sound:提示音来源': '自定义音频 提示音',
+  'sound:提示音色': '音色 音效',
+  'sound:音频文件': '自定义 换声音',
+  'sound:启用语音提醒': '语音 TTS 播报',
+  'sound:语音包': 'TTS',
+  'sound:重要提醒系统通知': '系统通知 弹窗',
+  'sound:系统通知权限': '权限 授权 允许通知 系统设置',
+  'sound:测试提醒': '测试 试发',
+  'quiet:启用安静时段': '夜间 免打扰 安静时段',
+  'quiet:时段范围': '夜间 免打扰 跨零点',
+  'quiet:会议进行中': '会议 摄像头 麦克风',
+  'quiet:全屏应用': '全屏 游戏 视频',
+  'quiet:休眠错过的提醒': '休眠 错过 补发',
+  'danmaku:颜色主题': '弹幕颜色 壁纸',
+  'danmaku:飘过速度': '速度 快慢',
+  'danmaku:速度精调': '秒数 快慢',
+  'danmaku:文字描边': '边框 描边 清晰',
+  'danmaku:不透明度': '透明',
+  'danmaku:字号缩放': '字号 大小',
+  'danmaku:半透明胶囊': '胶囊 气泡 样式',
+  'danmaku:输出屏幕': '多屏 显示器 副屏',
+  'danmaku:显示区域': '区域 上半屏 位置',
+  'danmaku:悬停操作': '悬停 鼠标',
+  'danmaku:逐级升级': '升级 贪睡',
+  'danmaku:节日祝福': '节日 春节',
+  'app:开机自启': '启动 登录',
+  'app:外观': '主题 深色 浅色 夜间模式',
+  'app:使用数据': '统计 历史 导出',
+  'reminders:启用提醒': '开关 停用',
+  'reminders:语音内容': '语音 播报 TTS',
+  'reminders:提醒间隔': '间隔 多久',
+  'reminders:每日目标': '目标 打卡次数',
+  'reminders:重要程度': '重要 标记',
+  'reminders:提示音色': '音色 音效',
+  'reminders:严格模式': '不可忽略 强制',
+  'reminders:系统通知': '系统通知 弹窗 权限',
+  'schedules:启用日程': '开关 停用',
+  'schedules:触发日期': '某一天 单次 日期',
+  'schedules:语音内容': '语音 播报 TTS',
+  'schedules:触发时间': '时间 几点',
+  'schedules:单次日程': '一次性 倒计时',
+  'schedules:每日目标': '目标 打卡次数',
+  'schedules:重要程度': '重要 标记',
+  'schedules:提示音色': '音色 音效',
+  'schedules:忽略安静时段': '免打扰 睡前',
+  'schedules:系统通知': '系统通知 弹窗 权限',
+  'profiles:成员': '包含哪些提醒',
+  'profiles:模式名称': '重命名'
+}
+
+const LABEL_RE = /<(SettingsRow|EditorRow)\s+label="([^"{]+)"/g
+const rows = []
+const missing = []
+
+for (const [file, leaf, inEditor] of SOURCES) {
+  const src = readFileSync(join(root, file), 'utf8')
+  const seen = new Set()
+  for (const m of src.matchAll(LABEL_RE)) {
+    const label = m[2].trim()
+    const key = `${leaf}:${label}`
+    if (seen.has(label)) continue
+    seen.add(label)
+    const keywords = KEYWORDS[key]
+    if (keywords === undefined) missing.push(`${file} → ${key}`)
+    rows.push({ label, leaf, inEditor, keywords: keywords ?? '' })
+  }
+}
+
+const q = (s) => `'${s.replace(/'/g, "\\'")}'`
+const entry = ({ label, leaf, inEditor, keywords }) =>
+  `  { label: ${q(label)}, leaf: ${q(leaf)}${inEditor ? ', inEditor: true' : ''}, keywords: ${q(keywords)} },`
+
+const leafToPage = {}
+for (const [label, leaf] of PAGES) leafToPage[leaf] = label
+
+const body = [
+  '/**',
+  ' * 设置项索引，供搜索跳转到具体行。',
+  ' * 由 scripts/gen-settings-index.mjs 从各分区源码的 label 抽取生成，请勿手改；',
+  ' * 搜索别名在脚本里的 KEYWORDS 表维护。',
+  ' */',
+  'export interface SettingEntry {',
+  '  label: string',
+  '  /** 目标二级目的地 */',
+  '  leaf: string',
+  '  /** 该设置位于某条提醒/日程的编辑面板内，只能导航到列表 */',
+  '  inEditor?: boolean',
+  '  keywords: string',
+  '}',
+  '',
+  'export const SETTING_INDEX: SettingEntry[] = [',
+  ...PAGES.map(([label, leaf, keywords]) => entry({ label, leaf, inEditor: false, keywords })),
+  ...rows.map(entry),
+  ']',
+  '',
+  '/** leaf → 所属页面标题，搜索结果里标出「在哪个页面」 */',
+  'export const LEAF_PAGE: Record<string, string> = {',
+  Object.entries(leafToPage)
+    .map(([leaf, label]) => `  ${leaf}: ${q(label)}`)
+    .join(',\n'),
+  '}',
+  ''
+].join('\n')
+
+if (process.argv.includes('--check')) {
+  const current = readFileSync(out, 'utf8')
+  if (current === body) {
+    console.log('✓ 设置项索引与源码一致')
+  } else {
+    console.error('✗ 设置项索引已过期（新增/改过设置行？），请跑 npm run gen:settings-index')
+    process.exit(1)
+  }
+} else {
+  writeFileSync(out, body)
+  console.log(`settings-index: ${PAGES.length} 个页面 + ${rows.length} 个设置行 → src/renderer/lib/settings-index.ts`)
+  if (missing.length) {
+    console.warn('\n⚠ 以下设置行没有搜索别名（请在 scripts/gen-settings-index.mjs 的 KEYWORDS 里补）：')
+    for (const m of missing) console.warn('  - ' + m)
+  }
+}

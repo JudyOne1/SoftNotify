@@ -10,8 +10,11 @@
   "homepage": "https://github.com/JudyOne1/SoftNotify",
   "scripts": {
     "dev": "vite",
+    "prebuild": "npm run gen:settings-index",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
+    "gen:settings-index": "node scripts/gen-settings-index.mjs",
+    "check:settings-index": "node scripts/gen-settings-index.mjs --check",
     "test": "vitest run",
     "tauri": "tauri"
   },
