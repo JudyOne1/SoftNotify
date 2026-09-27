@@ -144,6 +144,8 @@ fn main() {
             commands::pomodoro_stop,
             commands::pomodoro_state,
             commands::profile_apply,
+            commands::profile_clear,
+            commands::profile_enable_all,
             commands::profile_save,
             commands::profile_update_items,
             commands::update_check

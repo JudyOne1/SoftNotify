@@ -33,6 +33,8 @@ export const api = {
   nextFireFor: (itemId: string): Promise<number | null> => invoke('remind_next', { itemId }),
   chooseAudio: (): Promise<AudioChoiceResult> => invoke('audio_choose'),
   applyProfile: (id: string): Promise<Config> => invoke('profile_apply', { id }),
+  clearProfile: (): Promise<Config> => invoke('profile_clear'),
+  enableAllReminders: (): Promise<Config> => invoke('profile_enable_all'),
   saveProfile: (name: string): Promise<Config> => invoke('profile_save', { name }),
   updateProfileItems: (id: string, itemIds: string[]): Promise<Config> =>
     invoke('profile_update_items', { id, itemIds }),
@@ -51,7 +53,7 @@ export const api = {
     invoke('pomodoro_state'),
   getDisplays: (): Promise<Array<{ index: number; primary: boolean; width: number; height: number }>> =>
     invoke('displays_list'),
-  setOverlayUiRects: (rects: Array<{ x: number; y: number; w: number; h: number }>): void => {
+  setOverlayUiRects: (rects: Array<{ id: number; x: number; y: number; w: number; h: number }>): void => {
     void emit('overlay:set-ui-rects', { rects, label: getCurrentWindow().label })
   },
   overlayReady: (): void => {
@@ -71,7 +73,9 @@ export const api = {
       onReady
     ),
   onConfigChanged: (callback: (config: Config) => void): (() => void) =>
-    listenEvent<Config>('config:changed', callback)
+    listenEvent<Config>('config:changed', callback),
+  onOverlayHover: (callback: (id: number | null) => void): (() => void) =>
+    listenEvent<number | null>('overlay:hover', callback)
 }
 
 export type NotifyAPI = typeof api

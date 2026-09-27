@@ -67,7 +67,7 @@ fn spawn_overlay(app: &AppHandle, i: usize, m: &tauri::Monitor) {
 tauri_nspanel::tauri_panel! {
     panel!(DanmakuPanel {
         config: {
-            can_become_key_window: true,
+            can_become_key_window: false,
             is_floating_panel: true
         }
     })
@@ -86,8 +86,6 @@ fn convert_to_danmaku_panel(w: &tauri::WebviewWindow) {
         eprintln!("[overlay] to_panel failed, danmaku cannot cover native fullscreen");
         return;
     };
-    // mouse-moved 只投递给 key window，所以面板必须能成为 key window，否则 CSS :hover 永不触发
-    handle.set_accepts_mouse_moved_events(true);
     let panel = handle.as_panel();
     unsafe {
         panel.setStyleMask(panel.styleMask() | NSWindowStyleMask::NonactivatingPanel);
@@ -150,6 +148,7 @@ fn schedule_create_overlays(app: AppHandle) {
 
 #[derive(Deserialize, Clone, Copy)]
 struct UiRect {
+    id: i64,
     x: i32,
     y: i32,
     w: i32,
@@ -228,6 +227,7 @@ pub fn start_hover_polling(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         let mut last_ignore: HashMap<String, bool> = HashMap::new();
+        let mut last_hover: HashMap<String, Option<i64>> = HashMap::new();
         loop {
             std::thread::sleep(std::time::Duration::from_millis(80));
             #[cfg(target_os = "windows")]
@@ -252,7 +252,7 @@ pub fn start_hover_polling(app: &AppHandle) {
                     .get(&label)
                     .cloned()
                     .unwrap_or_default();
-                let mut hover = false;
+                let mut hit: Option<i64> = None;
                 if !ui.is_empty() {
                     // 渲染层上报的是 CSS 逻辑点，而光标与窗口尺寸都是物理像素，
                     // Retina 下必须先除以 scale_factor，否则命中区整体缩小一半。scale=1 时数值不变。
@@ -264,16 +264,25 @@ pub fn start_hover_polling(app: &AppHandle) {
                         let sw = (s.width as f64 / scale).floor() as i32;
                         let sh = (s.height as f64 / scale).floor() as i32;
                         if lx >= 0 && ly >= 0 && lx < sw && ly < sh {
-                            hover = ui.iter().any(|r| {
-                                lx >= r.x && lx <= r.x + r.w && ly >= r.y && ly <= r.y + r.h
-                            });
+                            hit = ui
+                                .iter()
+                                .find(|r| {
+                                    lx >= r.x && lx <= r.x + r.w && ly >= r.y && ly <= r.y + r.h
+                                })
+                                .map(|r| r.id);
                         }
                     }
                 }
-                let ignore = !hover;
+                let ignore = hit.is_none();
                 if last_ignore.get(&label) != Some(&ignore) {
                     last_ignore.insert(label.to_string(), ignore);
                     let _ = win.set_ignore_cursor_events(ignore);
+                }
+                // 把命中的弹幕回传给渲染层驱动高亮：macOS 上 :hover 需要 key window，
+                // 靠 CSS 永远等不到鼠标移动事件，只有 Rust 侧的命中结果是可靠的。
+                if last_hover.get(&label) != Some(&hit) {
+                    last_hover.insert(label.to_string(), hit);
+                    let _ = app.emit_to(label.as_str(), "overlay:hover", hit);
                 }
             }
         }

@@ -281,6 +281,49 @@ pub fn profile_apply(app: AppHandle, state: State<AppState>, id: String) -> Valu
     current_config_value(&state)
 }
 
+/** 不限制模式：只解除模式绑定，保留每条提醒各自的开关 */
+#[tauri::command]
+pub fn profile_clear(app: AppHandle, state: State<AppState>) -> Value {
+    state.store.lock().unwrap().apply_patch(json!({ "activeProfile": null }));
+    drop(state);
+    crate::apply_config_change(&app);
+    let state: State<AppState> = app.state();
+    current_config_value(&state)
+}
+
+/** 全部启用：所有提醒与日程置为启用，同时解除模式绑定 */
+#[tauri::command]
+pub fn profile_enable_all(app: AppHandle, state: State<AppState>) -> Value {
+    let cfg = state.store.lock().unwrap().config.clone();
+    let reminders: Vec<Value> = cfg
+        .reminders
+        .iter()
+        .map(|r| {
+            let mut v = serde_json::to_value(r).unwrap();
+            v["enabled"] = json!(true);
+            v
+        })
+        .collect();
+    let schedules: Vec<Value> = cfg
+        .schedules
+        .iter()
+        .map(|s| {
+            let mut v = serde_json::to_value(s).unwrap();
+            v["enabled"] = json!(true);
+            v
+        })
+        .collect();
+    state
+        .store
+        .lock()
+        .unwrap()
+        .apply_patch(json!({ "reminders": reminders, "schedules": schedules, "activeProfile": null }));
+    drop(state);
+    crate::apply_config_change(&app);
+    let state: State<AppState> = app.state();
+    current_config_value(&state)
+}
+
 #[tauri::command]
 pub fn profile_save(app: AppHandle, state: State<AppState>, name: String) -> Value {
     {
@@ -337,3 +380,4 @@ pub fn profile_update_items(app: AppHandle, state: State<AppState>, id: String, 
     let state: State<AppState> = app.state();
     current_config_value(&state)
 }
+
