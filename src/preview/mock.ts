@@ -221,7 +221,7 @@ function applyEdge(): void {
   }
 }
 
-/** 预览开关：?capsule=0 看裸文字模式，?theme=light 看亮色，?edge=1 注入极端数据 */
+/** 预览开关：?capsule=0 裸文字，?mode=light|dark|system 明暗主题，?theme= 强调色，?edge=1 极端数据 */
 const q = new URLSearchParams(location.search)
 if (q.get('edge') === '1') applyEdge()
 if (q.get('edge') === 'empty') {
@@ -230,5 +230,6 @@ if (q.get('edge') === 'empty') {
 if (q.get('capsule') === '0') config = { ...config, danmaku: { ...config.danmaku, capsule: false } }
 if (q.get('stroke') === '0') config = { ...config, danmaku: { ...config.danmaku, stroke: false } }
 if (q.get('theme')) config = { ...config, theme: q.get('theme') as Config['theme'] }
+if (q.get('mode')) config = { ...config, themeMode: q.get('mode') as Config['themeMode'] }
 
 window.notifyAPI = mock as unknown as typeof window.notifyAPI

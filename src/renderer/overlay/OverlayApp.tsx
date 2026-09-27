@@ -247,7 +247,7 @@ export default function OverlayApp(): React.JSX.Element {
     if (!item.itemId || item.completing) return
     setItems((prev) => prev.map((current) => (current.id === item.id ? { ...current, completing: true } : current)))
     void window.notifyAPI.checkin(item.itemId)
-    window.setTimeout(() => remove(item.id), 220)
+    window.setTimeout(() => remove(item.id), 280)
   }
 
   return (
@@ -263,8 +263,11 @@ export default function OverlayApp(): React.JSX.Element {
             if (el) wrapperRefs.current.set(item.id, el)
             else wrapperRefs.current.delete(item.id)
           }}
-          style={{ top: `${item.top}%`, animationDuration: `${item.duration}s` }}
-          onAnimationEnd={() => remove(item.id)}
+          style={{ top: `${item.top}%`, animationDuration: `${item.duration}s`, '--dm-hold': `${item.duration}s` } as React.CSSProperties}
+          onAnimationEnd={(event) => {
+            // 只认飘行自身结束；子元素（操作条淡入、完成动画）的 animationend 会冒泡上来
+            if (event.target === event.currentTarget) remove(item.id)
+          }}
         >
           {style.capsule !== false ? (
             (() => {

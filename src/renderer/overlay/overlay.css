@@ -193,8 +193,33 @@ html.overlay-document #root {
   }
 }
 
-/* 降低动效：去掉缩放与位移，只保留淡入淡出；飘行本身是功能，不受影响 */
+/* 降低动效：不横移，改为停在原轨道淡入淡出；飘行被抹掉会让提醒彻底看不见 */
+@keyframes danmaku-hold {
+  from {
+    opacity: 0;
+  }
+  14% {
+    opacity: 1;
+  }
+  86% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* 降低动效：去掉缩放与位移，只保留淡入淡出 */
 @media (prefers-reduced-motion: reduce) {
+  .danmaku-wrap {
+    left: auto;
+    right: 20px;
+    animation-name: danmaku-hold;
+    animation-duration: var(--dm-hold, 12s) !important;
+    animation-timing-function: ease;
+    animation-iteration-count: 1 !important;
+  }
+
   .danmaku-capsule,
   .dm-actions {
     transition-duration: 1ms !important;
