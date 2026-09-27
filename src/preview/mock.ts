@@ -7,7 +7,7 @@ const baseConfig: Config = {
   reminders: [
     { id: 'r1', name: '喝水', enabled: true, intervalSeconds: 3600, texts: ['起来喝口水吧'], dailyGoal: 6, priority: undefined },
     { id: 'r2', name: '护眼', enabled: true, intervalSeconds: 2700, texts: ['看看 20 米外的地方'], dailyGoal: 8, nightTexts: ['夜深了，让眼睛休息下'] },
-    { id: 'r3', name: '拉伸', enabled: true, intervalSeconds: 5400, texts: ['活动一下肩颈'], soundPreset: 'marimba', systemNotify: true },
+    { id: 'r3', name: '拉伸', enabled: true, intervalSeconds: 5400, texts: ['活动一下肩颈'], soundPreset: 'marimba', systemNotify: true, dailyGoal: 4 },
     { id: 'r4', name: '久坐提醒', enabled: false, intervalSeconds: 1800, texts: ['站起来走两步'], strict: true }
   ],
   schedules: [

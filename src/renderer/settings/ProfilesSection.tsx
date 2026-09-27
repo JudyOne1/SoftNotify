@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { memberCount, profileDelta } from '@/lib/profile'
+import { memberCount, profileDelta, validMemberIds } from '@/lib/profile'
 
 interface ItemRef {
   key: string
@@ -218,6 +218,8 @@ function ProfileEditor({ profile, active, reminders, schedules, onUpdateItems, o
   onDelete: () => void
 }): React.JSX.Element {
   const [deleteArmed, setDeleteArmed] = useState(false)
+  const knownKeys = new Set([...reminders, ...schedules].map((item) => item.key))
+  const ghostIds = profile.itemIds.filter((id) => !knownKeys.has(id))
 
   function toggleItem(key: string): void {
     const selected = new Set(profile.itemIds)
@@ -248,6 +250,27 @@ function ProfileEditor({ profile, active, reminders, schedules, onUpdateItems, o
       <EditorSection title="定时日程" hint="应用模式时，只启用这里勾选的定时日程">
         <ItemList items={schedules} selectedIds={profile.itemIds} onToggle={toggleItem} empty="还没有可选的定时日程" />
       </EditorSection>
+
+      {ghostIds.length > 0 && (
+        <EditorSection title="失效引用" hint="这些成员对应的提醒或日程已经被删除">
+          <div className="flex flex-wrap items-center gap-2 py-1">
+            {ghostIds.map((id) => (
+              <span key={id} className="rounded-md border border-border px-2 py-0.5 text-note text-muted-foreground line-through">
+                {id}
+              </span>
+            ))}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ml-auto"
+              onClick={() => onUpdateItems(validMemberIds([...reminders, ...schedules], profile.itemIds))}
+            >
+              <Trash2 />
+              清除 {ghostIds.length} 项
+            </Button>
+          </div>
+        </EditorSection>
+      )}
 
       <EditorSection title="危险操作" tone="danger">
         {deleteArmed ? (

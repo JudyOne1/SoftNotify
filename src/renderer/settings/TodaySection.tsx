@@ -347,7 +347,13 @@ export default function TodaySection({
                     </p>
                   )}
                   {goalItems.length > 3 && (
-                    <p className="py-2 text-xs text-muted-foreground">另有 {goalItems.length - 3} 项设有目标</p>
+                    <button
+                      type="button"
+                      className="flex cursor-pointer items-center gap-0.5 py-2 text-left text-note text-muted-foreground transition-colors hover:text-foreground"
+                      onClick={() => onViewChange('stats')}
+                    >
+                      另有 {goalItems.length - 3} 项设有目标 <ChevronRight className="size-3.5" aria-hidden="true" />
+                    </button>
                   )}
                 </div>
               </section>

@@ -30,6 +30,8 @@ interface DanmakuItem {
   time: string
   name?: string
   completing?: boolean
+  /** 合并胶囊：同屏超出上限时，多出来的提醒折叠成一条计数 */
+  merged?: number
 }
 
 const THEMES: Record<Config['theme'], string[]> = {
@@ -130,6 +132,9 @@ export default function OverlayApp(): React.JSX.Element {
   const wrapperRefs = useRef(new Map<number, HTMLElement>())
   /** 各车道当前占用数（固定 MAX_LANES 长度，实际使用前 zone.laneCount 个） */
   const lanes = useRef<number[]>(new Array(MAX_LANES).fill(0))
+  /** 当前同屏胶囊数与合并胶囊 id：超出上限后新提醒并入计数，不再堆叠 */
+  const visible = useRef(0)
+  const mergedId = useRef<number | null>(null)
 
   useEffect(() => {
     void window.notifyAPI.getConfig().then((c) => {
@@ -154,20 +159,42 @@ export default function OverlayApp(): React.JSX.Element {
         }
       }
       if (lanes.current[lane] > 2) lane = Math.floor(Math.random() * laneCount)
-      lanes.current[lane]++
-      setItems((prev) => [
-        ...prev,
-        randomItem(
-          payload.text,
-          payload.itemId,
-          payload.priority,
-          configRef.current,
-          lane,
-          payload.strict,
-          payload.escalate,
-          payload.name
-        )
-      ])
+      const cap = laneCount * 2
+      if (visible.current >= cap) {
+        // 同屏已经挤满：不再堆叠，多出来的提醒并进一条计数胶囊
+        if (mergedId.current !== null) {
+          const id = mergedId.current
+          setItems((prev) => prev.map((item) => (item.id === id
+            ? { ...item, merged: (item.merged ?? 0) + 1, text: `另有 ${item.merged! + 1} 条提醒` }
+            : item)))
+        } else {
+          const badge = {
+            ...randomItem('另有提醒', undefined, undefined, configRef.current, lane, undefined, undefined, undefined),
+            merged: 1,
+            text: '另有 1 条提醒'
+          }
+          mergedId.current = badge.id
+          lanes.current[lane]++
+          visible.current++
+          setItems((prev) => [...prev, badge])
+        }
+      } else {
+        lanes.current[lane]++
+        visible.current++
+        setItems((prev) => [
+          ...prev,
+          randomItem(
+            payload.text,
+            payload.itemId,
+            payload.priority,
+            configRef.current,
+            lane,
+            payload.strict,
+            payload.escalate,
+            payload.name
+          )
+        ])
+      }
       if (payload.sound || payload.voiceClipId) {
         playReminderSequence({
           sound: payload.sound,
@@ -236,6 +263,8 @@ export default function OverlayApp(): React.JSX.Element {
   }, [hoverEnabled])
 
   const remove = (id: number): void => {
+    if (mergedId.current === id) mergedId.current = null
+    visible.current = Math.max(0, visible.current - 1)
     setItems((prev) => {
       const item = prev.find((i) => i.id === id)
       if (item) lanes.current[item.lane] = Math.max(0, lanes.current[item.lane] - 1)
