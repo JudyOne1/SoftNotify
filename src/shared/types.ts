@@ -195,12 +195,17 @@ export interface AudioChoiceResult {
   canceled: boolean
   /** 选择成功时的文件名（已复制到 userData/audio/） */
   fileName?: string
-  /** 失败原因：超过大小限制 / 格式不支持 */
-  reason?: 'size' | 'ext'
+  /** 失败原因：超过大小限制 / 格式不支持 / 写不进应用目录 */
+  reason?: 'size' | 'ext' | 'io'
 }
 
 /** 自动更新状态 */
-export type UpdateStatus = 'idle' | 'checking' | 'downloading' | 'downloaded' | 'up-to-date' | 'error' | 'unsupported'
+export type UpdateStatus = 'idle' | 'checking' | 'downloading' | 'downloaded' | 'up-to-date' | 'available' | 'offline' | 'error' | 'unsupported'
+
+export interface UpdateEvent {
+  status: UpdateStatus
+  version?: string
+}
 
 /** 统计页数据 */
 export interface StatsSummary {

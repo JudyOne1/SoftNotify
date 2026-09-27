@@ -1,5 +1,5 @@
 import { Download, GitFork, RefreshCw } from 'lucide-react'
-import type { Config, UpdateStatus } from '@shared/types'
+import type { Config, UpdateEvent, UpdateStatus } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -11,11 +11,13 @@ const REPO_URL = 'https://github.com/JudyOne1/SoftNotify'
 
 const UPDATE_TEXT: Record<UpdateStatus, string> = {
   idle: '',
-  checking: '检查中…',
+  checking: '正在检查…',
   downloading: '发现新版本，下载中…',
   downloaded: '已下载，退出后自动安装',
   'up-to-date': '已是最新版本',
-  error: '自动更新不可用，请到 GitHub 下载',
+  available: '发现新版本，可到下载页获取',
+  offline: '当前离线 · 提醒不受影响',
+  error: 'GitHub 请求没有成功，可能是限流，稍后再试',
   unsupported: '当前环境不支持自动更新'
 }
 
@@ -23,15 +25,21 @@ export default function AppSection({
   config,
   actions,
   appVersion,
-  updateStatus,
+  update,
+  onCheckUpdate,
   onOpenReview
 }: {
   config: Config
   actions: SettingsActions
   appVersion: string
-  updateStatus: UpdateStatus
+  update: UpdateEvent
+  onCheckUpdate: () => void
   onOpenReview: (view: 'stats' | 'history') => void
 }): React.JSX.Element {
+  const checking = update.status === 'checking'
+  const updateHint = update.status === 'available' && update.version
+    ? `发现 v${update.version} · 点右侧按钮前往下载页`
+    : UPDATE_TEXT[update.status] || '开源桌面提醒软件'
   return (
     <>
       <SettingsGroup title="应用">
@@ -64,10 +72,10 @@ export default function AppSection({
       </SettingsGroup>
 
       <SettingsGroup title="关于">
-        <SettingsRow label={`SoftNotify ${appVersion ? `v${appVersion}` : ''}`} hint={UPDATE_TEXT[updateStatus] || '开源桌面提醒软件'}>
-          <Button variant="secondary" size="sm" onClick={() => void window.notifyAPI.checkUpdate()}>
-            <RefreshCw />
-            检查更新
+        <SettingsRow label={`SoftNotify ${appVersion ? `v${appVersion}` : ''}`} hint={updateHint}>
+          <Button variant="secondary" size="sm" disabled={checking} onClick={onCheckUpdate}>
+            <RefreshCw className={checking ? 'animate-spin' : undefined} />
+            {checking ? '检查中' : '检查更新'}
           </Button>
           <Tooltip label="打开下载页">
             <Button

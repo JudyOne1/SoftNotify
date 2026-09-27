@@ -40,11 +40,12 @@ pub fn choose_audio(app: &tauri::AppHandle) -> Value {
     if fs::metadata(&src).map(|m| m.len()).unwrap_or(u64::MAX) > MAX_BYTES {
         return json!({ "canceled": false, "reason": "size" });
     }
+    // 选完文件却复制不进应用目录（磁盘满 / 只读 / 权限）不能伪装成用户取消
     let Some(dir) = audio_dir(app) else {
-        return json!({ "canceled": true });
+        return json!({ "canceled": false, "reason": "io" });
     };
     if fs::create_dir_all(&dir).is_err() {
-        return json!({ "canceled": true });
+        return json!({ "canceled": false, "reason": "io" });
     }
     if let Ok(entries) = fs::read_dir(&dir) {
         for e in entries.flatten() {
@@ -55,7 +56,7 @@ pub fn choose_audio(app: &tauri::AppHandle) -> Value {
     }
     let file_name = format!("custom{ext}");
     if fs::copy(&src, dir.join(&file_name)).is_err() {
-        return json!({ "canceled": true });
+        return json!({ "canceled": false, "reason": "io" });
     }
     json!({ "canceled": false, "fileName": file_name })
 }

@@ -68,8 +68,10 @@ function stats(): StatsSummary {
   return {
     checkinsPerDay: perDay,
     activeMinutes: {},
-    todayByItem: { r1: 4, r2: 5, r3: 1, s1: 0, s2: 0 },
-    todayTotal: 10,
+    todayByItem: q.get('edge') === '1'
+      ? { r1: 1234, r2: 999, r3: 7, s1: 0, s2: 3, 'r:r1': 1234, 'r:r2': 999, 'r:r3': 7, 's:s1': 0 }
+      : { r1: 4, r2: 5, r3: 1, s1: 0, s2: 0 },
+    todayTotal: q.get('edge') === '1' ? 2240 : 10,
     itemDaily: {},
     todayFocus: 2
   }
@@ -84,7 +86,9 @@ function snapshot(): TrayPanelSnapshot {
         ? { kind: 'paused', label: '已暂停', detail: '所有自动提醒暂时停止', resumeAt: config.pausedUntil ?? null }
         : { kind: 'running', label: '正常运行', detail: '提醒会按计划出现', resumeAt: null },
     next: { id: 'r1', name: '喝水', at: now + 18 * 60_000, kind: 'interval' },
-    today: { checkins: 10, goalItems: 3, goalsCompleted: 2, focusSessions: 2 },
+    today: q.get('edge') === '1'
+    ? { checkins: 2240, goalItems: 99, goalsCompleted: 99, focusSessions: 88 }
+    : { checkins: 10, goalItems: 3, goalsCompleted: 2, focusSessions: 2 },
     pomodoro
   }
 }
@@ -126,15 +130,26 @@ const mock = {
   },
   getAppVersion: async (): Promise<string> => '0.7.1',
   openExternal: async (): Promise<void> => undefined,
-  checkUpdate: async () => ({ status: 'up-to-date' as const }),
+  checkUpdate: async () => (q.get('fail') === 'update'
+    ? new Promise((resolve) => window.setTimeout(() => resolve({ status: 'checking' as const }), 60))
+    : { status: 'up-to-date' as const }),
   onUpdateStatus: (_cb: (s: never) => void) => () => undefined,
   onUiNavigate: (_cb: (s: string) => void) => () => undefined,
-  getHistory: async () => [
-    { text: '起来喝口水吧', name: '喝水', at: now - 5 * 60_000, result: 'overlay' as const },
-    { text: '看看 20 米外的地方', name: '护眼', at: now - 42 * 60_000, result: 'overlay+system' as const },
-    { text: '放下手机，早点休息', name: '该睡觉啦', at: now - 26 * 3_600_000, result: 'system' as const },
-    { text: '活动一下肩颈', name: '拉伸', at: now - 30 * 3_600_000 }
-  ],
+  getHistory: async () => {
+    if (q.get('fail') === 'history') throw new Error('io')
+    if (q.get('edge') === '1') {
+      return [
+        { text: EDGE_TEXT, name: LONG.slice(0, 20), at: now - 60_000, result: 'overlay' as const },
+        { text: EDGE_TEXT, at: now - 90 * 24 * 3_600_000, result: 'system' as const }
+      ]
+    }
+    return [
+      { text: '起来喝口水吧', name: '喝水', at: now - 5 * 60_000, result: 'overlay' as const },
+      { text: '看看 20 米外的地方', name: '护眼', at: now - 42 * 60_000, result: 'overlay+system' as const },
+      { text: '放下手机，早点休息', name: '该睡觉啦', at: now - 26 * 3_600_000, result: 'system' as const },
+      { text: '活动一下肩颈', name: '拉伸', at: now - 30 * 3_600_000 }
+    ]
+  },
   getUiEnv: async () => ({ nativeMaterial: false }),
   startFocus: async (minutes: number): Promise<void> => {
     pomodoro = { active: true, phase: 'focus', remainingMs: minutes * 60_000 }
@@ -143,10 +158,10 @@ const mock = {
     pomodoro = { active: false, phase: null, remainingMs: 0 }
   },
   getPomodoroState: async () => ({ ...pomodoro, todayFocus: 2 }),
-  getDisplays: async () => [
+  getDisplays: async (): Promise<Array<{ index: number; primary: boolean; width: number; height: number }>> => (q.get('fail') === 'displays' ? [] : [
     { index: 0, primary: true, width: 1512, height: 982 },
     { index: 1, primary: false, width: 1920, height: 1080 }
-  ],
+  ]),
   setOverlayUiRects: (): void => undefined,
   overlayReady: (): void => {
     const samples: ReminderPayload[] = [
@@ -160,11 +175,12 @@ const mock = {
   },
   checkin: async (): Promise<void> => undefined,
   snoozeReminder: async (): Promise<void> => undefined,
-  getStats: async (): Promise<StatsSummary> => stats(),
-  getTrayPanelState: async (): Promise<TrayPanelSnapshot> => snapshot(),
+  getStats: async (): Promise<StatsSummary> => (q.get('fail') === 'stats' ? Promise.reject(new Error('io')) : stats()),
+  getTrayPanelState: async (): Promise<TrayPanelSnapshot> =>
+    (q.get('fail') === 'tray' ? Promise.reject(new Error('io')) : snapshot()),
   openMain: async (): Promise<void> => undefined,
   onTrayRefresh: (_cb: () => void) => () => undefined,
-  exportStats: async () => ({ canceled: false }),
+  exportStats: async () => (q.get('fail') === 'export' ? { canceled: false, failed: true } : { canceled: false }),
   onReminder: (callback: (payload: ReminderPayload) => void, onReady?: () => void) => {
     reminderListeners.add(callback)
     onReady?.()
@@ -174,8 +190,43 @@ const mock = {
   onOverlayHover: (_cb: (id: number | null) => void) => () => undefined
 }
 
-/** 预览开关：?capsule=0 看裸文字模式，?theme=light 看亮色 */
+const LONG = '提醒名称顶到二十字上限的超长中文名字不够看'
+const EDGE_TEXT = '这是一条长得离谱的弹幕文案，用来检验胶囊在极端长度下会不会把屏幕撑爆或者把文字吞掉，后面还跟着更多内容'
+
+/** 极端数据档：?edge=1 注入超长文本、空列表、无显示器、接口失败 */
+function applyEdge(): void {
+  const longName = LONG.slice(0, 20)
+  config = {
+    ...config,
+    reminders: [
+      { id: 'r1', name: longName, enabled: true, intervalSeconds: 86400, texts: [EDGE_TEXT], dailyGoal: 99, priority: 'high' },
+      { id: 'r2', name: 'x'.repeat(20), enabled: true, intervalSeconds: 5, texts: [] },
+      { id: 'r3', name: '', enabled: false, intervalSeconds: 604800, texts: [EDGE_TEXT, EDGE_TEXT, EDGE_TEXT], dailyGoal: 1 }
+    ],
+    schedules: [
+      { id: 's1', name: longName, enabled: true, time: '00:00', weekdays: [0, 1, 2, 3, 4, 5, 6], texts: [EDGE_TEXT], ignoreQuiet: true, date: '2099-12-31' }
+    ],
+    profiles: [
+      { id: 'p1', name: longName, itemIds: ['r:r1', 'r:ghost', 's:gone', 's:s1'] },
+      { id: 'p2', name: '空模式', itemIds: [] }
+    ],
+    volume: 0,
+    voiceVolume: 1,
+    danmaku: { opacity: 0.3, fontScale: 1.6, stroke: false, capsule: true },
+    speedSeconds: 30,
+    quietStart: '00:00',
+    quietEnd: '23:59',
+    audioMode: 'file',
+    audioFileName: 'missing-file.mp3'
+  }
+}
+
+/** 预览开关：?capsule=0 看裸文字模式，?theme=light 看亮色，?edge=1 注入极端数据 */
 const q = new URLSearchParams(location.search)
+if (q.get('edge') === '1') applyEdge()
+if (q.get('edge') === 'empty') {
+  config = { ...config, reminders: [], schedules: [], profiles: [], activeProfile: null }
+}
 if (q.get('capsule') === '0') config = { ...config, danmaku: { ...config.danmaku, capsule: false } }
 if (q.get('stroke') === '0') config = { ...config, danmaku: { ...config.danmaku, stroke: false } }
 if (q.get('theme')) config = { ...config, theme: q.get('theme') as Config['theme'] }

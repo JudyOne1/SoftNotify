@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlarmClock, BellRing, House, Settings2, type LucideIcon } from 'lucide-react'
-import type { Config, TrayPanelSnapshot, UpdateStatus } from '@shared/types'
+import type { Config, TrayPanelSnapshot, UpdateEvent } from '@shared/types'
 import RemindersSection from './RemindersSection'
 import SchedulesSection from './SchedulesSection'
 import ProfilesSection from './ProfilesSection'
@@ -94,7 +94,7 @@ export default function SettingsApp(): React.JSX.Element {
   const [leaf, setLeaf] = useState<LeafKey>('overview')
   const [displays, setDisplays] = useState<DisplayInfo[] | null>(null)
   const [statusSnapshot, setStatusSnapshot] = useState<TrayPanelSnapshot | null>(null)
-  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>('idle')
+  const [update, setUpdate] = useState<UpdateEvent>({ status: 'idle' })
   const [appVersion, setAppVersion] = useState('')
   /** 今日各项打卡数，供提醒列表显示进度 */
   const [todayByItem, setTodayByItem] = useState<Record<string, number>>({})
@@ -126,7 +126,7 @@ export default function SettingsApp(): React.JSX.Element {
     }
     refreshStatus()
     const statusTimer = window.setInterval(refreshStatus, 3000)
-    const offUpdate = window.notifyAPI.onUpdateStatus(setUpdateStatus)
+    const offUpdate = window.notifyAPI.onUpdateStatus(setUpdate)
     const offNavigate = window.notifyAPI.onUiNavigate((section) => {
       const next = resolveSection(section)
       if (next) setLeaf(next)
@@ -196,6 +196,16 @@ export default function SettingsApp(): React.JSX.Element {
 
   const sidebarStatus = statusSnapshot?.status
   const cfg = config
+
+  /** 唯一联网动作：命令立刻返回 checking/unsupported，真实结果稍后由 update:status 事件推回 */
+  async function checkUpdate(): Promise<void> {
+    if (update.status === 'checking') return
+    try {
+      setUpdate(await window.notifyAPI.checkUpdate())
+    } catch {
+      setUpdate({ status: 'error' })
+    }
+  }
 
   function renderLeaf(): React.JSX.Element {
     switch (leaf) {
@@ -271,7 +281,8 @@ export default function SettingsApp(): React.JSX.Element {
             config={cfg}
             actions={actions}
             appVersion={appVersion}
-            updateStatus={updateStatus}
+            update={update}
+            onCheckUpdate={() => void checkUpdate()}
             onOpenReview={(view) => setLeaf(view)}
           />
         )

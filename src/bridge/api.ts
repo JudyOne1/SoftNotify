@@ -1,7 +1,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { emit } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import type { AudioChoiceResult, Config, ReminderPayload, StatsSummary, TrayPanelSnapshot, UpdateStatus } from '@shared/types'
+import type { AudioChoiceResult, Config, ReminderPayload, StatsSummary, TrayPanelSnapshot, UpdateEvent } from '@shared/types'
 
 /**
  * 窗口级监听：只收发给本窗口（或全体）的事件。
@@ -40,9 +40,9 @@ export const api = {
     invoke('profile_update_items', { id, itemIds }),
   getAppVersion: (): Promise<string> => invoke('app_version'),
   openExternal: (url: string): Promise<void> => invoke('open_external', { url }),
-  checkUpdate: (): Promise<{ status: UpdateStatus; version?: string }> => invoke('update_check'),
-  onUpdateStatus: (callback: (status: UpdateStatus) => void): (() => void) =>
-    listenEvent<UpdateStatus>('update:status', callback),
+  checkUpdate: (): Promise<UpdateEvent> => invoke('update_check'),
+  onUpdateStatus: (callback: (event: UpdateEvent) => void): (() => void) =>
+    listenEvent<UpdateEvent>('update:status', callback),
   onUiNavigate: (callback: (section: string) => void): (() => void) =>
     listenEvent<string>('ui:navigate', callback),
   getHistory: (): Promise<Array<{ text: string; name?: string; at: number; result?: 'overlay' | 'system' | 'overlay+system' | 'direct' }>> => invoke('history_get'),
@@ -65,7 +65,7 @@ export const api = {
   getTrayPanelState: (): Promise<TrayPanelSnapshot> => invoke('tray_panel_state'),
   openMain: (section = 'today'): Promise<void> => invoke('open_main_window', { section }),
   onTrayRefresh: (callback: () => void): (() => void) => listenEvent<null>('tray:refresh', callback),
-  exportStats: (): Promise<{ canceled: boolean }> => invoke('stats_export'),
+  exportStats: (): Promise<{ canceled: boolean; failed?: boolean }> => invoke('stats_export'),
   onReminder: (callback: (payload: ReminderPayload) => void, onReady?: () => void): (() => void) =>
     listenEvent<ReminderPayload>(
       'notify:reminder',

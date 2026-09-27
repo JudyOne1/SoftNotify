@@ -31,7 +31,8 @@ export function useSettingsActions({ config, setConfig, show }: Params) {
     try {
       const result = await window.notifyAPI.testReminder(itemId)
       if (result.overlayDelivered) show('测试提醒已发送')
-      else show('弹幕窗口被系统拦截，已改用系统通知', 'info')
+      // 系统通知是否真的显示出来无从校验（权限没给也会静默丢弃），不要宣称已送达
+      else show('弹幕被拦截，已尝试发系统通知 · 没看到请在系统设置 ▸ 通知中允许', 'error')
     } catch {
       show('测试提醒发送失败', 'error')
     } finally {
@@ -82,6 +83,8 @@ export function useSettingsActions({ config, setConfig, show }: Params) {
       show('文件超过 10MB，请换一个小一点的', 'error')
     } else if (res.reason === 'ext') {
       show('仅支持 mp3 / wav / ogg / m4a / flac', 'error')
+    } else if (res.reason === 'io') {
+      show('没能把音频复制到应用目录 · 请检查磁盘空间或权限', 'error')
     }
   }
 

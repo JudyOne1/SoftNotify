@@ -104,6 +104,22 @@ pub fn audio_choose(app: AppHandle) -> Value {
     crate::audio::choose_audio(&app)
 }
 
+/// 只用数字三段比较，避免为一次更新检查引入依赖；None 表示格式不认识
+fn version_newer(candidate: &str, current: &str) -> Option<bool> {
+    let parse = |s: &str| -> Option<Vec<u64>> {
+        s.split('-').next()?.split('.').map(|p| p.parse::<u64>().ok()).collect()
+    };
+    let a = parse(candidate)?;
+    let b = parse(current)?;
+    for i in 0..a.len().max(b.len()) {
+        let (x, y) = (a.get(i).copied().unwrap_or(0), b.get(i).copied().unwrap_or(0));
+        if x != y {
+            return Some(x > y);
+        }
+    }
+    Some(false)
+}
+
 #[tauri::command]
 pub fn update_check(app: AppHandle) -> Value {
     if cfg!(debug_assertions) {
@@ -112,26 +128,30 @@ pub fn update_check(app: AppHandle) -> Value {
     let current = app.package_info().version.to_string();
     std::thread::spawn(move || {
         use tauri::Emitter;
-        let status = match ureq::get("https://api.github.com/repos/JudyOne1/SoftNotify/releases/latest")
+        let result = ureq::get("https://api.github.com/repos/JudyOne1/SoftNotify/releases/latest")
             .set("User-Agent", "SoftNotify")
             .timeout(std::time::Duration::from_secs(10))
-            .call()
-        {
+            .call();
+        // 有新版本 / 已是最新 / 请求被拒 / 完全连不上，四种结果必须分开说
+        let (status, version) = match result {
             Ok(resp) => {
                 let latest = resp
                     .into_json::<serde_json::Value>()
                     .ok()
                     .and_then(|j| j.get("tag_name")?.as_str().map(|s| s.trim_start_matches('v').to_string()));
                 match latest {
-                    // 暂无自动安装通道：发现新版本引导用户到下载页
-                    Some(v) if v != current => "error",
-                    Some(_) => "up-to-date",
-                    None => "error",
+                    Some(v) => match version_newer(&v, &current) {
+                        Some(true) => ("available", Some(v)),
+                        Some(false) => ("up-to-date", None),
+                        None => ("error", None),
+                    },
+                    None => ("error", None),
                 }
             }
-            Err(_) => "error",
+            Err(ureq::Error::Status(_, _)) => ("error", None),
+            Err(_) => ("offline", None),
         };
-        let _ = app.emit("update:status", status);
+        let _ = app.emit("update:status", json!({ "status": status, "version": version }));
     });
     json!({ "status": "checking" })
 }
@@ -213,14 +233,21 @@ pub fn stats_export(app: AppHandle, state: State<AppState>) -> Value {
         .set_file_name(default)
         .add_filter("JSON", &["json"])
         .save_file(move |path| {
-            let ok = match path {
-                Some(p) => p.into_path().map(|fp| std::fs::write(fp, data).is_ok()).unwrap_or(false),
-                None => false,
+            let outcome: &'static str = match path {
+                Some(p) => match p.into_path() {
+                    Ok(fp) => {
+                        if std::fs::write(fp, data).is_ok() { "ok" } else { "failed" }
+                    }
+                    Err(_) => "failed",
+                },
+                None => "canceled",
             };
-            let _ = tx.send(ok);
+            let _ = tx.send(outcome);
         });
     match rx.recv_timeout(std::time::Duration::from_secs(60)) {
-        Ok(true) => json!({ "canceled": false }),
+        Ok("ok") => json!({ "canceled": false }),
+        // 用户选了位置但写盘失败（磁盘满 / 只读 / 权限）不能和「取消」同形
+        Ok("failed") => json!({ "canceled": false, "failed": true }),
         _ => json!({ "canceled": true }),
     }
 }
@@ -381,3 +408,23 @@ pub fn profile_update_items(app: AppHandle, state: State<AppState>, id: String, 
     current_config_value(&state)
 }
 
+#[cfg(test)]
+mod tests {
+    use super::version_newer;
+
+    #[test]
+    fn newer_only_when_ahead() {
+        assert_eq!(version_newer("1.4.0", "1.3.9"), Some(true));
+        assert_eq!(version_newer("1.3.9", "1.4.0"), Some(false));
+        assert_eq!(version_newer("1.4.0", "1.4.0"), Some(false));
+        // 数字段比较，不是字符串比较
+        assert_eq!(version_newer("1.10.0", "1.9.0"), Some(true));
+    }
+
+    #[test]
+    fn shorter_and_prerelease_tags_compare() {
+        assert_eq!(version_newer("1.5", "1.4.9"), Some(true));
+        assert_eq!(version_newer("1.5.0-beta.2", "1.4.0"), Some(true));
+        assert_eq!(version_newer("v1.5.0", "1.4.0"), None);
+    }
+}
