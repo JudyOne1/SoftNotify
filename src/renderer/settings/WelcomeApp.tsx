@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Coffee, Droplet, Moon, type LucideIcon } from 'lucide-react'
 import type { Config, ScheduleItem } from '@shared/types'
 import { REMINDER_PRESETS } from '@shared/templates'
 import { Button } from '@/components/ui/button'
@@ -10,12 +11,17 @@ const BUNDLES: Array<{
   id: string
   title: string
   desc: string
+  icon: LucideIcon
+  /** 图标块的渐变：这里要的是彩色瓷片，语义色令牌里没有对应物，所以就近取主题色板 */
+  gradient: string
   build: () => Pick<Config, 'reminders' | 'schedules'>
 }> = [
   {
     id: 'coder',
     title: '久坐党',
     desc: '喝水 60 分 · 护眼 30 分 · 拉伸 90 分 · 下班提醒 18:00',
+    icon: Coffee,
+    gradient: 'linear-gradient(135deg, #2563eb, #0e7490)',
     build: () => ({
       reminders: REMINDER_PRESETS.map((p) => ({
         id: newId(),
@@ -42,6 +48,8 @@ const BUNDLES: Array<{
     id: 'student',
     title: '学生党',
     desc: '护眼 45 分 · 该睡觉 23:00（忽略安静时段）',
+    icon: Moon,
+    gradient: 'linear-gradient(135deg, #4f46e5, #6d28d9)',
     build: () => ({
       reminders: [REMINDER_PRESETS[1]].map((p) => ({
         id: newId(),
@@ -68,6 +76,8 @@ const BUNDLES: Array<{
     id: 'minimal',
     title: '极简',
     desc: '只保留每小时喝一次水',
+    icon: Droplet,
+    gradient: 'linear-gradient(135deg, #0d9488, #047857)',
     build: () => ({
       reminders: [
         {
@@ -120,22 +130,35 @@ export default function WelcomeApp(): React.JSX.Element {
           先挑一个预设开始，之后随时可以改。
         </p>
         <div className="mb-3 flex flex-col gap-2.5">
-          {BUNDLES.map((b) => (
-            <button
-              key={b.id}
-              type="button"
-              onClick={() => setPicked(b.id)}
-              className={cn(
-                'flex cursor-pointer flex-col gap-1 rounded-lg bg-card p-3.5 text-left shadow-[var(--neu-raised-sm)] transition-all',
-                picked === b.id
-                  ? 'ring-1 ring-primary'
-                  : 'border border-border hover:border-primary/40 hover:brightness-110'
-              )}
-            >
-              <span className="text-sm font-semibold">{b.title}</span>
-              <span className="text-xs text-muted-foreground">{b.desc}</span>
-            </button>
-          ))}
+          {BUNDLES.map((b) => {
+            const Icon = b.icon
+            return (
+              <button
+                key={b.id}
+                type="button"
+                aria-pressed={picked === b.id}
+                onClick={() => setPicked(b.id)}
+                className={cn(
+                  'flex cursor-pointer items-center gap-3 rounded-lg bg-card p-3 text-left shadow-[var(--neu-raised-sm)] transition-[filter,box-shadow] duration-[150ms] ease-[var(--ease-signature)]',
+                  picked === b.id
+                    ? 'ring-1 ring-primary'
+                    : 'border border-border hover:brightness-110'
+                )}
+              >
+                <span
+                  aria-hidden
+                  className="flex size-9 flex-none items-center justify-center rounded-md text-white shadow-[var(--neu-raised-sm)]"
+                  style={{ backgroundImage: b.gradient }}
+                >
+                  <Icon className="size-[18px]" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">{b.title}</span>
+                  <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{b.desc}</span>
+                </span>
+              </button>
+            )
+          })}
         </div>
         <div className="flex gap-3 pt-2">
           <Button disabled={busy} onClick={() => void start()}>{busy ? '创建中…' : '开始使用'}</Button>
