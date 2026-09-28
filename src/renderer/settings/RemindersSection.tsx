@@ -7,7 +7,7 @@ import { Disclosure } from '@/components/disclosure'
 import { useArrivedIds } from '@/lib/arrived'
 import { EditorRow, EditorSection, EditorSheet } from '@/components/editor-sheet'
 import { GoalInput } from '@/components/goal-input'
-import { DateTimeField } from '@/components/time-picker'
+import { DateTimeField, IntervalField } from '@/components/time-picker'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { Input } from '@/components/ui/input'
@@ -16,7 +16,6 @@ import { Switch } from '@/components/ui/switch'
 import { SettingsSwitch } from '@/components/settings-switch'
 import { RowErrorId as FieldErrorId } from '@/components/row-label'
 import { Textarea } from '@/components/ui/textarea'
-import { Wheel } from '@/components/ui/wheel'
 import { cn } from '@/lib/utils'
 import { formatClock } from '@/lib/format'
 import { SOUND_PRESETS } from '../audio/chime'
@@ -344,12 +343,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
           />
         </EditorRow>
         <Field label="时间精调" hint="用于预设之外的精确间隔" error={intervalError || undefined}>
-          <div className="grid grid-cols-4 gap-1.5">
-            <Wheel label="天" value={d} min={0} max={7} onChange={(value) => setIntervalParts({ d: value })} />
-            <Wheel label="时" value={h} min={0} max={23} onChange={(value) => setIntervalParts({ h: value })} />
-            <Wheel label="分" value={m} min={0} max={59} onChange={(value) => setIntervalParts({ m: value })} />
-            <Wheel label="秒" value={s} min={0} max={59} step={5} onChange={(value) => setIntervalParts({ s: value })} />
-          </div>
+          <IntervalField text={describeSeconds(item.intervalSeconds)} parts={{ d, h, m, s }} onParts={setIntervalParts} />
         </Field>
         <Field label="起始时间" hint="留空时从当前时间起算；设置后会按整周期顺延">
           <div className="flex flex-col gap-2">
