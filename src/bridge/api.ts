@@ -30,8 +30,10 @@ export const api = {
   getConfig: (): Promise<Config> => invoke('config_get'),
   setConfig: (patch: Partial<Config>): Promise<Config> => invoke('config_set', { patch }),
   testReminder: (itemId?: string): Promise<{ overlayDelivered: boolean }> => invoke('notify_test', { itemId }),
-  /** 桌面端无法读取真实通知权限，只能发一条让用户自己确认 */
-  testSystemNotification: (): Promise<void> => invoke('notify_system_test'),
+  /** 桌面端无法读取真实通知权限，只能发一条让用户自己确认；返回这次点击的时间戳 */
+  testSystemNotification: (): Promise<{ verifiedAt: number }> => invoke('notify_system_test'),
+  /** 系统里开机自启的真实状态，可能和 config.autostart 不一致 */
+  autostartStatus: (): Promise<boolean> => invoke('autostart_status'),
   openNotificationSettings: (): Promise<void> => invoke('open_notification_settings'),
   nextFireFor: (itemId: string): Promise<number | null> => invoke('remind_next', { itemId }),
   chooseAudio: (): Promise<AudioChoiceResult> => invoke('audio_choose'),

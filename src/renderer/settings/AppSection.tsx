@@ -1,8 +1,10 @@
+import { useEffect, useState } from 'react'
 import { Download, GitFork, RefreshCw } from 'lucide-react'
 import type { Config, UpdateEvent, UpdateStatus } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tooltip } from '@/components/ui/tooltip'
+import { formatClock } from '@/lib/format'
 import { SettingsGroup, SettingsRow } from './SettingsGroup'
 import { SettingsSwitch } from '@/components/settings-switch'
 import type { SettingsActions } from './useSettingsActions'
@@ -40,12 +42,23 @@ export default function AppSection({
   const updateHint = update.status === 'available' && update.version
     ? `发现 v${update.version} · 点右侧按钮前往下载页`
     : UPDATE_TEXT[update.status] || '开源桌面提醒软件'
+  /** 开机自启以系统回读为准：enable() 在被拒或被企业管控时既不报错也不生效 */
+  const [realAutostart, setRealAutostart] = useState<boolean | null>(null)
+  const [verifiedAt, setVerifiedAt] = useState<number | null>(null)
+  useEffect(() => {
+    let alive = true
+    void window.notifyAPI.autostartStatus().then((value) => {
+      if (alive) setRealAutostart(value)
+    }).catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [config.autostart])
+  const drift = realAutostart !== null && realAutostart !== config.autostart
+  const lastVerified = verifiedAt ?? config.notificationVerifiedAt
   return (
     <>
       <SettingsGroup title="应用">
-        <SettingsRow label="开机自启">
-          <SettingsSwitch checked={config.autostart} onCheckedChange={(v) => void actions.patch({ autostart: v })} />
-        </SettingsRow>
         <SettingsRow label="明暗主题">
           <Select value={config.themeMode} onValueChange={(v) => void actions.patch({ themeMode: v as Config['themeMode'] })}>
             <SelectTrigger className="min-w-32">
@@ -57,6 +70,37 @@ export default function AppSection({
               <SelectItem value="dark">暗色</SelectItem>
             </SelectContent>
           </Select>
+        </SettingsRow>
+      </SettingsGroup>
+
+      <SettingsGroup title="系统权限" hint="只有这两项用到系统能力，其余都在应用内完成">
+        <SettingsRow
+          label="开机自启"
+          hint={drift
+            ? '系统里的实际状态和记录不一致，这里显示的是系统那边的'
+            : '登录后自动开始提醒，不需要手动打开'}
+        >
+          <SettingsSwitch checked={realAutostart ?? config.autostart} onCheckedChange={(v) => void actions.patch({ autostart: v })} />
+        </SettingsRow>
+        <SettingsRow
+          label="系统通知"
+          hint={lastVerified
+            ? `上次验证：${formatClock(lastVerified)} · 桌面端读不到系统的通知开关，这一条只是你上次自己确认过的时间`
+            : '还没验证过 · macOS 会在第一次发送时弹出授权框，允许后才会真的显示通知'}
+        >
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void window.notifyAPI.testSystemNotification().then((result) => setVerifiedAt(result.verifiedAt))}
+          >
+            {lastVerified ? '再测一次' : '测试一次'}
+          </Button>
+        </SettingsRow>
+        <SettingsRow
+          label="弹幕浮层"
+          hint="弹幕只是一个盖在屏幕上的窗口：不读屏幕内容、不监听你的按键，系统不会为它弹授权框"
+        >
+          <span className="text-note text-muted-foreground">无需授权</span>
         </SettingsRow>
       </SettingsGroup>
 

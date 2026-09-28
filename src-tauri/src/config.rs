@@ -226,6 +226,10 @@ pub struct Config {
     /// 用于区分旧版本的隐式默认值与用户主动选择。
     #[serde(default, skip_serializing_if = "is_false")]
     pub autostart_confirmed: bool,
+    /// 用户上次主动发测试通知的时间（Unix 毫秒）。桌面端读不到真实授权状态
+    /// （插件在 desktop 恒返回 Granted），这是唯一拿得到的证据：他自己验过。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notification_verified_at: Option<i64>,
     #[serde(default)]
     pub paused: bool,
     /// 临时暂停截止时间（Unix 毫秒）；到期后自动恢复。

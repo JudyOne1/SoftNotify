@@ -104,7 +104,10 @@ const mock = {
     return config
   },
   testReminder: async (): Promise<{ overlayDelivered: boolean }> => ({ overlayDelivered: true }),
-  testSystemNotification: async (): Promise<void> => undefined,
+  testSystemNotification: async (): Promise<{ verifiedAt: number }> => ({ verifiedAt: Date.now() }),
+  /** fail=drift 模拟记录与系统不一致：配置里写着开，系统那边其实没开 */
+  autostartStatus: async (): Promise<boolean> =>
+    q.get('fail') === 'drift' ? !config.autostart : config.autostart,
   openNotificationSettings: async (): Promise<void> => undefined,
   nextFireFor: async (itemId: string): Promise<number | null> =>
     itemId === 'r3' ? now + 3 * 3_600_000 : now + 18 * 60_000,

@@ -45,17 +45,33 @@ pub fn notify_test(app: AppHandle, state: State<AppState>, item_id: Option<Strin
     json!({ "overlayDelivered": delivered > 0 })
 }
 
-/// 无条件发一条系统通知：macOS 首次调用会触发授权框，也是用户验证权限的唯一办法。
+/// 无条件发一条系统通知：macOS 第一次调用会触发授权框，也是用户验证权限的唯一办法。
 /// 桌面端拿不到真实权限状态（插件 permission_state 在 desktop 恒返回 Granted），所以只能试。
+/// 记下这次点击，供设置里的「系统权限」显示「上次验证：……」；不广播 config:changed，
+/// 否则主窗口会把它当成别的窗口改过配置而弹提示。
 #[tauri::command]
-pub fn notify_system_test(app: AppHandle) {
+pub fn notify_system_test(app: AppHandle, state: State<AppState>) -> Value {
     use tauri_plugin_notification::NotificationExt;
+    let verified_at = chrono::Local::now().timestamp_millis();
+    {
+        let mut store = state.store.lock().unwrap();
+        store.config.notification_verified_at = Some(verified_at);
+        store.save();
+    }
     let _ = app
         .notification()
         .builder()
         .title("SoftNotify · 测试系统通知")
         .body("看到这条说明系统通知可用；没看到请检查系统设置里的通知权限")
         .show();
+    json!({ "verifiedAt": verified_at })
+}
+
+/// 开机自启的真实状态：enable() 在权限被拒或企业管控下不报错也不生效，只能回读系统。
+#[tauri::command]
+pub fn autostart_status(app: AppHandle) -> bool {
+    use tauri_plugin_autostart::ManagerExt;
+    app.autolaunch().is_enabled().unwrap_or(false)
 }
 
 #[tauri::command]

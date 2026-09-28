@@ -112,6 +112,8 @@ export interface Config {
   autostart: boolean
   /** 是否由用户明确确认过开机自启，仅用于兼容迁移 */
   autostartConfirmed?: boolean
+  /** 上次主动发测试通知的时间（Unix 毫秒）；通知权限读不到，只能记用户自己验过 */
+  notificationVerifiedAt?: number
   /** 暂停提醒 */
   paused: boolean
   /** 临时暂停截止时间（Unix 毫秒），到期自动恢复 */
