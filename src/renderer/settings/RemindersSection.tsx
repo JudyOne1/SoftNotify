@@ -195,7 +195,7 @@ function ReminderRow({ item, done, selected, divided, onChange, onEdit, onTest }
         </span>
       </button>
       <div className="flex shrink-0 items-center">
-        <Tooltip label="发送测试提醒">
+        <Tooltip label="测试这条">
           <Button variant="ghost" size="icon" aria-label={`测试${item.name}`} onClick={onTest}>
             <Play />
           </Button>
@@ -225,6 +225,8 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
   const { d, h, m, s } = decompose(item.intervalSeconds)
   const presetMatch = INTERVAL_PRESETS.find((preset) => preset.value === item.intervalSeconds)
   const selectValue = presetMatch ? String(presetMatch.value) : 'custom'
+  /** 精调只在用户明确要自定义时出现；选预设时它整行消失，两个编辑器不再同屏 */
+  const [customInterval, setCustomInterval] = useState(selectValue === 'custom')
 
   function commitDrafts(): void {
     const previous = lastCommitted.current
@@ -286,7 +288,13 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
         </EditorRow>
         <EditorRow label="提醒间隔">
           <Select value={selectValue} onValueChange={(value) => {
-            if (value !== 'custom') onChange({ intervalSeconds: Number(value) })
+            if (value === 'custom') {
+              setCustomInterval(true)
+              return
+            }
+            setCustomInterval(false)
+            setIntervalError('')
+            onChange({ intervalSeconds: Number(value) })
           }}>
             <SelectTrigger className="min-w-40 text-ui"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -298,6 +306,11 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
             </SelectContent>
           </Select>
         </EditorRow>
+        <Disclosure open={customInterval}>
+          <Field label="时间精调" hint="预设之外的精确间隔" error={intervalError || undefined}>
+            <IntervalField text={describeSeconds(item.intervalSeconds)} parts={{ d, h, m, s }} onParts={setIntervalParts} />
+          </Field>
+        </Disclosure>
       </EditorSection>
 
       <EditorSection title="内容" hint="每行一条，触发时随机选取；留空则使用内置文案">
@@ -354,9 +367,6 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
             onCheckedChange={(value) => onChange({ systemNotify: value || undefined })}
           />
         </EditorRow>
-        <Field label="时间精调" hint="用于预设之外的精确间隔" error={intervalError || undefined}>
-          <IntervalField text={describeSeconds(item.intervalSeconds)} parts={{ d, h, m, s }} onParts={setIntervalParts} />
-        </Field>
         <Field label="起始时间" hint="留空时从当前时间起算；设置后会按整周期顺延">
           <div className="flex flex-col gap-2">
             <DateTimeField value={item.anchorAt} onChange={(milliseconds) => onChange({ anchorAt: milliseconds })} />

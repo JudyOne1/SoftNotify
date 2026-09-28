@@ -172,10 +172,10 @@ export default function SoundSection({
             打开系统设置
           </Button>
         </SettingsRow>
-        <SettingsRow label="测试提醒" hint="立即触发一次提醒，检查弹幕与声音">
+        <SettingsRow label="试听提示音" hint="触发一条示例提醒，按现在的设置响一遍；弹幕也会同时飘出">
           <Button variant="secondary" size="sm" disabled={actions.testingReminder} onClick={() => void actions.testReminder()}>
             <BellRing />
-            {actions.testingReminder ? '发送中…' : '测试提醒'}
+            {actions.testingReminder ? '发送中…' : '试听一次'}
           </Button>
         </SettingsRow>
       </SettingsGroup>

@@ -380,7 +380,7 @@ export default function TodaySection({
                 }}
               >
                 <BellRing className={cn(ringBell && 'anim-bell-ring')} onAnimationEnd={() => setRingBell(false)} />
-                {testingReminder ? '发送中…' : '测试提醒'}
+                {testingReminder ? '发送中…' : '预览弹幕'}
               </Button>
 </section>
     </>

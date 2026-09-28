@@ -185,7 +185,7 @@ function ScheduleRow({ item, done, selected, divided, onChange, onEdit, onTest }
         </span>
       </button>
       <div className="flex shrink-0 items-center">
-        <Tooltip label="发送测试日程">
+        <Tooltip label="测试这条">
           <Button variant="ghost" size="icon" aria-label={`测试${item.name}`} onClick={onTest}>
             <Play />
           </Button>

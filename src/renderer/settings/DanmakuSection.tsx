@@ -61,7 +61,7 @@ export default function DanmakuSection({
 
   return (
     <>
-      <SettingsGroup title="外观">
+      <SettingsGroup title="弹幕样式">
         <SettingsRow label="呈现形态" hint={isCard ? '固定在屏幕角落出现，读完自动消失' : '从屏幕一侧横飘到另一侧'}>
           <Segmented
             label="呈现形态"
@@ -101,9 +101,9 @@ export default function DanmakuSection({
             </SettingsRow>
           </>
         )}
-        <SettingsRow label="颜色主题" hint="滑块会染成该主题的主色">
+        <SettingsRow label="弹幕配色" hint="滑块会染成这套配色的主色">
           <Segmented
-            label="颜色主题"
+            label="弹幕配色"
             value={config.theme}
             options={THEME_OPTIONS}
             onChange={(v) => void actions.patch({ theme: v })}

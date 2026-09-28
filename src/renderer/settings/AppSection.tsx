@@ -46,7 +46,7 @@ export default function AppSection({
         <SettingsRow label="开机自启">
           <SettingsSwitch checked={config.autostart} onCheckedChange={(v) => void actions.patch({ autostart: v })} />
         </SettingsRow>
-        <SettingsRow label="外观">
+        <SettingsRow label="明暗主题">
           <Select value={config.themeMode} onValueChange={(v) => void actions.patch({ themeMode: v as Config['themeMode'] })}>
             <SelectTrigger className="min-w-32">
               <SelectValue />
