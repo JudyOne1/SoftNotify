@@ -3,6 +3,8 @@ import { Bell, CalendarDays, Flag, Pencil, Play, Repeat2, Target, Trash2 } from 
 import type { ScheduleItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { SCHEDULE_PRESETS } from '@shared/templates'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
+import { Disclosure } from '@/components/disclosure'
+import { useArrivedIds } from '@/lib/arrived'
 import { EditorRow, EditorSection, EditorSheet } from '@/components/editor-sheet'
 import { GoalInput } from '@/components/goal-input'
 import { TimeField } from '@/components/time-picker'
@@ -49,6 +51,7 @@ interface Props {
 
 export default function SchedulesSection({ todayByItem = {}, schedules, onChange, onTest }: Props): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const arrived = useArrivedIds(schedules.map((item) => item.id))
   const selected = schedules.find((item) => item.id === selectedId) ?? null
 
   function update(id: string, patch: Partial<ScheduleItem>): void {
@@ -100,16 +103,17 @@ export default function SchedulesSection({ todayByItem = {}, schedules, onChange
       {schedules.length > 0 ? (
         <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
           {schedules.map((item, index) => (
-            <ScheduleRow
-              key={item.id}
-              item={item}
-              done={todayByItem[item.id] ?? 0}
-              selected={item.id === selectedId}
-              divided={index > 0}
-              onChange={(patch) => update(item.id, patch)}
-              onEdit={() => setSelectedId(item.id)}
-              onTest={() => onTest(item.id)}
-            />
+            <Disclosure key={item.id} open animateOnMount={arrived.has(item.id)}>
+              <ScheduleRow
+                item={item}
+                done={todayByItem[item.id] ?? 0}
+                selected={item.id === selectedId}
+                divided={index > 0}
+                onChange={(patch) => update(item.id, patch)}
+                onEdit={() => setSelectedId(item.id)}
+                onTest={() => onTest(item.id)}
+              />
+            </Disclosure>
           ))}
         </div>
       ) : (

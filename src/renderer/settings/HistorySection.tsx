@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FilterX, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ErrorBlock } from '@/components/error-block'
+import { Disclosure } from '@/components/disclosure'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatListTime } from '@/lib/format'
@@ -70,7 +71,9 @@ export default function HistorySection(): React.JSX.Element {
 
   return (
     <div className="flex flex-col gap-2">
-      {failed && <ErrorBlock text="提醒记录读取失败，重试即可恢复" onRetry={load} />}
+      <Disclosure open={failed}>
+        <ErrorBlock text="提醒记录读取失败，重试即可恢复" onRetry={load} />
+      </Disclosure>
       {!failed && items === null && (
         <div className="rounded-lg p-4 text-center text-sm text-muted-foreground shadow-[var(--neu-inset-sm)]">加载中…</div>
       )}

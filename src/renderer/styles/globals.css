@@ -184,11 +184,6 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes nav-item-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 @keyframes toast-out {
   from { opacity: 1; transform: translateY(0); }
   to { opacity: 0; transform: translateY(-6px); }
@@ -199,8 +194,10 @@
 .anim-sheet-out { animation: sheet-out 320ms var(--ease-exit) both; }
 .anim-pop-in { animation: pop-in 200ms var(--ease-entrance) both; }
 .anim-rise-in { animation: rise-in var(--dur-standard) var(--ease-entrance) both; }
-.anim-nav-item { animation: nav-item-in 220ms var(--ease-signature) both; }
 .anim-toast-out { animation: toast-out 180ms var(--ease-exit) both; }
+
+/* 展开/收起：高度过渡。220ms 是「侧栏分组展开」定下的档位，比一次视线移动短 */
+.anim-disclose { transition: height 220ms var(--ease-signature); }
 
 /* 紧跟鼠标点击，必须快于 200ms 才不觉得卡 —— Premium 时长档的有意例外 */
 .anim-panel-in { animation: rise-in 200ms var(--ease-entrance) both; }
@@ -356,7 +353,6 @@ body.native-material {
   .anim-sheet-out,
   .anim-pop-in,
   .anim-rise-in,
-  .anim-nav-item,
   .anim-toast-out,
   .settings-section-enter,
   .toast-enter,

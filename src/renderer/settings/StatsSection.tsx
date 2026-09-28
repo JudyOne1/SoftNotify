@@ -5,6 +5,7 @@ import type { Config, StatsSummary } from '@shared/types'
 import { computeStreak } from '@shared/streak-core'
 import { Button } from '@/components/ui/button'
 import { ErrorBlock } from '@/components/error-block'
+import { Disclosure } from '@/components/disclosure'
 import { cn } from '@/lib/utils'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
@@ -121,7 +122,9 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
             />
           </div>
         ) : statsFailed ? (
-          <ErrorBlock text="统计数据读取失败，重试即可恢复" onRetry={load} className="py-3" />
+          <Disclosure open animateOnMount>
+            <ErrorBlock text="统计数据读取失败，重试即可恢复" onRetry={load} className="py-3" />
+          </Disclosure>
         ) : (
           <div className="flex flex-col gap-2 py-2" aria-busy="true">
             {[0, 1, 2, 3, 4, 5, 6].map((row) => (
@@ -139,7 +142,9 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
 
       <h2 className="mt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">今日进度</h2>
       <div className="flex flex-col gap-2.5">
-        {configFailed && <ErrorBlock text="读不到提醒配置，今日进度暂不可用" onRetry={load} />}
+        <Disclosure open={configFailed}>
+          <ErrorBlock text="读不到提醒配置，今日进度暂不可用" onRetry={load} />
+        </Disclosure>
         {config && !configFailed && goalItems.length === 0 && otherItems.length === 0 && (
           <div className="rounded-lg p-4 text-center text-ui text-muted-foreground shadow-[var(--neu-inset-sm)]">
             没有启用中的提醒 · 启用一条后即可在此查看进度

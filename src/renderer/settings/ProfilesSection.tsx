@@ -3,6 +3,8 @@ import { Check, Layers3, Pencil, Plus, Trash2 } from 'lucide-react'
 import type { Profile, ReminderItem, ScheduleItem } from '@shared/types'
 import { EditorSection, EditorSheet } from '@/components/editor-sheet'
 import { Button } from '@/components/ui/button'
+import { Disclosure } from '@/components/disclosure'
+import { useArrivedIds } from '@/lib/arrived'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
@@ -43,6 +45,7 @@ export default function ProfilesSection({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [awaitingCreate, setAwaitingCreate] = useState(false)
   const [previewId, setPreviewId] = useState<string | null>(null)
+  const arrived = useArrivedIds(profiles.map((profile) => profile.id))
   const knownIds = useRef(new Set(profiles.map((profile) => profile.id)))
   const selected = profiles.find((profile) => profile.id === selectedId) ?? null
   const reminderRefs: ItemRef[] = reminders.map((item) => ({ key: `r:${item.id}`, name: item.name, enabled: item.enabled }))
@@ -117,7 +120,8 @@ export default function ProfilesSection({
             const delta = profileDelta(allRefs, profile.itemIds)
             const previewing = previewId === profile.id
             return (
-              <div key={profile.id} className={index > 0 ? 'border-t border-border' : undefined}>
+              <Disclosure key={profile.id} open animateOnMount={arrived.has(profile.id)}
+                className={index > 0 ? 'border-t border-border' : undefined}>
                 <article className={cn('flex min-h-[70px] items-center gap-3 px-3.5 py-2.5', previewing && 'bg-accent/40')}>
                   <span className={cn(
                     'flex size-9 shrink-0 items-center justify-center rounded-md',
@@ -178,7 +182,7 @@ export default function ProfilesSection({
                     </div>
                   </div>
                 )}
-              </div>
+              </Disclosure>
             )
           })}
         </div>

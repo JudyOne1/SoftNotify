@@ -14,6 +14,7 @@ import { SectionTitle } from './SettingsGroup'
 import { usePomodoroState } from './usePomodoroState'
 import { useSettingsActions } from './useSettingsActions'
 import { Toast, useToast } from '@/components/toast'
+import { Disclosure } from '@/components/disclosure'
 import { SettingsSearch } from '@/components/settings-search'
 import type { SettingEntry } from '@/lib/settings-index'
 import { Button } from '@/components/ui/button'
@@ -351,17 +352,16 @@ export default function SettingsApp(): React.JSX.Element {
                 <Icon className="size-4" />
                 {item.label}
               </button>
-              {expanded && (
-                <div className="mt-0.5 flex flex-col gap-px pl-2.5">
-                  {item.leaves.map((child, childIndex) => (
+              <Disclosure open={expanded} className="pl-2.5">
+                <div className="flex flex-col gap-px py-0.5">
+                  {item.leaves.map((child) => (
                     <button
                       key={child.key}
                       type="button"
-                      style={{ animationDelay: `${childIndex * 24}ms` }}
                       onClick={() => setLeaf(child.key)}
                       aria-current={child.key === leaf ? 'page' : undefined}
                       className={cn(
-                        'anim-nav-item relative h-8 cursor-pointer rounded-md pl-4 pr-2 text-left text-ui transition-colors before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full',
+                        'relative h-8 cursor-pointer rounded-md pl-4 pr-2 text-left text-ui transition-colors before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full',
                         child.key === leaf
                           ? 'bg-primary/10 font-medium text-primary before:bg-primary'
                           : 'text-muted-foreground before:bg-transparent hover:bg-accent hover:text-foreground'
@@ -371,7 +371,7 @@ export default function SettingsApp(): React.JSX.Element {
                     </button>
                   ))}
                 </div>
-              )}
+              </Disclosure>
             </div>
           )
         })}
@@ -387,11 +387,13 @@ export default function SettingsApp(): React.JSX.Element {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {pomodoro.state?.active && <FocusStatusBar state={pomodoro.state} onStop={() => void pomodoro.stop()} />}
-        {externalChange && (
+        <Disclosure open={!!pomodoro.state?.active} className="shrink-0">
+          {pomodoro.state && <FocusStatusBar state={pomodoro.state} onStop={() => void pomodoro.stop()} />}
+        </Disclosure>
+        <Disclosure open={externalChange} className="shrink-0">
           <div
             role="status"
-            className="flex shrink-0 items-center gap-3 border-b border-border bg-warning/10 px-6 py-2 text-note text-warning"
+            className="flex items-center gap-3 border-b border-border bg-warning/10 px-6 py-2 text-note text-warning"
           >
             <span className="min-w-0 flex-1">
               设置刚刚在别处改动过（比如托盘面板）。如果这里有开着没关的编辑面板，建议先关掉重开，免得保存时盖掉那一次改动。
@@ -400,7 +402,7 @@ export default function SettingsApp(): React.JSX.Element {
               知道了
             </Button>
           </div>
-        )}
+        </Disclosure>
         <main ref={mainRef} id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto outline-none">
           <div data-testid="settings-content" className="w-full px-6 pt-5 pb-6 lg:px-8">
             <div key={leaf} className="settings-section-enter">

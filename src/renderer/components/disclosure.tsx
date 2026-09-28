@@ -1,0 +1,71 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+
+/** 收起动画的兜底收尾时长：略大于 .anim-disclose 的 220ms 过渡 */
+const COLLAPSE_MS = 260
+
+/**
+ * 展开/收起容器：让「空间」跟着内容一起动，而不是单帧把下方内容顶开。
+ *
+ * 收起过程中内容仍挂载（否则没有可过渡的起点），播完后再移出布局 ——
+ * 不然 flex 的 gap、divide 边框会在 0 高度上留下一道缝。
+ * 期间用 inert 把它移出 Tab 顺序与无障碍树。
+ *
+ * animateOnMount 用于新插入的一块：先以 0 高度画一帧，再撑到实测高度。
+ */
+export function Disclosure({
+  open,
+  animateOnMount = false,
+  className,
+  children
+}: {
+  open: boolean
+  animateOnMount?: boolean
+  className?: string
+  children: React.ReactNode
+}): React.JSX.Element {
+  const contentRef = useRef<HTMLDivElement | null>(null)
+  const [contentHeight, setContentHeight] = useState(0)
+  const [inFlow, setInFlow] = useState(open)
+  const [grown, setGrown] = useState(open && !animateOnMount)
+
+  useLayoutEffect(() => {
+    const node = contentRef.current
+    if (!node) return
+    const sync = (): void => {
+      // 移出布局时 offsetHeight 是 0，别让它覆盖掉上一次的真实高度
+      const height = node.offsetHeight
+      if (height > 0) setContentHeight(height)
+    }
+    sync()
+    const observer = new ResizeObserver(sync)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  useLayoutEffect(() => {
+    if (open) {
+      setInFlow(true)
+      if (grown) return
+      // 需要先有一帧 0 高度作为过渡起点
+      const frame = requestAnimationFrame(() => setGrown(true))
+      return () => cancelAnimationFrame(frame)
+    }
+    setGrown(false)
+    const timer = window.setTimeout(() => setInFlow(false), COLLAPSE_MS)
+    return () => window.clearTimeout(timer)
+  }, [open, grown])
+
+  return (
+    <div
+      className={`anim-disclose overflow-hidden ${className ?? ''}`}
+      style={{ display: inFlow ? undefined : 'none', height: grown ? contentHeight : 0 }}
+      inert={!open}
+      aria-hidden={!open}
+      onTransitionEnd={(event) => {
+        if (!open && event.propertyName === 'height' && event.target === event.currentTarget) setInFlow(false)
+      }}
+    >
+      <div ref={contentRef}>{children}</div>
+    </div>
+  )
+}

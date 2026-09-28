@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Config } from '@shared/types'
 import { cn } from '@/lib/utils'
 import { ErrorBlock } from '@/components/error-block'
+import { Disclosure } from '@/components/disclosure'
 import { DebouncedSlider } from '@/components/debounced-slider'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import ZonePicker from './ZonePicker'
@@ -143,7 +144,7 @@ export default function DanmakuSection({
             精调
           </button>
         </SettingsRow>
-        {showTune && (
+        <Disclosure open={showTune}>
           <SettingsRow label="速度精调">
             <DebouncedSlider
               className="w-full"
@@ -155,7 +156,7 @@ export default function DanmakuSection({
               onCommit={(v) => void actions.patch({ speedSeconds: v })}
             />
           </SettingsRow>
-        )}
+        </Disclosure>
         </>
         )}
         <SettingsRow label="不透明度">
@@ -229,7 +230,9 @@ export default function DanmakuSection({
                 </button>
               )
             })}
-            {displaysFailed && <ErrorBlock text="没读到显示器列表" onRetry={onRetryDisplays} className="w-full rounded-md px-3 py-1.5" />}
+            <Disclosure open={displaysFailed} className="w-full">
+              <ErrorBlock text="没读到显示器列表" onRetry={onRetryDisplays} className="w-full rounded-md px-3 py-1.5" />
+            </Disclosure>
             {!displaysFailed && displays && displays.length === 0 && (
               <span className="text-xs text-muted-foreground">未检测到显示器</span>
             )}

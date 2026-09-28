@@ -3,6 +3,8 @@ import { Bell, Clock3, Flag, Pencil, Play, Target, Trash2 } from 'lucide-react'
 import type { ReminderItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { REMINDER_PRESETS } from '@shared/templates'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
+import { Disclosure } from '@/components/disclosure'
+import { useArrivedIds } from '@/lib/arrived'
 import { EditorRow, EditorSection, EditorSheet } from '@/components/editor-sheet'
 import { GoalInput } from '@/components/goal-input'
 import { DateTimeField } from '@/components/time-picker'
@@ -56,6 +58,7 @@ interface Props {
 export default function RemindersSection({ todayByItem = {}, reminders, onChange, onTest }: Props): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const selected = reminders.find((item) => item.id === selectedId) ?? null
+  const arrived = useArrivedIds(reminders.map((item) => item.id))
 
   function update(id: string, patch: Partial<ReminderItem>): void {
     onChange(reminders.map((reminder) => (reminder.id === id ? { ...reminder, ...patch } : reminder)))
@@ -94,16 +97,17 @@ export default function RemindersSection({ todayByItem = {}, reminders, onChange
       {reminders.length > 0 ? (
         <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
           {reminders.map((item, index) => (
-            <ReminderRow
-              key={item.id}
-              item={item}
-              done={todayByItem[item.id] ?? 0}
-              selected={item.id === selectedId}
-              divided={index > 0}
-              onChange={(patch) => update(item.id, patch)}
-              onEdit={() => setSelectedId(item.id)}
-              onTest={() => onTest(item.id)}
-            />
+            <Disclosure key={item.id} open animateOnMount={arrived.has(item.id)}>
+              <ReminderRow
+                item={item}
+                done={todayByItem[item.id] ?? 0}
+                selected={item.id === selectedId}
+                divided={index > 0}
+                onChange={(patch) => update(item.id, patch)}
+                onEdit={() => setSelectedId(item.id)}
+                onTest={() => onTest(item.id)}
+              />
+            </Disclosure>
           ))}
         </div>
       ) : (
