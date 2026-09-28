@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Bell, Clock3, Flag, Pencil, Play, Target, Trash2 } from 'lucide-react'
+import { Bell, Clock3, Flag, Pencil, Play, Target } from 'lucide-react'
 import type { ReminderItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { REMINDER_PRESETS } from '@shared/templates'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
@@ -9,6 +9,7 @@ import { EditorRow, EditorSection, EditorSheet } from '@/components/editor-sheet
 import { GoalInput } from '@/components/goal-input'
 import { DateTimeField, IntervalField } from '@/components/time-picker'
 import { Button } from '@/components/ui/button'
+import { DeleteButton } from '@/components/delete-button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -365,9 +366,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
             <Button variant="destructive" size="sm" onClick={onDelete}>确认删除</Button>
           </div>
         ) : (
-          <Button variant="destructive" size="sm" className="self-start" onClick={() => setDeleteArmed(true)}>
-            <Trash2 />删除提醒
-          </Button>
+          <DeleteButton label="删除提醒" onClick={() => setDeleteArmed(true)} className="self-start" />
         )}
       </EditorSection>
     </EditorSheet>

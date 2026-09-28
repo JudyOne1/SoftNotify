@@ -3,6 +3,7 @@ import { Check, Layers3, Pencil, Plus, Trash2 } from 'lucide-react'
 import type { Profile, ReminderItem, ScheduleItem } from '@shared/types'
 import { EditorSection, EditorSheet } from '@/components/editor-sheet'
 import { Button } from '@/components/ui/button'
+import { DeleteButton } from '@/components/delete-button'
 import { Disclosure } from '@/components/disclosure'
 import { useArrivedIds } from '@/lib/arrived'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -287,9 +288,7 @@ function ProfileEditor({ profile, active, reminders, schedules, onUpdateItems, o
             <Button variant="destructive" size="sm" onClick={onDelete}>确认删除</Button>
           </div>
         ) : (
-          <Button variant="destructive" size="sm" className="self-start" onClick={() => setDeleteArmed(true)}>
-            <Trash2 />删除模式
-          </Button>
+          <DeleteButton label="删除模式" onClick={() => setDeleteArmed(true)} className="self-start" />
         )}
       </EditorSection>
     </EditorSheet>

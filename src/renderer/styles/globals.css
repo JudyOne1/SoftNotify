@@ -33,6 +33,8 @@
   --accent: #202a3a;
   --accent-foreground: #e6e9f0;
   --destructive: #f87171;
+  /* 实心危险面上的文字色：暗色主题的 destructive 是浅鲑红，必须用深墨才读得清 */
+  --destructive-fg: #101418;
   /* 语义状态色：绿色只留给完成/达标，琥珀留给重要与需留意 */
   --success: #34d399;
   --warning: #f7c873;
@@ -88,6 +90,7 @@
   --accent: #e8efff;
   --accent-foreground: #1c2230;
   --destructive: #dc2626;
+  --destructive-fg: #ffffff;
   --success: #0e7047;
   --warning: #a44c08;
   --border: rgba(15, 23, 42, 0.1);
@@ -131,6 +134,7 @@
     --accent: #e8efff;
     --accent-foreground: #1c2230;
     --destructive: #dc2626;
+    --destructive-fg: #ffffff;
     --success: #0e7047;
     --warning: #a44c08;
     --border: rgba(15, 23, 42, 0.1);
@@ -272,6 +276,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-fg);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-border: var(--border);
