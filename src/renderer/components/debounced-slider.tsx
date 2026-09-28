@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Slider } from '@/components/ui/slider'
 import { cn } from '@/lib/utils'
 
@@ -12,6 +12,8 @@ interface Props {
   onCommit: (value: number) => void
   /** 传入时在滑块右侧显示数值，保证同一页的读数反馈一致 */
   format?: (value: number) => string
+  /** 轨道左侧的语义图标（音量类控件用） */
+  icon?: ReactNode
   className?: string
   trackClassName?: string
 }
@@ -24,6 +26,7 @@ export function DebouncedSlider({
   disabled,
   onCommit,
   format,
+  icon,
   className,
   trackClassName
 }: Props): React.JSX.Element {
@@ -32,6 +35,7 @@ export function DebouncedSlider({
 
   return (
     <div className={cn('flex items-center gap-3', className)}>
+      {icon && <span className='flex-none text-muted-foreground'>{icon}</span>}
       <div className={cn('flex-1', trackClassName)}>
         <Slider
           value={[shown]}

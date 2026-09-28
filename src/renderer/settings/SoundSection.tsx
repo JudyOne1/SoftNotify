@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Config } from '@shared/types'
-import { BellRing, Play } from 'lucide-react'
+import { BellRing, Play, Volume2, VolumeX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DebouncedSlider } from '@/components/debounced-slider'
@@ -50,6 +50,7 @@ export default function SoundSection({
             step={0.05}
             disabled={!config.soundEnabled}
             format={percent}
+            icon={config.volume === 0 ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
             onCommit={(v) => void actions.patch({ volume: v })}
           />
         </SettingsRow>
@@ -119,6 +120,7 @@ export default function SoundSection({
             step={0.05}
             disabled={!config.voiceEnabled}
             format={percent}
+            icon={config.voiceVolume === 0 ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
             onCommit={(v) => void actions.patch({ voiceVolume: v })}
           />
         </SettingsRow>
