@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import {
   AlarmClock,
@@ -72,6 +72,8 @@ export default function TodaySection({
   const [stats, setStats] = useState<StatsSummary | null>(null)
   const [nextItem, setNextItem] = useState<NextItem | null>(null)
   const [now, setNow] = useState(Date.now())
+  const [ringBell, setRingBell] = useState(false)
+  const ringTimer = useRef(0)
 
   useEffect(() => {
     if (view !== 'overview') return
@@ -364,8 +366,20 @@ export default function TodaySection({
                 <Settings2 />
                 管理提醒
               </Button>
-              <Button variant="secondary" disabled={testingReminder} onClick={onTestReminder}>
-                <BellRing />
+              <Button
+                variant="secondary"
+                disabled={testingReminder}
+                onClick={onTestReminder}
+                onMouseEnter={() => {
+                  window.clearTimeout(ringTimer.current)
+                  ringTimer.current = window.setTimeout(() => setRingBell(true), 150)
+                }}
+                onMouseLeave={() => {
+                  window.clearTimeout(ringTimer.current)
+                  setRingBell(false)
+                }}
+              >
+                <BellRing className={cn(ringBell && 'anim-bell-ring')} onAnimationEnd={() => setRingBell(false)} />
                 {testingReminder ? '发送中…' : '测试提醒'}
               </Button>
 </section>
