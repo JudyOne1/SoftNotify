@@ -36,7 +36,7 @@ html.overlay-document #root {
   position: relative;
   left: auto;
   top: auto;
-  max-width: min(520px, 62%);
+  width: min(320px, 62%);
   white-space: normal;
   flex-direction: column;
   align-items: stretch;
@@ -46,22 +46,85 @@ html.overlay-document #root {
   animation-fill-mode: forwards;
 }
 
-.dm-form-card .dm-card-title {
+/* 卡片本体：矩形圆角 + 左侧强调条，与飘行的药丸形态区分开 */
+.dm-card {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 0 2px;
-  font-size: 11px;
-  line-height: 1.4;
-  color: rgba(226, 232, 240, 0.72);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 9px 13px 10px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 3px solid color-mix(in srgb, var(--dm-accent) 78%, transparent);
+  border-radius: var(--radius-lg);
+  background: rgba(18, 22, 30, 0.93);
+  backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+  color: #e6e9f0;
+  text-shadow: none;
+  transition: border-color 0.15s var(--ease-signature), box-shadow 0.15s var(--ease-signature);
+}
+.dm-form-card .danmaku-wrap:hover .dm-card,
+.dm-form-card .danmaku-wrap.danmaku-hover .dm-card {
+  border-color: color-mix(in srgb, var(--dm-accent) 52%, transparent);
+  border-left-color: var(--dm-accent);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4), 0 0 0 3px color-mix(in srgb, var(--dm-accent) 14%, transparent);
 }
 
-.dm-form-card .dm-card-title time {
+.dm-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: rgba(230, 233, 240, 0.66);
+}
+.dm-card-head svg {
+  width: 13px;
+  height: 13px;
   flex: none;
+  color: var(--dm-accent);
+  stroke-width: 2;
+}
+.dm-card-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.dm-card-head time {
+  flex: none;
+  margin-left: auto;
+  padding-left: 10px;
   font-variant-numeric: tabular-nums;
-  opacity: 0.8;
+}
+
+.dm-card-body {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.42;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.dm-card-important {
+  border-left-color: rgba(247, 200, 115, 0.85);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34), 0 0 20px rgba(247, 200, 115, 0.1);
+}
+.dm-card-important .dm-card-head svg {
+  color: #f7c873;
+}
+.dm-card-escalated {
+  border-width: 1px;
+  border-left-width: 4px;
+  background: rgba(18, 22, 30, 0.97);
+}
+
+/* 卡片形态下操作条是卡片下方的一行，而不是药丸旁边的浮层 */
+.dm-form-card .dm-actions {
+  align-self: flex-start;
+  padding-left: 2px;
 }
 
 .dm-form-card .dm-card-close {

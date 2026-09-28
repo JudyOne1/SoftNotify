@@ -240,6 +240,7 @@ if (q.get('edge') === 'empty') {
 if (q.get('capsule') === '0') config = { ...config, danmaku: { ...config.danmaku, capsule: false } }
 if (q.get('stroke') === '0') config = { ...config, danmaku: { ...config.danmaku, stroke: false } }
 if (q.get('style') === 'card') config = { ...config, danmaku: { ...config.danmaku, form: 'card' } }
+if (q.get('dwell')) config = { ...config, danmaku: { ...config.danmaku, form: 'card', cardSeconds: Number(q.get('dwell')) } }
 if (q.get('corner')) config = { ...config, danmaku: { ...config.danmaku, form: 'card', cardCorner: q.get('corner') as 'bottom-right' } }
 if (q.get('theme')) config = { ...config, theme: q.get('theme') as Config['theme'] }
 if (q.get('mode')) config = { ...config, themeMode: q.get('mode') as Config['themeMode'] }

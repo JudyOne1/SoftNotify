@@ -319,13 +319,32 @@ export default function OverlayApp(): React.JSX.Element {
             if (event.target === event.currentTarget) remove(item.id)
           }}
         >
-          {cardForm && item.name && (
-            <span className="dm-card-title">
-              {item.name}
-              <time dateTime={item.time}>{item.time}</time>
-            </span>
-          )}
-          {style.capsule !== false ? (
+          {cardForm ? (
+            (() => {
+              const Icon = iconFor(item.name, item.text)
+              return (
+                <article
+                  className={`danmaku dm-card${item.itemId && hoverEnabled ? ' danmaku-clickable' : ''}${
+                    item.priority === 'high' ? ' dm-card-important' : ''
+                  }${item.escalate && item.escalate >= 2 ? ' dm-card-escalated' : ''}`}
+                  style={{
+                    fontSize: `${(item.priority === 'high' ? 17 : 15) * style.fontScale}px`,
+                    opacity: style.opacity,
+                    '--dm-accent': item.accent
+                  } as React.CSSProperties}
+                  onClick={() => done(item)}
+                  title={item.itemId && hoverEnabled ? '点击完成提醒' : undefined}
+                >
+                  <header className="dm-card-head">
+                    <Icon aria-hidden="true" />
+                    <span className="dm-card-name">{item.name || '提醒'}</span>
+                    <time dateTime={item.time}>{item.time}</time>
+                  </header>
+                  <p className="dm-card-body">{item.text}</p>
+                </article>
+              )
+            })()
+          ) : style.capsule !== false ? (
             (() => {
               const Icon = iconFor(item.name, item.text)
               return (
