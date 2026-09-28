@@ -10,6 +10,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import type { Config, DanmakuStyle } from '@shared/types'
+import { THEME_ACCENTS } from '@shared/theme-accents'
 import { playReminderSequence } from '../audio/voice'
 import { formatNow } from '@/lib/format'
 import { unlockAudio } from '../audio/chime'
@@ -41,12 +42,6 @@ const THEMES: Record<Config['theme'], string[]> = {
   sky: ['#7dd3fc', '#a5f3fc', '#fde68a', '#fca5a5', '#bef264', '#f0abfc'],
   candy: ['#f9a8d4', '#f0abfc', '#c4b5fd', '#fda4af', '#fcd34d'],
   mono: ['#f9fafb', '#e5e7eb', '#d1d5db']
-}
-
-const THEME_ACCENTS: Record<Config['theme'], string> = {
-  sky: '#79a7ff',
-  candy: '#e4a0ff',
-  mono: '#cbd5e1'
 }
 
 const DEFAULT_STYLE: DanmakuStyle = {

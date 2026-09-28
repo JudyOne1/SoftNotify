@@ -3,6 +3,8 @@ import { cn } from '@/lib/utils'
 export interface SegmentedOption<T extends string> {
   value: T
   label: string
+  /** 传入时滑块染成这一项自己的颜色，用于选项本身带语义色的场合（如配色主题） */
+  accent?: string
 }
 
 /**
@@ -59,11 +61,14 @@ export function Segmented<T extends string>({
         className="pointer-events-none absolute inset-y-1 left-1 rounded-full bg-primary transition-transform duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
         style={{
           width: `calc((100% - 8px) / ${options.length})`,
-          transform: `translateX(${index * 100}%)`
+          transform: `translateX(${index * 100}%)`,
+          ...(options[index]?.accent ? { backgroundColor: options[index]?.accent } : {})
         }}
       />
       {options.map((option) => {
         const active = option.value === value
+        // 滑块染成选项主色时，主色都是浅色，字必须换成深色才读得清
+        const ink = active && option.accent ? '#101418' : undefined
         return (
           <button
             key={option.value}
@@ -77,6 +82,7 @@ export function Segmented<T extends string>({
               'focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
               active ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
             )}
+            style={ink ? { color: ink } : undefined}
           >
             {option.label}
           </button>

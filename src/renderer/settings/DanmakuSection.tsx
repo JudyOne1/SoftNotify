@@ -6,10 +6,17 @@ import { Disclosure } from '@/components/disclosure'
 import { DebouncedSlider } from '@/components/debounced-slider'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Segmented } from '@/components/ui/segmented'
+import { THEME_ACCENTS, THEME_LABELS } from '@shared/theme-accents'
 import ZonePicker from './ZonePicker'
 import { SettingsGroup, SettingsRow } from './SettingsGroup'
 import { SettingsSwitch } from '@/components/settings-switch'
 import type { SettingsActions } from './useSettingsActions'
+
+const THEME_OPTIONS = (Object.keys(THEME_ACCENTS) as Config['theme'][]).map((key) => ({
+  value: key,
+  label: THEME_LABELS[key],
+  accent: THEME_ACCENTS[key]
+}))
 
 const FORM_OPTIONS = [
   { value: 'danmaku' as const, label: '飘行弹幕' },
@@ -93,17 +100,13 @@ export default function DanmakuSection({
             </SettingsRow>
           </>
         )}
-        <SettingsRow label="颜色主题">
-          <Select value={config.theme} onValueChange={(v) => void actions.patch({ theme: v as Config['theme'] })}>
-            <SelectTrigger className="min-w-36">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="sky">天空（多彩）</SelectItem>
-              <SelectItem value="candy">糖果（粉紫）</SelectItem>
-              <SelectItem value="mono">素雅（灰白）</SelectItem>
-            </SelectContent>
-          </Select>
+        <SettingsRow label="颜色主题" hint="滑块会染成该主题的主色">
+          <Segmented
+            label="颜色主题"
+            value={config.theme}
+            options={THEME_OPTIONS}
+            onChange={(v) => void actions.patch({ theme: v })}
+          />
         </SettingsRow>
         {/* 飘行专属参数，卡片形态下没有意义 */}
         {!isCard && (
