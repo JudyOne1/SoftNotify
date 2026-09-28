@@ -1,6 +1,7 @@
-import { useState } from 'react'
-import { ArrowRight, Coffee, Droplet, Moon, type LucideIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowRight, Bell, Coffee, Droplet, Moon, type LucideIcon } from 'lucide-react'
 import type { Config, ScheduleItem } from '@shared/types'
+import { THEME_ACCENTS } from '@shared/theme-accents'
 import { REMINDER_PRESETS } from '@shared/templates'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -99,6 +100,24 @@ export default function WelcomeApp(): React.JSX.Element {
 
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState('')
+  /** 系统通知只能自己确认，这里记的是「已经发出去了」 */
+  const [notifySent, setNotifySent] = useState(false)
+  /** 欢迎窗口以前不写主题，暗色系统的用户第一眼看到的是亮色 */
+  const [themeMode, setThemeMode] = useState<Config['themeMode']>('system')
+
+  useEffect(() => {
+    void window.notifyAPI.getConfig().then((c) => setThemeMode(c.themeMode)).catch(() => undefined)
+  }, [])
+
+  useEffect(() => {
+    const mql = window.matchMedia('(prefers-color-scheme: light)')
+    const apply = (): void => {
+      document.documentElement.dataset.theme = themeMode === 'system' ? (mql.matches ? 'light' : 'dark') : themeMode
+    }
+    apply()
+    mql.addEventListener('change', apply)
+    return () => mql.removeEventListener('change', apply)
+  }, [themeMode])
 
   async function start(): Promise<void> {
     if (busy) return
@@ -122,12 +141,85 @@ export default function WelcomeApp(): React.JSX.Element {
   }
 
   return (
-    <div className="flex h-screen items-center justify-center overflow-auto bg-background text-foreground">
-      <div className="w-full max-w-[440px] px-8 py-10">
-        <h1 className="mb-3 text-xl font-bold">欢迎使用 SoftNotify</h1>
-        <p className="mb-5 text-ui leading-relaxed text-muted-foreground">
-          到点后一段轻音效 + 弹幕从屏幕飘过，提醒你喝水、护眼、活动一下——不打断你的焦点。
-          先挑一个预设开始，之后随时可以改。
+    <div className="h-screen overflow-auto">
+      <div className="mx-auto flex min-h-full w-full max-w-[440px] flex-col justify-center px-8 py-10 text-foreground">
+        <h1 className="mb-2 text-xl font-bold">欢迎使用 SoftNotify</h1>
+        <p className="mb-4 text-ui leading-relaxed text-muted-foreground">
+          到点提醒你喝水、护眼、活动一下。它不弹窗、不抢焦点，也不会把你从当前事情里拽出来。
+        </p>
+
+        <div className="welcome-demo-track relative mb-1.5 h-[54px] overflow-hidden rounded-lg border border-dashed border-border bg-muted/40">
+          {/* 演示胶囊永远是深底，所以图标取弹幕配色的主色而不是界面色板 */}
+          <span className="welcome-demo-capsule">
+            <Droplet className="size-[15px]" style={{ color: THEME_ACCENTS.sky }} aria-hidden />
+            起来喝口水吧
+          </span>
+        </div>
+        <p className="mb-5 text-note leading-relaxed text-muted-foreground">
+          这就是弹幕：一段轻音效，加一条从屏幕一侧飘到另一侧的字。鼠标停在上面，它会等你。
+        </p>
+
+        <dl className="flex flex-col gap-3">
+          {[
+            { t: '什么时候响', d: '按你设的间隔（比如每 60 分钟），或者每天的固定时间（比如 23:00 该睡了）。' },
+            { t: '什么时候不响', d: '安静时段（默认 22:00 到 06:00）、你手动暂停的时候。全屏应用里也可以选择安静。' },
+            { t: '提醒完就散了', d: '点一下算打卡，不点也就飘走了；打卡只汇成本机的统计和热力图。' }
+          ].map((row) => (
+            <div key={row.t}>
+              <dt className="text-ui font-semibold">{row.t}</dt>
+              <dd className="mt-0.5 text-note leading-relaxed text-muted-foreground">{row.d}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <p className="mt-6 flex items-center gap-1 text-note text-muted-foreground">
+          往下滑，看一眼权限再挑一个开始
+          <ArrowRight className="size-3.5" aria-hidden />
+        </p>
+
+        <h2 className="mb-1 mt-8 text-ui font-semibold">它会用到系统的哪些地方</h2>
+        <p className="mb-3 text-note leading-relaxed text-muted-foreground">
+          只有第一项需要你点「允许」，其余都是说明。
+        </p>
+        <ul className="flex flex-col gap-2.5">
+          <li className="rounded-lg bg-card p-3 shadow-[var(--neu-raised-sm)]">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-ui font-medium">系统通知</span>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void window.notifyAPI.testSystemNotification().then(() => setNotifySent(true))}
+              >
+                <Bell className="size-[15px]" aria-hidden />
+                发一条测试通知
+              </Button>
+            </div>
+            <p className="mt-1 text-note leading-relaxed text-muted-foreground">
+              {notifySent
+                ? '已经发出去了 · 没看到的话，稍后在设置 · 系统权限里可以再试一次。'
+                : '弹幕是主通道，通知是它被安全软件挡住时的兜底。拒了也能用，只是没有这条备份。'}
+            </p>
+          </li>
+          <li className="rounded-lg bg-card p-3 shadow-[var(--neu-raised-sm)]">
+            <span className="text-ui font-medium">开机自启</span>
+            <p className="mt-1 text-note leading-relaxed text-muted-foreground">
+              不需要授权，默认关着。企业管控的电脑可能不让加，设置 · 系统权限里能看到系统那边的真实状态。
+            </p>
+          </li>
+          <li className="rounded-lg bg-card p-3 shadow-[var(--neu-raised-sm)]">
+            <span className="text-ui font-medium">弹幕浮层</span>
+            <p className="mt-1 text-note leading-relaxed text-muted-foreground">
+              不需要授权。它是一个盖在最上层的窗口，包括全屏应用——这是提醒一定看得到的关键。
+            </p>
+          </li>
+        </ul>
+        <p className="mt-2 text-note leading-relaxed text-muted-foreground">
+          我们不要这些：摄像头 · 麦克风 · 屏幕内容 · 辅助功能 · 联网上传任何东西。统计和历史都只存在这台电脑上。
+        </p>
+
+        <h2 className="mb-1 mt-8 text-ui font-semibold">先挑一个开始</h2>
+        <p className="mb-3 text-note leading-relaxed text-muted-foreground">
+          选完只是建几条提醒，名字、间隔、目标之后都能改。
         </p>
         <div className="mb-3 flex flex-col gap-2.5">
           {BUNDLES.map((b) => {
@@ -176,10 +268,6 @@ export default function WelcomeApp(): React.JSX.Element {
             {failed}
           </p>
         )}
-        <p className="mt-4 text-note leading-relaxed text-muted-foreground">
-          第一次发提醒时 macOS 会询问是否允许通知——允许它即可。弹幕是主提醒方式，
-          系统通知是它在被安全软件拦截时的兜底；不想授权也能用，只是那种情况下没有备份通道。
-        </p>
       </div>
     </div>
   )

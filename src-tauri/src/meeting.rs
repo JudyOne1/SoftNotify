@@ -10,6 +10,7 @@ use tauri::{AppHandle, Manager};
 static MANUAL: AtomicBool = AtomicBool::new(false);
 static AUTO: AtomicBool = AtomicBool::new(false);
 
+#[cfg(windows)]
 const REG_KEYS: [&str; 4] = [
     r"HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam\NonPackaged",
     r"HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\NonPackaged",
@@ -30,6 +31,7 @@ pub fn set_manual_meeting(on: bool) {
 }
 
 /** 解析 reg query /s 输出：任一子键 Start > Stop 即占用中 */
+#[cfg(any(windows, test))]
 pub fn parse_in_use(output: &str) -> bool {
     let mut in_use = false;
     let mut start: u64 = u64::MAX;
@@ -60,6 +62,7 @@ pub fn parse_in_use(output: &str) -> bool {
     in_use
 }
 
+#[cfg(any(windows, test))]
 fn find_qword(line: &str, name: &str) -> Option<u64> {
     let idx = line.find(name)?;
     let rest = &line[idx + name.len()..];
@@ -71,6 +74,7 @@ fn find_qword(line: &str, name: &str) -> Option<u64> {
     u64::from_str_radix(hex, 16).ok()
 }
 
+#[cfg(windows)]
 fn probe_in_use() -> bool {
     REG_KEYS.iter().any(|key| {
         std::process::Command::new("reg")
@@ -79,6 +83,12 @@ fn probe_in_use() -> bool {
             .map(|o| parse_in_use(&String::from_utf8_lossy(&o.stdout)))
             .unwrap_or(false)
     })
+}
+
+/// 注册表读法只有 Windows 有；不给个同签名的替身，macOS 上每 15 秒就会白起一个失败的 reg 进程
+#[cfg(not(windows))]
+fn probe_in_use() -> bool {
+    false
 }
 
 /** 轮询自动检测；配置关闭时复位。onChange 在状态变化时触发 */

@@ -367,6 +367,45 @@ body.native-material {
   }
 }
 
+/* 欢迎页就地演示：复刻 .danmaku-capsule 的样子，在一条窄轨道里飘一次。
+   真实弹幕也是 linear 横穿（持续位移，不是"移动到某处"），这里保持一致。 */
+.welcome-demo-capsule {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  background: rgba(22, 26, 34, 0.82);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+  color: #e6e9f0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  animation: welcome-danmaku 7s linear infinite;
+  will-change: transform;
+}
+
+/* 和真实弹幕一样：鼠标停上去就等着 */
+.welcome-demo-track:hover .welcome-demo-capsule {
+  animation-play-state: paused;
+}
+
+@keyframes welcome-danmaku {
+  0%,
+  8% {
+    transform: translate(0, -50%);
+  }
+  62%,
+  100% {
+    transform: translate(calc(-100% - 376px), -50%);
+  }
+}
+
 /* 降低动效：去掉位移与缩放，只保留 opacity，状态变化仍然可辨 */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -389,6 +428,13 @@ body.native-material {
   .toast-enter,
   .toast-leave {
     transform: none !important;
+  }
+
+  /* 演示弹幕不飘了，停在轨道左边让人看清它长什么样 */
+  .welcome-demo-capsule {
+    left: 10px;
+    animation: none;
+    transform: translateY(-50%);
   }
 }
 
