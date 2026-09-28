@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Coffee, Droplet, Moon, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Coffee, Droplet, Moon, type LucideIcon } from 'lucide-react'
 import type { Config, ScheduleItem } from '@shared/types'
 import { REMINDER_PRESETS } from '@shared/templates'
 import { Button } from '@/components/ui/button'
@@ -161,7 +161,12 @@ export default function WelcomeApp(): React.JSX.Element {
           })}
         </div>
         <div className="flex gap-3 pt-2">
-          <Button disabled={busy} onClick={() => void start()}>{busy ? '创建中…' : '开始使用'}</Button>
+          <Button disabled={busy} onClick={() => void start()} className="group hover:ring-2 hover:ring-primary/45">
+            <span className="transition-transform duration-[280ms] ease-[var(--ease-signature)] group-hover:translate-x-0.5">
+              {busy ? '创建中…' : '开始使用'}
+            </span>
+            {!busy && <ArrowRight className="transition-transform duration-[280ms] ease-[var(--ease-signature)] group-hover:translate-x-1" />}
+          </Button>
           <Button variant="ghost" disabled={busy} onClick={skip}>
             跳过，自己配置
           </Button>
