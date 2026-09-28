@@ -155,13 +155,15 @@ export default function WelcomeApp(): React.JSX.Element {
 
   return (
     <div className="h-screen overflow-auto">
-      <div className="mx-auto flex min-h-full w-full max-w-[440px] flex-col justify-center px-8 py-6 text-foreground">
+      <div className="mx-auto flex min-h-full w-full max-w-[440px] flex-col px-8 py-6 text-foreground">
         <h1 className="mb-2 text-xl font-bold">欢迎使用 SoftNotify</h1>
         <p className="mb-4 text-ui leading-relaxed text-muted-foreground">
           到点提醒你喝水、护眼、活动一下。它不弹窗、不抢焦点，也不会把你从当前事情里拽出来。
         </p>
 
-        <div key={page} className={dir > 0 ? 'welcome-page-fwd' : 'welcome-page-back'}>
+        {/* 内容区吃掉页头和页脚之间的全部空间并从顶部起排，
+            所以三页等高、标题和页脚都在同一个位置 */}
+        <div key={page} className={cn('flex flex-1 flex-col', dir > 0 ? 'welcome-page-fwd' : 'welcome-page-back')}>
         <h2 className="mb-3 text-ui font-semibold">{PAGES[page]}</h2>
         {page === 0 && (<>
         <div className="welcome-demo-track relative mb-1.5 h-[54px] overflow-hidden rounded-lg border border-dashed border-border bg-muted/40">
@@ -284,7 +286,8 @@ export default function WelcomeApp(): React.JSX.Element {
           ))}
         </div>
 
-        <div className="mt-2 flex items-center justify-between gap-3 pt-2">
+        {/* h-9：最后一页的主按钮比 sm 按钮高 4px，不给它钉住高度的话页脚会跟着跳 */}
+        <div className="mt-2 flex h-9 items-center justify-between gap-3 pt-2">
           <Button variant="ghost" size="sm" disabled={busy} onClick={skip}>
             跳过，自己配置
           </Button>
