@@ -5,9 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { Disclosure } from '@/components/disclosure'
 import { DeleteButton } from '@/components/delete-button'
-import { useId } from 'react'
+import { SectionCard, SectionField, SectionRow } from '@/components/section'
 import { cn } from '@/lib/utils'
-import { RowLabelId, RowErrorId } from '@/components/row-label'
 
 interface Deletion {
   label: string
@@ -119,7 +118,7 @@ function EditorSheet({ open, title, description, onClose, deletion, children }: 
             </Button>
           </Tooltip>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-1">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3">
           {children}
         </div>
         <Disclosure open={!!deletion?.armed} className="shrink-0 border-t border-border bg-destructive/8">
@@ -140,6 +139,7 @@ function EditorSheet({ open, title, description, onClose, deletion, children }: 
   )
 }
 
+/** 编辑面板里的分组：与设置页同一张卡片，只是标题字号沿用 h3 保持层级 */
 function EditorSection({
   title,
   hint,
@@ -152,13 +152,9 @@ function EditorSection({
   className?: string
 }): React.JSX.Element {
   return (
-    <section className={cn('border-t border-border py-5 first:border-t-0', className)}>
-      <div className="mb-4">
-        <h3 className="text-ui font-semibold">{title}</h3>
-        {hint && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{hint}</p>}
-      </div>
-      <div className="flex flex-col gap-3">{children}</div>
-    </section>
+    <SectionCard title={title} hint={hint} className={className}>
+      {children}
+    </SectionCard>
   )
 }
 
@@ -176,29 +172,27 @@ function EditorRow({
   children: React.ReactNode
   className?: string
 }): React.JSX.Element {
-  const labelId = useId()
-  const errorId = useId()
   return (
-    <div
-      data-setting={label}
-      className={cn('flex min-h-10 items-center justify-between gap-4', className)}
-    >
-      <div className="min-w-0">
-        <div id={labelId} className="text-sm">{label}</div>
-        {hint && <div className="mt-0.5 text-note leading-relaxed text-muted-foreground">{hint}</div>}
-        {error && (
-          <div id={errorId} role="alert" className="mt-0.5 text-note leading-relaxed text-destructive">
-            {error}
-          </div>
-        )}
-      </div>
-      <RowLabelId.Provider value={labelId}>
-        <RowErrorId.Provider value={error ? errorId : null}>
-          <div className="shrink-0">{children}</div>
-        </RowErrorId.Provider>
-      </RowLabelId.Provider>
-    </div>
+    <SectionRow label={label} hint={hint} error={error} className={className}>
+      {children}
+    </SectionRow>
   )
 }
 
-export { EditorRow, EditorSection, EditorSheet }
+/** 输入类字段：标签在上、控件占满整行，行内节奏与 EditorRow 相同 */
+function Field({
+  label,
+  hint,
+  error,
+  children
+}: {
+  label: string
+  hint?: string
+  /** 行内校验错误：role=alert 播报，并作为控件的 aria-describedby */
+  error?: string
+  children: React.ReactNode
+}): React.JSX.Element {
+  return <SectionField label={label} hint={hint} error={error}>{children}</SectionField>
+}
+
+export { EditorRow, EditorSection, EditorSheet, Field }

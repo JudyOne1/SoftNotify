@@ -1,11 +1,11 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Bell, CalendarDays, Flag, Pencil, Play, Repeat2, Target } from 'lucide-react'
 import type { ScheduleItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { SCHEDULE_PRESETS } from '@shared/templates'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
 import { Disclosure } from '@/components/disclosure'
 import { useArrivedIds } from '@/lib/arrived'
-import { EditorRow, EditorSection, EditorSheet } from '@/components/editor-sheet'
+import { EditorRow, EditorSection, EditorSheet, Field } from '@/components/editor-sheet'
 import { GoalInput } from '@/components/goal-input'
 import { TimeField } from '@/components/time-picker'
 import { Button } from '@/components/ui/button'
@@ -14,13 +14,12 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { SettingsSwitch } from '@/components/settings-switch'
-import { RowErrorId as FieldErrorId } from '@/components/row-label'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { WEEKDAYS, describeRepeat } from '@/lib/weekday'
 import { SOUND_PRESETS } from '../audio/chime'
 import { VOICE_CLIP_OPTIONS } from '../audio/voice-options'
-import { newId, timeIso, todayIso } from './util'
+import { newId, splitLines, timeIso, todayIso } from './util'
 
 const CREATE_OPTIONS: Array<CreateMenuOption<'countdown' | 'blank' | number>> = [
   { value: 'countdown', label: '30 分钟倒计时', hint: '创建今天触发的一次性日程' },
@@ -314,7 +313,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
         </EditorRow>
         <EditorRow label="重要程度" hint="重要提醒显示更醒目，可联动系统通知">
           <Select value={item.priority ?? 'normal'} onValueChange={(value) => onChange({ priority: value === 'high' ? 'high' : undefined })}>
-            <SelectTrigger className="min-w-28 text-ui"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="min-w-28"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="normal">普通</SelectItem>
               <SelectItem value="high">重要</SelectItem>
@@ -323,7 +322,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
         </EditorRow>
         <EditorRow label="提示音色">
           <Select value={item.soundPreset ?? 'global'} onValueChange={(value) => onChange({ soundPreset: value === 'global' ? undefined : (value as SoundPreset) })}>
-            <SelectTrigger className="min-w-32 text-ui"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="min-w-32"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="global">跟随全局</SelectItem>
               {SOUND_PRESETS.map((preset) => <SelectItem key={preset.value} value={preset.value}>{preset.label}</SelectItem>)}
@@ -335,7 +334,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
             value={item.voiceClip ?? 'auto'}
             onValueChange={(value) => onChange({ voiceClip: value === 'auto' ? undefined : (value as VoiceClipChoice) })}
           >
-            <SelectTrigger className="min-w-32 text-ui"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="min-w-32"><SelectValue /></SelectTrigger>
             <SelectContent>
               {VOICE_CLIP_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
             </SelectContent>
@@ -359,33 +358,4 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
   )
 }
 
-function Field({
-  label,
-  hint,
-  error,
-  children
-}: {
-  label: string
-  hint?: string
-  /** 行内校验错误：role=alert 播报，并作为控件的 aria-describedby */
-  error?: string
-  children: React.ReactNode
-}): React.JSX.Element {
-  const errorId = useId()
-  return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-sm">{label}</span>
-      {hint && <span className="-mt-1 text-note leading-relaxed text-muted-foreground">{hint}</span>}
-      <FieldErrorId.Provider value={error ? errorId : null}>{children}</FieldErrorId.Provider>
-      {error && (
-        <span id={errorId} role="alert" className="text-note leading-relaxed text-destructive">
-          {error}
-        </span>
-      )}
-    </label>
-  )
-}
 
-function splitLines(value: string): string[] {
-  return value.split('\n').map((text) => text.trim())
-}

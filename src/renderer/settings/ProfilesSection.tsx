@@ -386,7 +386,7 @@ function ItemList({ items, selectedIds, onToggle, empty }: {
   if (items.length === 0) return <p className="py-2 text-xs text-muted-foreground">{empty}</p>
 
   return (
-    <div className="border-y border-border">
+    <div>
       {items.map((item, index) => {
         const included = selectedIds.includes(item.key)
         return (
