@@ -22,7 +22,8 @@ const BUNDLES: Array<{
         name: p.name,
         enabled: true,
         intervalSeconds: p.intervalMinutes * 60,
-        texts: [...p.texts]
+        texts: [...p.texts],
+        dailyGoal: p.dailyGoal
       })),
       schedules: [
         {
@@ -47,7 +48,8 @@ const BUNDLES: Array<{
         name: p.name,
         enabled: true,
         intervalSeconds: 2700,
-        texts: [...p.texts]
+        texts: [...p.texts],
+        dailyGoal: p.dailyGoal
       })),
       schedules: [
         {
@@ -67,7 +69,16 @@ const BUNDLES: Array<{
     title: '极简',
     desc: '只保留每小时喝一次水',
     build: () => ({
-      reminders: [{ id: newId(), name: '喝水', enabled: true, intervalSeconds: 3600, texts: [] }],
+      reminders: [
+        {
+          id: newId(),
+          name: '喝水',
+          enabled: true,
+          intervalSeconds: 3600,
+          texts: [],
+          dailyGoal: REMINDER_PRESETS[0].dailyGoal
+        }
+      ],
       schedules: [] as ScheduleItem[]
     })
   }
