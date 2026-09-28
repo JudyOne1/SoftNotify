@@ -95,6 +95,9 @@ const BUNDLES: Array<{
   }
 ]
 
+/** 三页各自回答一个问题，页点上也直接写出来，不用读完才知道下一页是什么 */
+const PAGES = ['它怎么提醒你', '用到系统的哪些地方', '挑一个开始'] as const
+
 export default function WelcomeApp(): React.JSX.Element {
   const [picked, setPicked] = useState('coder')
 
@@ -140,14 +143,27 @@ export default function WelcomeApp(): React.JSX.Element {
     window.location.reload()
   }
 
+  const [page, setPage] = useState(0)
+  /** 翻页方向决定入场是从右边来还是从左边来 */
+  const [dir, setDir] = useState(1)
+
+  function go(next: number): void {
+    if (next === page || next < 0 || next >= PAGES.length) return
+    setDir(next > page ? 1 : -1)
+    setPage(next)
+  }
+
   return (
     <div className="h-screen overflow-auto">
-      <div className="mx-auto flex min-h-full w-full max-w-[440px] flex-col justify-center px-8 py-10 text-foreground">
+      <div className="mx-auto flex min-h-full w-full max-w-[440px] flex-col justify-center px-8 py-6 text-foreground">
         <h1 className="mb-2 text-xl font-bold">欢迎使用 SoftNotify</h1>
         <p className="mb-4 text-ui leading-relaxed text-muted-foreground">
           到点提醒你喝水、护眼、活动一下。它不弹窗、不抢焦点，也不会把你从当前事情里拽出来。
         </p>
 
+        <div key={page} className={dir > 0 ? 'welcome-page-fwd' : 'welcome-page-back'}>
+        <h2 className="mb-3 text-ui font-semibold">{PAGES[page]}</h2>
+        {page === 0 && (<>
         <div className="welcome-demo-track relative mb-1.5 h-[54px] overflow-hidden rounded-lg border border-dashed border-border bg-muted/40">
           {/* 演示胶囊永远是深底，所以图标取弹幕配色的主色而不是界面色板 */}
           <span className="welcome-demo-capsule">
@@ -159,7 +175,7 @@ export default function WelcomeApp(): React.JSX.Element {
           这就是弹幕：一段轻音效，加一条从屏幕一侧飘到另一侧的字。鼠标停在上面，它会等你。
         </p>
 
-        <dl className="flex flex-col gap-3">
+        <dl className="flex flex-col gap-3.5">
           {[
             { t: '什么时候响', d: '按你设的间隔（比如每 60 分钟），或者每天的固定时间（比如 23:00 该睡了）。' },
             { t: '什么时候不响', d: '安静时段（默认 22:00 到 06:00）、你手动暂停的时候。全屏应用里也可以选择安静。' },
@@ -171,13 +187,9 @@ export default function WelcomeApp(): React.JSX.Element {
             </div>
           ))}
         </dl>
+        </>)}
 
-        <p className="mt-6 flex items-center gap-1 text-note text-muted-foreground">
-          往下滑，看一眼权限再挑一个开始
-          <ArrowRight className="size-3.5" aria-hidden />
-        </p>
-
-        <h2 className="mb-1 mt-8 text-ui font-semibold">它会用到系统的哪些地方</h2>
+        {page === 1 && (<>
         <p className="mb-3 text-note leading-relaxed text-muted-foreground">
           只有第一项需要你点「允许」，其余都是说明。
         </p>
@@ -213,15 +225,16 @@ export default function WelcomeApp(): React.JSX.Element {
             </p>
           </li>
         </ul>
-        <p className="mt-2 text-note leading-relaxed text-muted-foreground">
+        <p className="mt-3 text-note leading-relaxed text-muted-foreground">
           我们不要这些：摄像头 · 麦克风 · 屏幕内容 · 辅助功能 · 联网上传任何东西。统计和历史都只存在这台电脑上。
         </p>
+        </>)}
 
-        <h2 className="mb-1 mt-8 text-ui font-semibold">先挑一个开始</h2>
+        {page === 2 && (<>
         <p className="mb-3 text-note leading-relaxed text-muted-foreground">
           选完只是建几条提醒，名字、间隔、目标之后都能改。
         </p>
-        <div className="mb-3 flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2.5">
           {BUNDLES.map((b) => {
             const Icon = b.icon
             return (
@@ -252,16 +265,49 @@ export default function WelcomeApp(): React.JSX.Element {
             )
           })}
         </div>
-        <div className="flex gap-3 pt-2">
-          <Button disabled={busy} onClick={() => void start()} className="group hover:ring-2 hover:ring-primary/45">
-            <span className="transition-transform duration-[280ms] ease-[var(--ease-signature)] group-hover:translate-x-0.5">
-              {busy ? '创建中…' : '开始使用'}
-            </span>
-            {!busy && <ArrowRight className="transition-transform duration-[280ms] ease-[var(--ease-signature)] group-hover:translate-x-1" />}
-          </Button>
-          <Button variant="ghost" disabled={busy} onClick={skip}>
+        </>)}
+        </div>
+
+        <div className="mt-6 flex items-center justify-center gap-1.5">
+          {PAGES.map((label, index) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => go(index)}
+              aria-label={`第 ${index + 1} 页，共 ${PAGES.length} 页：${label}`}
+              aria-current={index === page ? 'true' : undefined}
+              className={cn(
+                'h-1.5 cursor-pointer rounded-full transition-all duration-[var(--dur-standard)] ease-[var(--ease-signature)]',
+                index === page ? 'w-5 bg-primary' : 'w-1.5 bg-border hover:bg-muted-foreground/60'
+              )}
+            />
+          ))}
+        </div>
+
+        <div className="mt-2 flex items-center justify-between gap-3 pt-2">
+          <Button variant="ghost" size="sm" disabled={busy} onClick={skip}>
             跳过，自己配置
           </Button>
+          <div className="flex items-center gap-2">
+            {page > 0 && (
+              <Button variant="ghost" size="sm" disabled={busy} onClick={() => go(page - 1)}>
+                上一页
+              </Button>
+            )}
+            {page < PAGES.length - 1 ? (
+              <Button variant="secondary" size="sm" disabled={busy} onClick={() => go(page + 1)}>
+                下一页
+                <ArrowRight className="size-4" aria-hidden />
+              </Button>
+            ) : (
+              <Button disabled={busy} onClick={() => void start()} className="group hover:ring-2 hover:ring-primary/45">
+                <span className="transition-transform duration-[280ms] ease-[var(--ease-signature)] group-hover:translate-x-0.5">
+                  {busy ? '创建中…' : '开始使用'}
+                </span>
+                {!busy && <ArrowRight className="transition-transform duration-[280ms] ease-[var(--ease-signature)] group-hover:translate-x-1" />}
+              </Button>
+            )}
+          </div>
         </div>
         {failed && (
           <p role="alert" className="mt-2 text-note leading-relaxed text-destructive">
