@@ -368,7 +368,7 @@ export default function SettingsApp(): React.JSX.Element {
                       onClick={() => setLeaf(child.key)}
                       aria-current={child.key === leaf ? 'page' : undefined}
                       className={cn(
-                        'relative h-8 cursor-pointer rounded-md pl-4 pr-2 text-left text-ui transition-colors before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full',
+                        'relative h-8 cursor-pointer rounded-md pl-4 pr-2 text-left text-xs transition-colors before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full',
                         child.key === leaf
                           ? 'bg-primary/10 font-medium text-primary before:bg-primary'
                           : 'text-muted-foreground before:bg-transparent hover:bg-accent hover:text-foreground'
