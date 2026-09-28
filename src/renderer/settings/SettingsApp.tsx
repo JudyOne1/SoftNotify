@@ -349,7 +349,14 @@ export default function SettingsApp(): React.JSX.Element {
                     : 'text-muted-foreground hover:bg-accent hover:text-foreground'
                 )}
               >
-                <Icon className="size-4" />
+                <span
+                  className={cn(
+                    'flex size-[22px] flex-none items-center justify-center rounded-md transition-colors',
+                    expanded ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
+                  )}
+                >
+                  <Icon className="size-3.5" />
+                </span>
                 {item.label}
               </button>
               <Disclosure open={expanded} className="pl-2.5">
