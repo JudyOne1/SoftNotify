@@ -43,7 +43,7 @@ export default function SoundSection({
         </SettingsRow>
         <SettingsRow label="音量">
           <DebouncedSlider
-            className="w-full"
+            className="w-[208px]"
             value={config.volume}
             min={0}
             max={1}
@@ -113,7 +113,7 @@ export default function SoundSection({
         </SettingsRow>
         <SettingsRow label="语音音量">
           <DebouncedSlider
-            className="w-full"
+            className="w-[208px]"
             value={config.voiceVolume}
             min={0}
             max={1}
@@ -129,7 +129,7 @@ export default function SoundSection({
           hint={knownPack ? '首个内置包：轻柔播报·简短' : `配置里的语音包 ${config.voicePack} 未安装，提醒会只播提示音`}
         >
           <Select value={config.voicePack} disabled={!config.voiceEnabled} onValueChange={(v) => void actions.patch({ voicePack: v })}>
-            <SelectTrigger className="min-w-40">
+            <SelectTrigger className="min-w-32">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -166,7 +166,7 @@ export default function SoundSection({
         >
           <Button variant="secondary" size="sm" onClick={() => void window.notifyAPI.testSystemNotification()}>
             <BellRing />
-            发一条测试通知
+            发测试通知
           </Button>
           <Button variant="ghost" size="sm" onClick={() => void window.notifyAPI.openNotificationSettings()}>
             打开系统设置

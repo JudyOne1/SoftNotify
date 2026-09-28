@@ -63,9 +63,13 @@ function SettingsRow({
           </p>
         )}
       </div>
+      {/* 槽位按内容取宽，不再写死 208px：一个 44px 的开关不该占掉半行，
+          省下来的宽度全部还给标签和说明，长说明因此从折 4 行变成折 2 行。
+          上限 14rem（224px）刚好够「选择器 + 试听」并排一行；
+          再宽就在槽内换行，标签因此永远不比改造前更窄。 */}
       <RowLabelId.Provider value={labelId}>
         <RowErrorId.Provider value={error ? errorId : null}>
-          <div className="flex w-52 flex-none items-center justify-end gap-2">{children}</div>
+          <div className="flex max-w-56 shrink-0 flex-wrap items-center justify-end gap-2">{children}</div>
         </RowErrorId.Provider>
       </RowLabelId.Provider>
     </div>

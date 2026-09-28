@@ -90,6 +90,7 @@ export default function DanmakuSection({
             </SettingsRow>
             <SettingsRow label="悬浮时长" hint="卡片停留多久后自动淡出">
               <DebouncedSlider
+                className="w-[208px]"
                 value={config.danmaku.cardSeconds}
                 min={3}
                 max={120}
@@ -150,7 +151,7 @@ export default function DanmakuSection({
         <Disclosure open={showTune}>
           <SettingsRow label="速度精调">
             <DebouncedSlider
-              className="w-full"
+              className="w-[208px]"
               value={config.speedSeconds}
               min={3}
               max={30}
@@ -164,7 +165,7 @@ export default function DanmakuSection({
         )}
         <SettingsRow label="不透明度">
           <DebouncedSlider
-            className="w-full"
+            className="w-[208px]"
             value={d.opacity}
             min={0.3}
             max={1}
@@ -175,7 +176,7 @@ export default function DanmakuSection({
         </SettingsRow>
         <SettingsRow label="字号缩放">
           <DebouncedSlider
-            className="w-full"
+            className="w-[208px]"
             value={d.fontScale}
             min={0.8}
             max={1.6}
