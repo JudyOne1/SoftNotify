@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils'
 import { statusTone } from '@/lib/status'
 import { formatCountdown, formatDistance, formatListTime, formatResumeAt } from '@/lib/format'
 import { describeProfile, memberCount, toRefs } from '@/lib/profile'
-import { effectiveProfile } from '@shared/profile-core'
+import { profileInEffect } from '@shared/profile-core'
 
 /** 面板中部的展开区：一次只展开一个，避免浮层被固定尺寸窗口裁切 */
 type Panel = 'status' | 'pause' | 'checkin' | 'focus'
@@ -159,7 +159,8 @@ export default function TrayPanelApp(): React.JSX.Element {
     )
   }
 
-  const activeProfile = effectiveProfile(config)
+  const inEffect = profileInEffect(config)
+  const activeProfile = inEffect.profile
   const memberTotal = activeProfile
     ? memberCount(toRefs(config.reminders, config.schedules), activeProfile.itemIds)
     : 0
@@ -365,7 +366,7 @@ export default function TrayPanelApp(): React.JSX.Element {
           <span className="min-w-0 flex-1 truncate text-ui">
             模式
             <span className="ml-1.5 text-note text-muted-foreground">
-              {activeProfile ? `包含 ${memberTotal} 项` : '各自独立'}
+              {activeProfile ? `包含 ${memberTotal} 项${inEffect.source === 'auto' ? ' · 定时' : ''}` : '各自独立'}
             </span>
           </span>
           {config.profiles.length > 0 && (

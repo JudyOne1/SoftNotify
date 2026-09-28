@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Layers3, Pencil, Plus, Trash2 } from 'lucide-react'
-import type { Profile, ReminderItem, ScheduleItem } from '@shared/types'
+import type { Profile, ProfileAuto, ProfileAutoRule, ReminderItem, ScheduleItem } from '@shared/types'
+import { profileInEffect } from '@shared/profile-core'
 import { EditorSection, EditorSheet } from '@/components/editor-sheet'
 import { Button } from '@/components/ui/button'
 import { Disclosure } from '@/components/disclosure'
 import { useArrivedIds } from '@/lib/arrived'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { SettingsSwitch } from '@/components/settings-switch'
+import { TimeField } from '@/components/time-picker'
 import { cn } from '@/lib/utils'
+import { WEEKDAYS, describeRepeat } from '@/lib/weekday'
 import { memberCount, profilePreview, validMemberIds } from '@/lib/profile'
 
 interface ItemRef {
@@ -19,6 +24,7 @@ interface ItemRef {
 interface Props {
   profiles: Profile[]
   activeProfile: string | null
+  profileAuto: ProfileAuto
   reminders: ReminderItem[]
   schedules: ScheduleItem[]
   onApply: (id: string) => void
@@ -27,11 +33,13 @@ interface Props {
   onSave: (name: string) => void
   onDelete: (id: string) => void
   onUpdateItems: (id: string, itemIds: string[]) => void
+  onAutoChange: (next: ProfileAuto) => void
 }
 
 export default function ProfilesSection({
   profiles,
   activeProfile,
+  profileAuto,
   reminders,
   schedules,
   onApply,
@@ -39,18 +47,46 @@ export default function ProfilesSection({
   onEnableAll,
   onSave,
   onDelete,
-  onUpdateItems
+  onUpdateItems,
+  onAutoChange
 }: Props): React.JSX.Element {
   const [name, setName] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [awaitingCreate, setAwaitingCreate] = useState(false)
   const [previewId, setPreviewId] = useState<string | null>(null)
+  /** 「现在生效的是哪个」会随时间自己变，30 秒重新看一次表 */
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
   const arrived = useArrivedIds(profiles.map((profile) => profile.id))
   const knownIds = useRef(new Set(profiles.map((profile) => profile.id)))
   const selected = profiles.find((profile) => profile.id === selectedId) ?? null
   const reminderRefs: ItemRef[] = reminders.map((item) => ({ key: `r:${item.id}`, name: item.name, enabled: item.enabled }))
   const scheduleRefs: ItemRef[] = schedules.map((item) => ({ key: `s:${item.id}`, name: item.name, enabled: item.enabled }))
   const allRefs = [...reminderRefs, ...scheduleRefs]
+  const inEffect = profileInEffect({ profiles, activeProfile, profileAuto }, now)
+
+  function patchAuto(next: Partial<ProfileAuto>): void {
+    onAutoChange({ ...profileAuto, ...next })
+  }
+
+  function updateRule(id: string, patch: Partial<ProfileAutoRule>): void {
+    patchAuto({ rules: profileAuto.rules.map((rule) => (rule.id === id ? { ...rule, ...patch } : rule)) })
+  }
+
+  function addRule(): void {
+    const free = profiles.find((p) => !profileAuto.rules.some((r) => r.profileId === p.id)) ?? profiles[0]
+    if (!free) return
+    patchAuto({
+      rules: [...profileAuto.rules, { id: `a${Date.now()}`, profileId: free.id, weekdays: [1, 2, 3, 4, 5], start: '08:00', end: '18:00' }]
+    })
+  }
+
+  function removeRule(id: string): void {
+    patchAuto({ rules: profileAuto.rules.filter((rule) => rule.id !== id) })
+  }
 
   function save(): void {
     const nextName = name.trim()
@@ -194,6 +230,54 @@ export default function ProfilesSection({
         </div>
       )}
 
+      <section className="mt-4 rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+        <div className="flex min-h-[52px] items-center justify-between gap-4 px-4 py-2.5">
+          <div className="min-w-0">
+            <h2 className="text-ui font-semibold">什么时候自动切换</h2>
+            <p className="mt-0.5 text-note leading-normal text-muted-foreground">
+              到点自己换模式，不需要人动手。开着时手动切换只维持到下一个时间点。
+            </p>
+          </div>
+          <SettingsSwitch checked={profileAuto.enabled} onCheckedChange={(v) => patchAuto({ enabled: v })} />
+        </div>
+        <Disclosure open={profileAuto.enabled} className="border-t border-border">
+          <div className="px-4 py-1">
+            {profileAuto.rules.length === 0 ? (
+              <p className="py-2.5 text-note leading-normal text-muted-foreground">
+                还没有时间规则。加一条，比如「工作日 08:00–18:00 用工作模式」。
+              </p>
+            ) : (
+              profileAuto.rules.map((rule) => (
+                <RuleRow
+                  key={rule.id}
+                  rule={rule}
+                  profiles={profiles}
+                  onChange={(patch) => updateRule(rule.id, patch)}
+                  onDelete={() => removeRule(rule.id)}
+                />
+              ))
+            )}
+            <div className="flex items-center justify-between gap-3 border-t border-border py-2.5">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={profiles.length === 0 || profileAuto.rules.length >= 8}
+                onClick={addRule}
+              >
+                <Plus />
+                添加时间规则
+              </Button>
+              <span className="text-note text-muted-foreground">
+                现在：
+                {inEffect.profile
+                  ? `${inEffect.profile.name} · ${inEffect.source === 'auto' ? '定时' : '手动'}`
+                  : '无模式 · 各自独立'}
+              </span>
+            </div>
+          </div>
+        </Disclosure>
+      </section>
+
       {selected && (
         <ProfileEditor
           key={selected.id}
@@ -314,6 +398,80 @@ function ItemList({ items, selectedIds, onToggle, empty }: {
         )
       })}
     </div>
+  )
+}
+
+/** 一条定时规则：什么时候 · 用哪个模式 · 从几点到几点 */
+function RuleRow({ rule, profiles, onChange, onDelete }: {
+  rule: ProfileAutoRule
+  profiles: Profile[]
+  onChange: (patch: Partial<ProfileAutoRule>) => void
+  onDelete: () => void
+}): React.JSX.Element {
+  const crosses = rule.start > rule.end
+  const sameBounds = rule.start === rule.end
+
+  function toggleDay(value: number): void {
+    const selected = new Set(rule.weekdays)
+    if (selected.has(value)) selected.delete(value)
+    else selected.add(value)
+    onChange({ weekdays: [...selected] })
+  }
+
+  return (
+    <article className="border-t border-border py-3 first:border-t-0">
+      <div className="flex flex-wrap items-center gap-2">
+        <Select value={rule.profileId} onValueChange={(v) => onChange({ profileId: v })}>
+          <SelectTrigger className="h-8 min-w-28 text-ui" aria-label="要切换到的模式">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {profiles.map((profile) => <SelectItem key={profile.id} value={profile.id}>{profile.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <TimeField value={rule.start} onChange={(v) => onChange({ start: v })} />
+        <span className="text-note text-muted-foreground">{crosses ? '至次日' : '至'}</span>
+        <TimeField value={rule.end} onChange={(v) => onChange({ end: v })} />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="ml-auto"
+          title="删除这条时间规则"
+          aria-label="删除这条时间规则"
+          onClick={onDelete}
+        >
+          <Trash2 />
+        </Button>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {WEEKDAYS.map((weekday) => {
+          const selected = rule.weekdays.includes(weekday.value)
+          return (
+            <button
+              key={weekday.value}
+              type="button"
+              aria-label={`星期${weekday.label}`}
+              aria-pressed={selected}
+              onClick={() => toggleDay(weekday.value)}
+              className={cn(
+                'flex size-8 cursor-pointer items-center justify-center rounded-md text-xs transition-colors',
+                selected
+                  ? 'bg-primary/15 font-medium text-primary'
+                  : 'border border-border text-muted-foreground hover:bg-accent hover:text-foreground'
+              )}
+            >
+              {weekday.label}
+            </button>
+          )
+        })}
+        <span className="ml-1 text-note text-muted-foreground">{describeRepeat(rule.weekdays)}</span>
+      </div>
+      {sameBounds && (
+        <p role="alert" className="mt-1.5 text-note leading-normal text-destructive">
+          开始与结束相同，这条规则任何时候都不会命中
+        </p>
+      )}
+    </article>
   )
 }
 

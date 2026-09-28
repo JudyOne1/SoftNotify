@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 pub const MAX_REMINDERS: usize = 20;
 pub const MAX_SCHEDULES: usize = 20;
 pub const MAX_PROFILES: usize = 10;
+pub const MAX_PROFILE_RULES: usize = 8;
 
 const SOUND_PRESETS: &[&str] = &[
     "classic",
@@ -198,6 +199,54 @@ pub struct Profile {
     pub item_ids: Vec<String>,
 }
 
+/// 一条定时切换规则：在指定的星期几、指定的时间段内，让某个模式生效
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileAutoRule {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub profile_id: String,
+    /// 0 = 周日（与定时日程的 weekdays 同一套编号）；空数组表示每天
+    #[serde(default)]
+    pub weekdays: Vec<u32>,
+    #[serde(default = "default_quiet_start")]
+    pub start: String,
+    #[serde(default = "default_quiet_end")]
+    pub end: String,
+}
+
+impl ProfileAutoRule {
+    /// start > end 表示跨零点；start == end 是零长度区间，不命中任何时刻
+    pub fn matches(&self, now: chrono::DateTime<chrono::Local>) -> bool {
+        if !self.weekdays.is_empty()
+            && !self
+                .weekdays
+                .contains(&chrono::Datelike::weekday(&now).num_days_from_sunday())
+        {
+            return false;
+        }
+        if self.start == self.end {
+            return false;
+        }
+        let clock = now.format("%H:%M").to_string();
+        if self.start < self.end {
+            clock >= self.start && clock < self.end
+        } else {
+            clock >= self.start || clock < self.end
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ProfileAuto {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub rules: Vec<ProfileAutoRule>,
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsWindow {
@@ -216,6 +265,9 @@ pub struct Config {
     pub profiles: Vec<Profile>,
     #[serde(default)]
     pub active_profile: Option<String>,
+    /// 定时启用模式：命中规则时用规则里的模式，否则回到手动选的那个
+    #[serde(default)]
+    pub profile_auto: ProfileAuto,
     #[serde(default = "default_true")]
     pub sound_enabled: bool,
     #[serde(default = "default_volume")]
@@ -344,17 +396,34 @@ impl Config {
             .and_then(|id| self.profiles.iter().find(|p| &p.id == id))
     }
 
+    /// 此刻生效的模式：定时规则命中就用规则里的，否则用手动选的那个
+    pub fn profile_in_effect(&self, now: chrono::DateTime<chrono::Local>) -> Option<&Profile> {
+        if self.profile_auto.enabled {
+            if let Some(rule) = self.profile_auto.rules.iter().find(|r| r.matches(now)) {
+                if let Some(p) = self.profiles.iter().find(|p| p.id == rule.profile_id) {
+                    return Some(p);
+                }
+            }
+        }
+        self.active_profile_ref()
+    }
+
     /// 模式只决定「这条参不参与响」，不再改写每条提醒自己的开关
-    pub fn profile_allows(&self, key: &str) -> bool {
-        match self.active_profile_ref() {
+    pub fn profile_allows(&self, key: &str, now: chrono::DateTime<chrono::Local>) -> bool {
+        match self.profile_in_effect(now) {
             None => true,
             Some(p) => p.item_ids.iter().any(|k| k == key),
         }
     }
 
     /// 一条提醒此刻到底会不会响：自己开着，且在当前模式里
-    pub fn item_in_effect(&self, key: &str, enabled: bool) -> bool {
-        enabled && self.profile_allows(key)
+    pub fn item_in_effect(
+        &self,
+        key: &str,
+        enabled: bool,
+        now: chrono::DateTime<chrono::Local>,
+    ) -> bool {
+        enabled && self.profile_allows(key, now)
     }
 
     /// 字段清洗，与 Electron 版 store.ts 的 normalize/update 对齐
@@ -421,6 +490,22 @@ impl Config {
             .is_some_and(|id| !self.profiles.iter().any(|p| &p.id == id))
         {
             self.active_profile = None;
+        }
+        self.profile_auto.rules.truncate(MAX_PROFILE_RULES);
+        // 指向已删除模式的规则没有意义，留着会让定时切到一个空清单上
+        self.profile_auto
+            .rules
+            .retain(|r| self.profiles.iter().any(|p| p.id == r.profile_id));
+        for r in &mut self.profile_auto.rules {
+            if r.id.is_empty() {
+                r.id = unique_id(&mut seen);
+            }
+            seen.insert(r.id.clone());
+            r.start = clean_time(&r.start);
+            r.end = clean_time(&r.end);
+            r.weekdays.retain(|d| *d <= 6);
+            r.weekdays.sort();
+            r.weekdays.dedup();
         }
         if let Some(s) = self.speed.take() {
             // 旧档位一次性迁移：slow→17s / normal→11s / fast→7s
@@ -781,11 +866,12 @@ mod tests {
         }))
         .unwrap();
         config.normalize();
-        assert!(config.item_in_effect("r:a", true));
-        assert!(!config.item_in_effect("r:b", true));
+        let now = chrono::Local::now();
+        assert!(config.item_in_effect("r:a", true, now));
+        assert!(!config.item_in_effect("r:b", true, now));
         // 关键：模式外的那条只是不参与，它自己的开关没被动过
         assert!(config.reminders.iter().all(|r| r.enabled));
-        assert!(!config.item_in_effect("r:a", false));
+        assert!(!config.item_in_effect("r:a", false, now));
     }
 
     #[test]
@@ -797,6 +883,95 @@ mod tests {
         .unwrap();
         config.normalize();
         assert_eq!(config.active_profile, None);
-        assert!(config.item_in_effect("r:a", true));
+        assert!(config.item_in_effect("r:a", true, chrono::Local::now()));
+    }
+
+    fn at(ymd_hm: &str) -> chrono::DateTime<chrono::Local> {
+        chrono::DateTime::parse_from_rfc3339(&format!("{ymd_hm}:00+08:00"))
+            .unwrap()
+            .with_timezone(&chrono::Local)
+    }
+
+    fn auto_config() -> Config {
+        let mut config: Config = serde_json::from_value(serde_json::json!({
+            "profiles": [
+                { "id": "work", "name": "工作", "itemIds": ["r:a"] },
+                { "id": "rest", "name": "休息", "itemIds": ["r:b"] }
+            ],
+            "activeProfile": "rest",
+            "profileAuto": {
+                "enabled": true,
+                "rules": [
+                    { "id": "r1", "profileId": "work", "weekdays": [1, 2, 3, 4, 5], "start": "08:00", "end": "18:00" }
+                ]
+            }
+        }))
+        .unwrap();
+        config.normalize();
+        config
+    }
+
+    #[test]
+    fn auto_rule_wins_inside_its_window_and_yields_outside() {
+        let config = auto_config();
+        // 2026-09-28 是周一
+        assert_eq!(
+            config.profile_in_effect(at("2026-09-28T09:00")).map(|p| p.id.clone()),
+            Some("work".into())
+        );
+        assert_eq!(
+            config.profile_in_effect(at("2026-09-28T19:00")).map(|p| p.id.clone()),
+            Some("rest".into())
+        );
+        assert_eq!(
+            config.profile_in_effect(at("2026-09-27T09:00")).map(|p| p.id.clone()),
+            Some("rest".into()),
+            "周日不在工作日规则里，回到手动选的"
+        );
+    }
+
+    #[test]
+    fn auto_rule_handles_cross_midnight() {
+        let mut config = auto_config();
+        config.profile_auto.rules[0].weekdays = vec![];
+        config.profile_auto.rules[0].start = "22:00".into();
+        config.profile_auto.rules[0].end = "06:00".into();
+        assert_eq!(
+            config.profile_in_effect(at("2026-09-28T23:30")).map(|p| p.id.clone()),
+            Some("work".into())
+        );
+        assert_eq!(
+            config.profile_in_effect(at("2026-09-28T03:00")).map(|p| p.id.clone()),
+            Some("work".into()),
+            "跨零点规则在凌晨这段也算命中"
+        );
+        assert_eq!(
+            config.profile_in_effect(at("2026-09-28T12:00")).map(|p| p.id.clone()),
+            Some("rest".into())
+        );
+    }
+
+    #[test]
+    fn auto_can_be_switched_off() {
+        let mut config = auto_config();
+        config.profile_auto.enabled = false;
+        assert_eq!(
+            config.profile_in_effect(at("2026-09-28T09:00")).map(|p| p.id.clone()),
+            Some("rest".into())
+        );
+    }
+
+    #[test]
+    fn rules_pointing_at_a_deleted_profile_are_dropped() {
+        let mut config: Config = serde_json::from_value(serde_json::json!({
+            "profiles": [{ "id": "rest", "name": "休息", "itemIds": [] }],
+            "profileAuto": {
+                "enabled": true,
+                "rules": [{ "id": "x", "profileId": "gone", "weekdays": [], "start": "08:00", "end": "18:00" }]
+            }
+        }))
+        .unwrap();
+        config.normalize();
+        assert!(config.profile_auto.rules.is_empty());
     }
 }

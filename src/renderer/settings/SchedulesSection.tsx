@@ -17,19 +17,10 @@ import { SettingsSwitch } from '@/components/settings-switch'
 import { RowErrorId as FieldErrorId } from '@/components/row-label'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
+import { WEEKDAYS, describeRepeat } from '@/lib/weekday'
 import { SOUND_PRESETS } from '../audio/chime'
 import { VOICE_CLIP_OPTIONS } from '../audio/voice-options'
 import { newId, timeIso, todayIso } from './util'
-
-const WEEKDAYS = [
-  { value: 1, label: '一' },
-  { value: 2, label: '二' },
-  { value: 3, label: '三' },
-  { value: 4, label: '四' },
-  { value: 5, label: '五' },
-  { value: 6, label: '六' },
-  { value: 0, label: '日' }
-]
 
 const CREATE_OPTIONS: Array<CreateMenuOption<'countdown' | 'blank' | number>> = [
   { value: 'countdown', label: '30 分钟倒计时', hint: '创建今天触发的一次性日程' },
@@ -397,12 +388,4 @@ function Field({
 
 function splitLines(value: string): string[] {
   return value.split('\n').map((text) => text.trim())
-}
-
-function describeRepeat(weekdays: number[]): string {
-  if (weekdays.length === 0 || weekdays.length === 7) return '每天'
-  const workdays = [1, 2, 3, 4, 5]
-  if (workdays.every((day) => weekdays.includes(day)) && weekdays.length === workdays.length) return '工作日'
-  const ordered = WEEKDAYS.filter((weekday) => weekdays.includes(weekday.value)).map((weekday) => weekday.label)
-  return `周${ordered.join('、')}`
 }

@@ -281,6 +281,7 @@ export default function SettingsApp(): React.JSX.Element {
           <ProfilesSection
             profiles={cfg.profiles}
             activeProfile={cfg.activeProfile}
+            profileAuto={cfg.profileAuto}
             reminders={cfg.reminders}
             schedules={cfg.schedules}
             onApply={(id) => void write(() => window.notifyAPI.applyProfile(id)).then(setConfig)}
@@ -289,6 +290,7 @@ export default function SettingsApp(): React.JSX.Element {
             onSave={(name) => void write(() => window.notifyAPI.saveProfile(name)).then(setConfig)}
             onDelete={(id) => void actions.deleteProfile(id)}
             onUpdateItems={(id, itemIds) => void write(() => window.notifyAPI.updateProfileItems(id, itemIds)).then(setConfig)}
+            onAutoChange={(next) => void actions.patch({ profileAuto: next })}
           />
         )
       case 'sound':

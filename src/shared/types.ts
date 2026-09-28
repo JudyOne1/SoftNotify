@@ -78,6 +78,21 @@ export interface Profile {
   itemIds: string[]
 }
 
+/** 一条定时切换规则：这些星期几的 start–end 之间，用这个模式 */
+export interface ProfileAutoRule {
+  id: string
+  profileId: string
+  /** 0 = 周日，与定时日程同一套编号；空数组表示每天 */
+  weekdays: number[]
+  start: string
+  end: string
+}
+
+export interface ProfileAuto {
+  enabled: boolean
+  rules: ProfileAutoRule[]
+}
+
 /** 弹幕外观自定义 */
 export interface DanmakuStyle {
   /** 不透明度 0.3-1 */
@@ -103,8 +118,10 @@ export interface Config {
   schedules: ScheduleItem[]
   /** 已保存的 Profile */
   profiles: Profile[]
-  /** 当前激活的 Profile id */
+  /** 当前激活的 Profile id（手动选的那个） */
   activeProfile: string | null
+  /** 定时启用：命中规则时用规则里的模式，否则回到 activeProfile */
+  profileAuto: ProfileAuto
   /** 是否播放提示音 */
   soundEnabled: boolean
   /** 提示音音量 0-1 */

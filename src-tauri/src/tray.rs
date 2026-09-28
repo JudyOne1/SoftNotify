@@ -389,11 +389,11 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
     let has_enabled = cfg
         .reminders
         .iter()
-        .any(|item| cfg.item_in_effect(&format!("r:{}", item.id), item.enabled))
+        .any(|item| cfg.item_in_effect(&format!("r:{}", item.id), item.enabled, now))
         || cfg
             .schedules
             .iter()
-            .any(|item| cfg.item_in_effect(&format!("s:{}", item.id), item.enabled));
+            .any(|item| cfg.item_in_effect(&format!("s:{}", item.id), item.enabled, now));
     let (kind, label, detail, resume_at) = if cfg.paused {
         ("paused", "已暂停", "所有自动提醒暂时停止".to_string(), None)
     } else if let Some(until) = cfg
@@ -455,7 +455,7 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
     for item in cfg
         .reminders
         .iter()
-        .filter(|item| cfg.item_in_effect(&format!("r:{}", item.id), item.enabled))
+        .filter(|item| cfg.item_in_effect(&format!("r:{}", item.id), item.enabled, now))
     {
         if let Some(goal) = item.daily_goal.filter(|goal| *goal > 0) {
             goal_items += 1;
@@ -467,7 +467,7 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
     for item in cfg
         .schedules
         .iter()
-        .filter(|item| cfg.item_in_effect(&format!("s:{}", item.id), item.enabled))
+        .filter(|item| cfg.item_in_effect(&format!("s:{}", item.id), item.enabled, now))
     {
         if let Some(goal) = item.daily_goal.filter(|goal| *goal > 0) {
             goal_items += 1;

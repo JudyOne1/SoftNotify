@@ -20,6 +20,7 @@ const baseConfig: Config = {
     { id: 'p2', name: '周末', itemIds: ['r:r1', 's:s2'] }
   ],
   activeProfile: 'p1',
+  profileAuto: { enabled: false, rules: [] },
   soundEnabled: true,
   volume: 0.6,
   autostart: true,
@@ -258,6 +259,16 @@ if (q.get('style') === 'card') config = { ...config, danmaku: { ...config.danmak
 if (q.get('dwell')) config = { ...config, danmaku: { ...config.danmaku, form: 'card', cardSeconds: Number(q.get('dwell')) } }
 if (q.get('corner')) config = { ...config, danmaku: { ...config.danmaku, form: 'card', cardCorner: q.get('corner') as 'bottom-right' } }
 if (q.get('theme')) config = { ...config, theme: q.get('theme') as Config['theme'] }
+// 预览用：auto=1 让定时切换在工作日全天命中
+if (q.get('auto') === '1') {
+  config = {
+    ...config,
+    profileAuto: {
+      enabled: true,
+      rules: [{ id: 'a1', profileId: 'p1', weekdays: [1, 2, 3, 4, 5], start: '00:00', end: '23:59' }]
+    }
+  }
+}
 if (q.get('mode')) config = { ...config, themeMode: q.get('mode') as Config['themeMode'] }
 if (q.get('fail') === 'displays') config = { ...config, displayMode: 'custom' }
 

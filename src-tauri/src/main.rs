@@ -25,10 +25,11 @@ use pomodoro::{PomodoroEvent, PomodoroHandle};
 use scheduler::Source;
 use state::AppState;
 
-/// 配置变更后的统一收尾：同步调度器 + 广播前端 + 刷新托盘
-pub fn apply_config_change(app: &tauri::AppHandle) {
+/// 把当前配置推给调度器（含模式过滤）并刷新托盘。不发 config:changed，
+/// 因为定时切换是软件自己按表做的，广播出去会让主窗口以为别的窗口改过设置。
+pub fn resync_reminders(app: &tauri::AppHandle) {
     let state: State<AppState> = app.state();
-    let (mut cfg, reminders, schedules) = {
+    let (cfg, reminders, schedules) = {
         let st = state.store.lock().unwrap();
         (
             st.config.clone(),
@@ -36,19 +37,34 @@ pub fn apply_config_change(app: &tauri::AppHandle) {
             st.config.schedules.clone(),
         )
     };
+    let now = chrono::Local::now();
     if let Some(s) = state.scheduler.lock().unwrap().as_ref() {
         // 调度器只看 enabled，所以模式在这里以「不参与就不交给它」的方式生效
         let reminders: Vec<_> = reminders
             .into_iter()
-            .filter(|r| cfg.item_in_effect(&format!("r:{}", r.id), r.enabled))
+            .filter(|r| cfg.item_in_effect(&format!("r:{}", r.id), r.enabled, now))
             .collect();
         let schedules: Vec<_> = schedules
             .into_iter()
-            .filter(|s| cfg.item_in_effect(&format!("s:{}", s.id), s.enabled))
+            .filter(|s| cfg.item_in_effect(&format!("s:{}", s.id), s.enabled, now))
             .collect();
         s.sync(scheduler::SyncData { reminders, schedules });
         s.set_missed_policy(&cfg.missed_policy);
     }
+    drop(state);
+    tray::refresh_tray(app);
+}
+
+/// 配置变更后的统一收尾：同步调度器 + 广播前端 + 刷新托盘
+pub fn apply_config_change(app: &tauri::AppHandle) {
+    let state: State<AppState> = app.state();
+    let mut cfg = {
+        let st = state.store.lock().unwrap();
+        st.config.clone()
+    };
+    drop(state);
+    resync_reminders(app);
+    let state: State<AppState> = app.state();
     state.pomodoro.set_auto_loop(cfg.pomodoro_auto_loop);
     let actual_autostart = apply_autostart(app, cfg.autostart);
     if actual_autostart != cfg.autostart {
@@ -61,6 +77,32 @@ pub fn apply_config_change(app: &tauri::AppHandle) {
     drop(state);
     let _ = app.emit("config:changed", cfg);
     tray::refresh_tray(app);
+}
+
+/// 定时切换模式的表：跨过边界时重新问一次调度器要这份清单，不写配置
+fn start_profile_auto_watcher(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        let mut last: Option<String> = None;
+        let mut primed = false;
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(20));
+            let state: State<AppState> = app.state();
+            let current = state
+                .store
+                .lock()
+                .unwrap()
+                .config
+                .profile_in_effect(chrono::Local::now())
+                .map(|p| p.id.clone());
+            drop(state);
+            // 第一轮不重同步：启动时 apply_config_change 刚做过
+            if primed && current != last {
+                resync_reminders(&app);
+            }
+            last = current;
+            primed = true;
+        }
+    });
 }
 
 /// 开机自启（移植自 Electron autostart.ts 的 setLoginItemSettings）
@@ -277,6 +319,7 @@ fn main() {
             let tray_app2 = handle.clone();
             fullscreen::start_polling(handle.clone(), move || tray::refresh_tray(&tray_app2));
             start_temporary_pause_watcher(handle.clone());
+            start_profile_auto_watcher(handle.clone());
 
             apply_config_change(&handle);
 

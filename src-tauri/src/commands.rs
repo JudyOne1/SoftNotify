@@ -390,11 +390,12 @@ pub fn profile_save(app: AppHandle, state: State<AppState>, name: String) -> Val
         let mut store = state.store.lock().unwrap();
         let cfg = &store.config;
         let mut item_ids: Vec<String> = Vec::new();
+        let now = chrono::Local::now();
         // 「把现在存成一个模式」存的是此刻真正会响的那批，不是所有开关打开的
-        for s in cfg.schedules.iter().filter(|s| cfg.item_in_effect(&format!("s:{}", s.id), s.enabled)) {
+        for s in cfg.schedules.iter().filter(|s| cfg.item_in_effect(&format!("s:{}", s.id), s.enabled, now)) {
             item_ids.push(format!("s:{}", s.id));
         }
-        for r in cfg.reminders.iter().filter(|r| cfg.item_in_effect(&format!("r:{}", r.id), r.enabled)) {
+        for r in cfg.reminders.iter().filter(|r| cfg.item_in_effect(&format!("r:{}", r.id), r.enabled, now)) {
             item_ids.push(format!("r:{}", r.id));
         }
         let id = format!("p-{}", chrono::Local::now().timestamp_millis());

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import type { Config, StatsSummary, TrayPanelSnapshot } from '@shared/types'
 import { computeScheduleAt } from '@shared/schedule-core'
-import { effectiveProfile, itemInEffect, reminderKey, scheduleKey } from '@shared/profile-core'
+import { itemInEffect, profileInEffect, reminderKey, scheduleKey } from '@shared/profile-core'
 import { inQuietHours } from '@shared/quiet'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -136,7 +136,8 @@ export default function TodaySection({
     () => [...config.reminders, ...config.schedules].filter((item) => item.enabled && item.dailyGoal),
     [config.reminders, config.schedules]
   )
-  const activeProfile = effectiveProfile(config)
+  const inEffect = profileInEffect(config)
+  const activeProfile = inEffect.profile
   const memberTotal = activeProfile
     ? memberCount(toRefs(config.reminders, config.schedules), activeProfile.itemIds)
     : 0
@@ -308,7 +309,7 @@ export default function TodaySection({
                 </Select>
                 <span className="text-xs text-muted-foreground">
                   {activeProfile
-                    ? `包含 ${memberTotal} 项`
+                    ? `包含 ${memberTotal} 项${inEffect.source === 'auto' ? ' · 定时切换中' : ''}`
                     : `${config.reminders.filter((item) => item.enabled).length + config.schedules.filter((item) => item.enabled).length} 项提醒各自独立`}
                 </span>
               </div>
