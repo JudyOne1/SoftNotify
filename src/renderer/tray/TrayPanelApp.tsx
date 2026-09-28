@@ -172,7 +172,7 @@ export default function TrayPanelApp(): React.JSX.Element {
         </span>
         <span className="min-w-0 flex-1 truncate text-ui font-semibold">SoftNotify</span>
         <Tooltip label="打开设置">
-          <Button variant="ghost" size="icon" className="size-7" title="打开设置" aria-label="打开设置" onClick={() => void window.notifyAPI.openMain('settings')}>
+          <Button variant="ghost" size="icon" className="size-7" aria-label="打开设置" onClick={() => void window.notifyAPI.openMain('settings')}>
             <Settings2 className="size-4" />
           </Button>
         </Tooltip>

@@ -316,13 +316,14 @@ body.native-material {
   animation: toast-in var(--dur-standard) var(--ease-entrance) both;
 }
 
-.ui-tooltip-content {
-  transform: translateY(2px);
+/* 气泡 portal 到 body、靠挂载控制显隐，所以入场用 animation 不用 transition */
+@keyframes tooltip-in {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-.ui-tooltip:hover .ui-tooltip-content,
-.ui-tooltip:focus-within .ui-tooltip-content {
-  transform: translateY(0);
+.ui-tooltip-content {
+  animation: tooltip-in var(--dur-quick) var(--ease-entrance) both;
 }
 
 @keyframes toast-in {

@@ -102,7 +102,7 @@ function EditorSheet({ open, title, description, onClose, children }: EditorShee
             {description && <p className="mt-0.5 truncate text-xs text-muted-foreground">{description}</p>}
           </div>
           <Tooltip label="关闭编辑面板">
-            <Button variant="ghost" size="icon" title="关闭" aria-label="关闭编辑面板" onClick={requestClose}>
+            <Button variant="ghost" size="icon" aria-label="关闭编辑面板" onClick={requestClose}>
               <X />
             </Button>
           </Tooltip>
