@@ -23,6 +23,10 @@ interface WheelProps {
  * 库在自己的根节点上用 `{ passive: false }` 监听 wheel 并 preventDefault，所以
  * 轮盘绝不能常驻在可滚动面板里（触控板一滑就连改好几格，页面还纹丝不动）——
  * 现在所有 Wheel 都只出现在 time-picker 的弹层里，那里没有别的可滚内容。
+ *
+ * 滚轮只喂给**当前聚焦的那一列**（凹槽亮着的那列）：弹层打开时第一列已经聚焦，
+ * 所以常用路径不需要额外点击；指针压在别的列上滑动则放行给页面，避免
+ * 「想改分、手滑到秒」这种串列误改。
  */
 export function Wheel({ value, min, max, step = 1, onChange, label, className }: WheelProps): React.JSX.Element {
   const count = Math.floor((max - min) / step) + 1
@@ -63,6 +67,14 @@ export function Wheel({ value, min, max, step = 1, onChange, label, className }:
       className={cn('flex flex-col items-center gap-0.5', className)}
       role="group"
       aria-label={label}
+      onPointerDown={() => {
+        // 库在自己的 mousedown 里 preventDefault，浏览器默认的聚焦会被一起吞掉
+        groupRef.current?.querySelector<HTMLElement>('[data-rwp]')?.focus()
+      }}
+      onWheelCapture={(event) => {
+        const picker = groupRef.current?.querySelector<HTMLElement>('[data-rwp]')
+        if (picker && document.activeElement !== picker) event.stopPropagation()
+      }}
     >
       {/* 拟物凹槽窗口：高度为轮盘的 1/3，居中裁切（透过窗口看轮盘正中的选中值）；亮起一圈表示键盘焦点在这里 */}
       <WheelPickerWrapper className="h-[85px] w-full items-center rounded-md shadow-[var(--neu-inset-sm)] transition-shadow focus-within:ring-2 focus-within:ring-[var(--ring)]">
