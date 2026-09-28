@@ -9,7 +9,6 @@ import { EditorRow, EditorSection, EditorSheet } from '@/components/editor-sheet
 import { GoalInput } from '@/components/goal-input'
 import { DateTimeField, IntervalField } from '@/components/time-picker'
 import { Button } from '@/components/ui/button'
-import { DeleteButton } from '@/components/delete-button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -256,7 +255,19 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
   }
 
   return (
-    <EditorSheet open title={name || '未命名提醒'} description="间隔提醒" onClose={close}>
+    <EditorSheet
+      open
+      title={name || '未命名提醒'}
+      description="间隔提醒"
+      onClose={close}
+      deletion={{
+        label: '删除提醒',
+        confirmText: `确定删除“${item.name}”？删除后这条提醒的打卡记录仍留在统计里。`,
+        armed: deleteArmed,
+        onArm: setDeleteArmed,
+        onConfirm: onDelete
+      }}
+    >
       <EditorSection title="基础">
         <Field label="名称">
           <Input
@@ -358,17 +369,6 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
         </Field>
       </EditorSection>
 
-      <EditorSection title="危险操作" tone="danger">
-        {deleteArmed ? (
-          <div className="flex flex-wrap items-center justify-end gap-2 rounded-md bg-destructive/8 px-3 py-2.5">
-            <span className="mr-auto text-xs text-destructive">确定删除“{item.name}”？</span>
-            <Button variant="ghost" size="sm" onClick={() => setDeleteArmed(false)}>取消</Button>
-            <Button variant="destructive" size="sm" onClick={onDelete}>确认删除</Button>
-          </div>
-        ) : (
-          <DeleteButton label="删除提醒" onClick={() => setDeleteArmed(true)} className="self-start" />
-        )}
-      </EditorSection>
     </EditorSheet>
   )
 }

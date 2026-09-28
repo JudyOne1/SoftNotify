@@ -3,19 +3,31 @@ import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
+import { Disclosure } from '@/components/disclosure'
+import { DeleteButton } from '@/components/delete-button'
 import { useId } from 'react'
 import { cn } from '@/lib/utils'
 import { RowLabelId, RowErrorId } from '@/components/row-label'
+
+interface Deletion {
+  label: string
+  confirmText: React.ReactNode
+  armed: boolean
+  onArm: (armed: boolean) => void
+  onConfirm: () => void
+}
 
 interface EditorSheetProps {
   open: boolean
   title: string
   description?: string
   onClose: () => void
+  /** 删除动作放在页脚左下角：它是整个面板唯一的破坏性操作，不该混在滚动的表单里 */
+  deletion?: Deletion
   children: React.ReactNode
 }
 
-function EditorSheet({ open, title, description, onClose, children }: EditorSheetProps): React.JSX.Element | null {
+function EditorSheet({ open, title, description, onClose, deletion, children }: EditorSheetProps): React.JSX.Element | null {
   const titleId = React.useId()
   const panelRef = React.useRef<HTMLElement>(null)
   const onCloseRef = React.useRef(onClose)
@@ -110,9 +122,17 @@ function EditorSheet({ open, title, description, onClose, children }: EditorShee
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-1">
           {children}
         </div>
-        <footer className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-t border-border px-5 py-2.5">
+        <Disclosure open={!!deletion?.armed} className="shrink-0 border-t border-border bg-destructive/8">
+          <div className="flex flex-wrap items-center gap-2 px-5 py-2.5">
+            <span className="min-w-0 flex-1 text-xs leading-relaxed text-destructive">{deletion?.confirmText}</span>
+            <Button variant="ghost" size="sm" onClick={() => deletion?.onArm(false)}>取消</Button>
+            <Button variant="destructive" size="sm" onClick={() => deletion?.onConfirm()}>确认删除</Button>
+          </div>
+        </Disclosure>
+        <footer className="flex min-h-14 shrink-0 items-center gap-3 border-t border-border px-5 py-2.5">
+          {deletion && <DeleteButton label={deletion.label} onClick={() => deletion.onArm(true)} />}
           <span className="text-xs text-muted-foreground">修改会自动保存</span>
-          <Button variant="default" size="sm" onClick={requestClose}>完成</Button>
+          <Button variant="default" size="sm" className="ml-auto" onClick={requestClose}>完成</Button>
         </footer>
       </section>
     </div>,
@@ -123,20 +143,18 @@ function EditorSheet({ open, title, description, onClose, children }: EditorShee
 function EditorSection({
   title,
   hint,
-  tone = 'default',
   children,
   className
 }: {
   title: string
   hint?: string
-  tone?: 'default' | 'danger'
   children: React.ReactNode
   className?: string
 }): React.JSX.Element {
   return (
     <section className={cn('border-t border-border py-5 first:border-t-0', className)}>
       <div className="mb-4">
-        <h3 className={cn('text-ui font-semibold', tone === 'danger' && 'text-destructive')}>{title}</h3>
+        <h3 className="text-ui font-semibold">{title}</h3>
         {hint && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{hint}</p>}
       </div>
       <div className="flex flex-col gap-3">{children}</div>

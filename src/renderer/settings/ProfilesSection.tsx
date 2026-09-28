@@ -3,7 +3,6 @@ import { Check, Layers3, Pencil, Plus, Trash2 } from 'lucide-react'
 import type { Profile, ReminderItem, ScheduleItem } from '@shared/types'
 import { EditorSection, EditorSheet } from '@/components/editor-sheet'
 import { Button } from '@/components/ui/button'
-import { DeleteButton } from '@/components/delete-button'
 import { Disclosure } from '@/components/disclosure'
 import { useArrivedIds } from '@/lib/arrived'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -241,6 +240,18 @@ function ProfileEditor({ profile, active, reminders, schedules, onUpdateItems, o
         ? '当前使用的模式'
         : `包含 ${memberCount([...reminders, ...schedules], profile.itemIds)} 项提醒`}
       onClose={onClose}
+      deletion={{
+        label: '删除模式',
+        confirmText: (
+          <>
+            确定删除“{profile.name}”？
+            {active && ' 它正在使用中，删除后所有提醒会回到各自独立的开关状态。'}
+          </>
+        ),
+        armed: deleteArmed,
+        onArm: setDeleteArmed,
+        onConfirm: onDelete
+      }}
     >
       {active && (
         <div className="mt-4 rounded-md bg-primary/10 px-3 py-2 text-xs leading-relaxed text-primary">
@@ -277,20 +288,6 @@ function ProfileEditor({ profile, active, reminders, schedules, onUpdateItems, o
         </EditorSection>
       )}
 
-      <EditorSection title="危险操作" tone="danger">
-        {deleteArmed ? (
-          <div className="flex flex-wrap items-center justify-end gap-2 rounded-md bg-destructive/8 px-3 py-2.5">
-            <span className="mr-auto text-xs text-destructive">
-              确定删除“{profile.name}”？
-              {active && '它正在使用中，删除后所有提醒会回到各自独立的开关状态。'}
-            </span>
-            <Button variant="ghost" size="sm" onClick={() => setDeleteArmed(false)}>取消</Button>
-            <Button variant="destructive" size="sm" onClick={onDelete}>确认删除</Button>
-          </div>
-        ) : (
-          <DeleteButton label="删除模式" onClick={() => setDeleteArmed(true)} className="self-start" />
-        )}
-      </EditorSection>
     </EditorSheet>
   )
 }

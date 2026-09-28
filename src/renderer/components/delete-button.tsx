@@ -19,7 +19,7 @@ export function DeleteButton({
 }): React.JSX.Element {
   // 按钮自身的展开用 hover/focus-visible；内部图标与文字跟着 group 走
   const expand =
-    'hover:w-[140px] hover:bg-destructive hover:text-destructive-foreground focus-visible:w-[140px] focus-visible:bg-destructive focus-visible:text-destructive-foreground'
+    'hover:w-[96px] hover:bg-destructive hover:text-destructive-foreground focus-visible:w-[96px] focus-visible:bg-destructive focus-visible:text-destructive-foreground'
 
   return (
     <button
@@ -27,7 +27,7 @@ export function DeleteButton({
       aria-label={label}
       onClick={onClick}
       className={cn(
-        'group relative flex h-[50px] w-[50px] flex-none cursor-pointer items-center justify-center overflow-hidden rounded-full',
+        'group relative flex h-9 w-9 flex-none cursor-pointer items-center justify-center overflow-hidden rounded-full',
         'bg-card text-muted-foreground shadow-[var(--neu-inset-sm)]',
         'transition-[width,background-color,color] duration-[280ms] ease-[var(--ease-signature)]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
@@ -39,7 +39,7 @@ export function DeleteButton({
         aria-hidden
         className={cn(
           'flex items-center justify-center transition-transform duration-[280ms] ease-[var(--ease-signature)]',
-          'group-hover:translate-y-[220%] group-focus-visible:translate-y-[220%]'
+          'group-hover:translate-y-[230%] group-focus-visible:translate-y-[230%]'
         )}
       >
         <Trash2 className="size-4" />
