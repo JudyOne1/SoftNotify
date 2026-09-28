@@ -5,10 +5,16 @@ import { ErrorBlock } from '@/components/error-block'
 import { Disclosure } from '@/components/disclosure'
 import { DebouncedSlider } from '@/components/debounced-slider'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Segmented } from '@/components/ui/segmented'
 import ZonePicker from './ZonePicker'
 import { SettingsGroup, SettingsRow } from './SettingsGroup'
 import { SettingsSwitch } from '@/components/settings-switch'
 import type { SettingsActions } from './useSettingsActions'
+
+const FORM_OPTIONS = [
+  { value: 'danmaku' as const, label: '飘行弹幕' },
+  { value: 'card' as const, label: '角落卡片' }
+]
 
 const SPEED_PRESETS = [
   { label: '慢速', sec: 17 },
@@ -50,18 +56,12 @@ export default function DanmakuSection({
     <>
       <SettingsGroup title="外观">
         <SettingsRow label="呈现形态" hint={isCard ? '固定在屏幕角落出现，读完自动消失' : '从屏幕一侧横飘到另一侧'}>
-          <Select
+          <Segmented
+            label="呈现形态"
             value={config.danmaku.form}
-            onValueChange={(v) => void actions.patch({ danmaku: { ...config.danmaku, form: v as 'danmaku' | 'card' } })}
-          >
-            <SelectTrigger className="min-w-36">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="danmaku">飘行弹幕</SelectItem>
-              <SelectItem value="card">角落卡片</SelectItem>
-            </SelectContent>
-          </Select>
+            options={FORM_OPTIONS}
+            onChange={(v) => void actions.patch({ danmaku: { ...config.danmaku, form: v } })}
+          />
         </SettingsRow>
         {isCard && (
           <>

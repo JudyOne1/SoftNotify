@@ -7,7 +7,12 @@ import { Button } from '@/components/ui/button'
 import { ErrorBlock } from '@/components/error-block'
 import { Disclosure } from '@/components/disclosure'
 import { cn } from '@/lib/utils'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Segmented } from '@/components/ui/segmented'
+
+const METRIC_OPTIONS = [
+  { value: 'checkins' as const, label: '打卡次数' },
+  { value: 'usage' as const, label: '活跃时长' }
+]
 
 type Metric = 'checkins' | 'usage'
 
@@ -79,15 +84,7 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-end gap-2">
-        <Select value={metric} onValueChange={(v) => setMetric(v as Metric)}>
-          <SelectTrigger className="h-8 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="checkins">打卡次数</SelectItem>
-            <SelectItem value="usage">活跃时长</SelectItem>
-          </SelectContent>
-        </Select>
+        <Segmented label="统计口径" value={metric} options={METRIC_OPTIONS} onChange={setMetric} className="w-44" />
         <Button variant="secondary" size="sm" onClick={() => void exportStats()}>
           导出 JSON
         </Button>
