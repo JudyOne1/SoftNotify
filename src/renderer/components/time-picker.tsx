@@ -61,7 +61,7 @@ export function TimeField({
     <Popover.Root>
       <Trigger text={`${pad(h)}:${pad(m)}`} disabled={disabled} className={className} />
       <Popover.Portal>
-        <Popover.Content sideOffset={6} className={panelClass} onOpenAutoFocus={(event) => event.preventDefault()}>
+        <Popover.Content sideOffset={6} className={panelClass}>
           <div className="grid w-36 grid-cols-2 gap-2">
             <Wheel label="时" value={h} min={0} max={23} onChange={(v) => onChange(`${pad(v)}:${pad(m)}`)} />
             <Wheel label="分" value={m} min={0} max={59} onChange={(v) => onChange(`${pad(h)}:${pad(v)}`)} />
@@ -88,7 +88,7 @@ export function IntervalField({
     <Popover.Root>
       <Trigger text={text} className={className} />
       <Popover.Portal>
-        <Popover.Content sideOffset={6} className={panelClass} onOpenAutoFocus={(event) => event.preventDefault()}>
+        <Popover.Content sideOffset={6} className={panelClass}>
           <div className="grid w-52 grid-cols-4 gap-1.5">
             <Wheel label="天" value={parts.d} min={0} max={7} onChange={(v) => onParts({ d: v })} />
             <Wheel label="时" value={parts.h} min={0} max={23} onChange={(v) => onParts({ h: v })} />
@@ -96,7 +96,7 @@ export function IntervalField({
             <Wheel label="秒" value={parts.s} min={0} max={59} step={5} onChange={(v) => onParts({ s: v })} />
           </div>
           <p className="mt-2.5 text-note leading-normal text-muted-foreground">
-            点一下轮盘再用滚轮，或直接按住拖动、按 ↑↓
+            滚动或按住拖动调节，聚焦后 ↑↓ 微调
           </p>
         </Popover.Content>
       </Popover.Portal>
@@ -182,7 +182,7 @@ export function DateTimeField({
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Trigger text={display} className={className} />
       <Popover.Portal>
-        <Popover.Content sideOffset={6} className={panelClass} onOpenAutoFocus={(event) => event.preventDefault()}>
+        <Popover.Content sideOffset={6} className={panelClass}>
           <div className="grid w-56 grid-cols-3 gap-2">
             <DayWheel value={dayOffset} onChange={(offset) => commit(offset, now.getHours(), now.getMinutes())} />
             <Wheel label="时" value={now.getHours()} min={0} max={23} onChange={(v) => commit(dayOffset, v, now.getMinutes())} />
