@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import type { Config, StatsSummary, TrayPanelSnapshot } from '@shared/types'
 import { computeScheduleAt } from '@shared/schedule-core'
+import { effectiveProfile, itemInEffect, reminderKey, scheduleKey } from '@shared/profile-core'
 import { inQuietHours } from '@shared/quiet'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -50,6 +51,7 @@ interface Props {
   onStopFocus: () => void
   onManageReminders: () => void
   onApplyProfile: (id: string) => void
+  onClearProfile: () => void
   onTestReminder: () => void
 }
 
@@ -67,6 +69,7 @@ export default function TodaySection({
   onStopFocus,
   onManageReminders,
   onApplyProfile,
+  onClearProfile,
   onTestReminder
 }: Props): React.JSX.Element {
   const [stats, setStats] = useState<StatsSummary | null>(null)
@@ -82,14 +85,14 @@ export default function TodaySection({
     const refresh = async (): Promise<void> => {
       const intervalItems = await Promise.all(
         config.reminders
-          .filter((item) => item.enabled)
+          .filter((item) => itemInEffect(config, reminderKey(item.id), item.enabled))
           .map(async (item): Promise<NextItem | null> => {
             const at = await window.notifyAPI.nextFireFor(item.id)
             return at ? { id: item.id, name: item.name, at, kind: 'interval' } : null
           })
       )
       const scheduleItems = config.schedules
-        .filter((item) => item.enabled)
+        .filter((item) => itemInEffect(config, scheduleKey(item.id), item.enabled))
         .map((item): NextItem | null => {
           const at = computeScheduleAt(item)
           return at > Date.now() ? { id: item.id, name: item.name, at, kind: 'schedule' } : null
@@ -127,11 +130,13 @@ export default function TodaySection({
   const status = statusSnapshot ?? fallbackStatus
   const tone = statusTone(status.kind)
 
+  // 今日目标跟着「自己的开关」走，不跟着模式：打卡是通用的，
+  // 工作模式不提醒你护眼，不代表你今天没护眼。和托盘的补打卡保持同一口径。
   const goalItems = useMemo(
     () => [...config.reminders, ...config.schedules].filter((item) => item.enabled && item.dailyGoal),
     [config.reminders, config.schedules]
   )
-  const activeProfile = config.profiles.find((profile) => profile.id === config.activeProfile)
+  const activeProfile = effectiveProfile(config)
   const memberTotal = activeProfile
     ? memberCount(toRefs(config.reminders, config.schedules), activeProfile.itemIds)
     : 0
@@ -288,7 +293,8 @@ export default function TodaySection({
                   模式
                 </span>
                 <Select value={activeProfile?.id ?? 'custom'} onValueChange={(value) => {
-                  if (value !== 'custom') onApplyProfile(value)
+                  if (value === 'custom') onClearProfile()
+                  else onApplyProfile(value)
                 }}>
                   <SelectTrigger className="h-8 w-40 text-ui leading-normal">
                     <SelectValue />
@@ -303,7 +309,7 @@ export default function TodaySection({
                 <span className="text-xs text-muted-foreground">
                   {activeProfile
                     ? `包含 ${memberTotal} 项`
-                    : `${config.reminders.filter((item) => item.enabled).length} 项提醒各自独立`}
+                    : `${config.reminders.filter((item) => item.enabled).length + config.schedules.filter((item) => item.enabled).length} 项提醒各自独立`}
                 </span>
               </div>
 </section>

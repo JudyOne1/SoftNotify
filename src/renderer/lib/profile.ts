@@ -1,4 +1,5 @@
 import type { Profile, ReminderItem, ScheduleItem } from '@shared/types'
+import { reminderKey, scheduleKey } from '@shared/profile-core'
 
 export interface ProfileItemRef {
   key: string
@@ -8,18 +9,9 @@ export interface ProfileItemRef {
 
 export function toRefs(reminders: ReminderItem[], schedules: ScheduleItem[]): ProfileItemRef[] {
   return [
-    ...reminders.map((item) => ({ key: `r:${item.id}`, name: item.name, enabled: item.enabled })),
-    ...schedules.map((item) => ({ key: `s:${item.id}`, name: item.name, enabled: item.enabled }))
+    ...reminders.map((item) => ({ key: reminderKey(item.id), name: item.name, enabled: item.enabled })),
+    ...schedules.map((item) => ({ key: scheduleKey(item.id), name: item.name, enabled: item.enabled }))
   ]
-}
-
-/** 应用模式就是把「成员之外」的条目全部停用，这里算出这一次到底会改动什么 */
-export function profileDelta(refs: ProfileItemRef[], itemIds: string[]) {
-  const wanted = new Set(itemIds)
-  return {
-    enable: refs.filter((item) => wanted.has(item.key) && !item.enabled),
-    disable: refs.filter((item) => !wanted.has(item.key) && item.enabled)
-  }
 }
 
 /** 模式成员里仍然存在的引用；删除提醒/日程后 itemIds 会留下失效 id，计数必须走这里 */
@@ -32,10 +24,19 @@ export function memberCount(refs: readonly { key: string }[], itemIds: string[])
   return validMemberIds(refs, itemIds).length
 }
 
-export function describeDelta(refs: ProfileItemRef[], profile: Profile): string {
-  const { enable, disable } = profileDelta(refs, profile.itemIds)
-  if (enable.length === 0 && disable.length === 0) return '当前状态已与模式一致'
-  return [enable.length ? `启用 ${enable.length} 项` : '', disable.length ? `停用 ${disable.length} 项` : '']
-    .filter(Boolean)
-    .join('、')
+/** 切到这个模式之后会怎样：谁继续响、谁因为不在模式里而停响、谁在模式里但自己关着 */
+export function profilePreview(refs: ProfileItemRef[], itemIds: string[]) {
+  const wanted = new Set(itemIds)
+  return {
+    keeps: refs.filter((item) => item.enabled && wanted.has(item.key)),
+    mutes: refs.filter((item) => item.enabled && !wanted.has(item.key)),
+    silent: refs.filter((item) => !item.enabled && wanted.has(item.key))
+  }
+}
+
+export function describeProfile(refs: ProfileItemRef[], profile: Profile): string {
+  const { keeps, silent } = profilePreview(refs, profile.itemIds)
+  return silent.length > 0
+    ? `现在响 ${keeps.length} 项 · 另有 ${silent.length} 项你自己关着`
+    : `现在响 ${keeps.length} 项`
 }

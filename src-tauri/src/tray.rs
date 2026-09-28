@@ -386,8 +386,14 @@ fn handle_menu_event(app: &AppHandle, id: &str) {
 pub fn panel_snapshot(state: &State<AppState>) -> Value {
     let cfg = state.store.lock().unwrap().config.clone();
     let now = chrono::Local::now();
-    let has_enabled = cfg.reminders.iter().any(|item| item.enabled)
-        || cfg.schedules.iter().any(|item| item.enabled);
+    let has_enabled = cfg
+        .reminders
+        .iter()
+        .any(|item| cfg.item_in_effect(&format!("r:{}", item.id), item.enabled))
+        || cfg
+            .schedules
+            .iter()
+            .any(|item| cfg.item_in_effect(&format!("s:{}", item.id), item.enabled));
     let (kind, label, detail, resume_at) = if cfg.paused {
         ("paused", "已暂停", "所有自动提醒暂时停止".to_string(), None)
     } else if let Some(until) = cfg
@@ -446,7 +452,11 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
 
     let mut goal_items = 0usize;
     let mut goals_completed = 0usize;
-    for item in cfg.reminders.iter().filter(|item| item.enabled) {
+    for item in cfg
+        .reminders
+        .iter()
+        .filter(|item| cfg.item_in_effect(&format!("r:{}", item.id), item.enabled))
+    {
         if let Some(goal) = item.daily_goal.filter(|goal| *goal > 0) {
             goal_items += 1;
             if state.stats.today_count_for(&item.id) >= goal as usize {
@@ -454,7 +464,11 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
             }
         }
     }
-    for item in cfg.schedules.iter().filter(|item| item.enabled) {
+    for item in cfg
+        .schedules
+        .iter()
+        .filter(|item| cfg.item_in_effect(&format!("s:{}", item.id), item.enabled))
+    {
         if let Some(goal) = item.daily_goal.filter(|goal| *goal > 0) {
             goal_items += 1;
             if state.stats.today_count_for(&item.id) >= goal as usize {

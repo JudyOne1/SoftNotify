@@ -37,6 +37,15 @@ pub fn apply_config_change(app: &tauri::AppHandle) {
         )
     };
     if let Some(s) = state.scheduler.lock().unwrap().as_ref() {
+        // 调度器只看 enabled，所以模式在这里以「不参与就不交给它」的方式生效
+        let reminders: Vec<_> = reminders
+            .into_iter()
+            .filter(|r| cfg.item_in_effect(&format!("r:{}", r.id), r.enabled))
+            .collect();
+        let schedules: Vec<_> = schedules
+            .into_iter()
+            .filter(|s| cfg.item_in_effect(&format!("s:{}", s.id), s.enabled))
+            .collect();
         s.sync(scheduler::SyncData { reminders, schedules });
         s.set_missed_policy(&cfg.missed_policy);
     }

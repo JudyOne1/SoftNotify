@@ -124,7 +124,11 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
   }
 
   async function deleteProfile(id: string): Promise<void> {
-    await patch({ profiles: (config?.profiles ?? []).filter((item) => item.id !== id) })
+    // 模式现在是过滤器，删掉正在用的那个如果不清 activeProfile，全部提醒会静默
+    await patch({
+      profiles: (config?.profiles ?? []).filter((item) => item.id !== id),
+      ...(config?.activeProfile === id ? { activeProfile: null } : {})
+    })
   }
 
   return {

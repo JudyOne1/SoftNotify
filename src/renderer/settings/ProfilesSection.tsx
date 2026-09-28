@@ -8,7 +8,7 @@ import { useArrivedIds } from '@/lib/arrived'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { memberCount, profileDelta, validMemberIds } from '@/lib/profile'
+import { memberCount, profilePreview, validMemberIds } from '@/lib/profile'
 
 interface ItemRef {
   key: string
@@ -93,6 +93,10 @@ export default function ProfilesSection({
         </Button>
       </div>
 
+      <p className="mb-3 text-note leading-relaxed text-muted-foreground">
+        模式是一组参与提醒的清单，切换它不会改动任何提醒自己的开关。
+      </p>
+
       <article className="mb-2 flex min-h-[70px] items-center gap-3 rounded-lg border border-border bg-card px-3.5 py-2.5 shadow-[var(--neu-raised-sm)]">
         <span className={cn(
           'flex size-9 shrink-0 items-center justify-center rounded-md',
@@ -117,7 +121,7 @@ export default function ProfilesSection({
           {profiles.map((profile, index) => {
             const itemCount = memberCount(allRefs, profile.itemIds)
             const active = activeProfile === profile.id
-            const delta = profileDelta(allRefs, profile.itemIds)
+            const preview = profilePreview(allRefs, profile.itemIds)
             const previewing = previewId === profile.id
             return (
               <Disclosure key={profile.id} open animateOnMount={arrived.has(profile.id)}
@@ -134,7 +138,7 @@ export default function ProfilesSection({
                     <span className="mt-1 block text-note text-muted-foreground">
                       {active
                         ? `当前使用 · 包含 ${itemCount} 项`
-                        : `共 ${itemCount} 项 · 应用后停用 ${delta.disable.length} 项`}
+                        : `共 ${itemCount} 项 · 应用后 ${preview.mutes.length} 项停响`}
                     </span>
                   </button>
                   <Button
@@ -154,20 +158,17 @@ export default function ProfilesSection({
                 {previewing && !active && (
                   <div className="border-t border-border bg-muted/40 px-3.5 py-3">
                     <p className="text-xs text-muted-foreground">
-                      模式会记住一组启用状态，应用后不在这个模式里的提醒会被停用。
+                      模式只决定哪些提醒参与，不会改动它们各自的开关；切回来就恢复。
                     </p>
-                    {delta.enable.length + delta.disable.length === 0 ? (
-                      <p className="mt-2 text-ui text-success">当前状态已与「{profile.name}」一致，应用不会改动任何提醒</p>
-                    ) : (
-                      <div className="mt-2 flex flex-col gap-2">
-                        {delta.enable.length > 0 && (
-                          <DeltaList title="将启用" names={delta.enable.map((item) => item.name)} tone="text-success" />
-                        )}
-                        {delta.disable.length > 0 && (
-                          <DeltaList title="将停用" names={delta.disable.map((item) => item.name)} tone="text-warning" />
-                        )}
-                      </div>
-                    )}
+                    <div className="mt-2 flex flex-col gap-2">
+                      <NameRow title="继续响" names={preview.keeps.map((item) => item.name)} tone="text-success" />
+                      {preview.mutes.length > 0 && (
+                        <NameRow title="会停响" names={preview.mutes.map((item) => item.name)} tone="text-warning" />
+                      )}
+                      {preview.silent.length > 0 && (
+                        <NameRow title="本就关着" names={preview.silent.map((item) => item.name)} tone="text-muted-foreground" />
+                      )}
+                    </div>
                     <div className="mt-3 flex justify-end gap-2">
                       <Button variant="ghost" size="sm" onClick={() => setPreviewId(null)}>取消</Button>
                       <Button
@@ -255,15 +256,15 @@ function ProfileEditor({ profile, active, reminders, schedules, onUpdateItems, o
     >
       {active && (
         <div className="mt-4 rounded-md bg-primary/10 px-3 py-2 text-xs leading-relaxed text-primary">
-          当前模式正在使用，成员变化会立即更新提醒的启用状态。
+          当前模式正在使用，这里的勾选变化会立刻决定哪些提醒会响。
         </div>
       )}
 
-      <EditorSection title="间隔提醒" hint="应用模式时，只启用这里勾选的间隔提醒">
+      <EditorSection title="间隔提醒" hint="勾选 = 这个模式下参与响；不勾的切过来会停响">
         <ItemList items={reminders} selectedIds={profile.itemIds} onToggle={toggleItem} empty="还没有可选的间隔提醒" />
       </EditorSection>
 
-      <EditorSection title="定时日程" hint="应用模式时，只启用这里勾选的定时日程">
+      <EditorSection title="定时日程" hint="勾选 = 这个模式下参与响；不勾的切过来会停响">
         <ItemList items={schedules} selectedIds={profile.itemIds} onToggle={toggleItem} empty="还没有可选的定时日程" />
       </EditorSection>
 
@@ -308,7 +309,7 @@ function ItemList({ items, selectedIds, onToggle, empty }: {
           <label key={item.key} className={cn('flex min-h-11 cursor-pointer items-center gap-3 py-2', index > 0 && 'border-t border-border')}>
             <Checkbox checked={included} onCheckedChange={() => onToggle(item.key)} />
             <span className={cn('min-w-0 flex-1 truncate text-sm', !included && 'text-muted-foreground')}>{item.name}</span>
-            <span className="shrink-0 text-note text-muted-foreground">{item.enabled ? '当前开启' : '当前关闭'}</span>
+            <span className="shrink-0 text-note text-muted-foreground">{item.enabled ? '自己开关：开' : '自己开关：关'}</span>
           </label>
         )
       })}
@@ -316,11 +317,11 @@ function ItemList({ items, selectedIds, onToggle, empty }: {
   )
 }
 
-function DeltaList({ title, names, tone }: { title: string; names: string[]; tone: string }): React.JSX.Element {
+function NameRow({ title, names, tone }: { title: string; names: string[]; tone: string }): React.JSX.Element {
   return (
     <div className="flex items-start gap-2 text-ui">
-      <span className={cn('w-14 flex-none text-xs leading-5', tone)}>{title}</span>
-      <span className="min-w-0 flex-1 leading-5 text-muted-foreground">{names.join('、')}</span>
+      <span className={cn('w-16 flex-none text-xs leading-5', tone)}>{title}</span>
+      <span className="min-w-0 flex-1 leading-5 text-muted-foreground">{names.length > 0 ? names.join('、') : '无'}</span>
     </div>
   )
 }

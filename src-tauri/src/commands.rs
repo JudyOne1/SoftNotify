@@ -1,5 +1,4 @@
 use serde_json::{json, Value};
-use std::collections::HashSet;
 use tauri::{AppHandle, Manager, State};
 
 use crate::remind;
@@ -322,31 +321,19 @@ pub fn pomodoro_state(state: State<AppState>) -> Value {
     })
 }
 
+/// 应用模式 = 只切换「当前哪个模式参与」，不再改写每条提醒自己的开关
 #[tauri::command]
 pub fn profile_apply(app: AppHandle, state: State<AppState>, id: String) -> Value {
-    let cfg = state.store.lock().unwrap().config.clone();
-    if let Some(p) = cfg.profiles.iter().find(|p| p.id == id) {
-        let ids: HashSet<String> = p.item_ids.iter().cloned().collect();
-        let reminders: Vec<Value> = cfg
-            .reminders
-            .iter()
-            .map(|r| {
-                let mut v = serde_json::to_value(r).unwrap();
-                v["enabled"] = json!(ids.contains(&format!("r:{}", r.id)));
-                v
-            })
-            .collect();
-        let schedules: Vec<Value> = cfg
-            .schedules
-            .iter()
-            .map(|s| {
-                let mut v = serde_json::to_value(s).unwrap();
-                v["enabled"] = json!(ids.contains(&format!("s:{}", s.id)));
-                v
-            })
-            .collect();
-        let patch = json!({ "reminders": reminders, "schedules": schedules, "activeProfile": id });
-        state.store.lock().unwrap().apply_patch(patch);
+    let exists = state
+        .store
+        .lock()
+        .unwrap()
+        .config
+        .profiles
+        .iter()
+        .any(|p| p.id == id);
+    if exists {
+        state.store.lock().unwrap().apply_patch(json!({ "activeProfile": id }));
     }
     drop(state);
     crate::apply_config_change(&app);
@@ -403,10 +390,11 @@ pub fn profile_save(app: AppHandle, state: State<AppState>, name: String) -> Val
         let mut store = state.store.lock().unwrap();
         let cfg = &store.config;
         let mut item_ids: Vec<String> = Vec::new();
-        for s in cfg.schedules.iter().filter(|s| s.enabled) {
+        // 「把现在存成一个模式」存的是此刻真正会响的那批，不是所有开关打开的
+        for s in cfg.schedules.iter().filter(|s| cfg.item_in_effect(&format!("s:{}", s.id), s.enabled)) {
             item_ids.push(format!("s:{}", s.id));
         }
-        for r in cfg.reminders.iter().filter(|r| r.enabled) {
+        for r in cfg.reminders.iter().filter(|r| cfg.item_in_effect(&format!("r:{}", r.id), r.enabled)) {
             item_ids.push(format!("r:{}", r.id));
         }
         let id = format!("p-{}", chrono::Local::now().timestamp_millis());

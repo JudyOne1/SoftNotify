@@ -1,72 +1,53 @@
 import { describe, expect, it } from 'vitest'
-import { applyItemEnabled, collectEnabledIds, migrateLegacyProfiles } from '../src/shared/profile-core'
+import { effectiveProfile, itemInEffect, profileAllows, reminderKey, scheduleKey } from '../src/shared/profile-core'
 
-const toKey = (prefix: 'r' | 's', id: string): string => `${prefix}:${id}`
+const scope = (activeProfile: string | null, itemIds: string[] = ['r:water', 's:sleep']) => ({
+  profiles: activeProfile === null ? [] : [{ id: activeProfile, name: '工作', itemIds }],
+  activeProfile
+})
 
-describe('migrateLegacyProfiles', () => {
-  it('快照中 enabled 的项转为引用 id（保留 r:/s: 前缀）', () => {
-    const legacy = [
-      {
-        id: 'p1',
-        name: '工作',
-        patch: {
-          reminders: [
-            { id: 'water', enabled: true },
-            { id: 'eyes', enabled: false }
-          ],
-          schedules: [{ id: 'sleep', enabled: true }]
-        }
-      }
-    ]
-    expect(migrateLegacyProfiles(legacy, toKey)).toEqual([
-      { id: 'p1', name: '工作', itemIds: ['r:water', 's:sleep'] }
-    ])
+describe('effectiveProfile', () => {
+  it('没有模式时返回 null', () => {
+    expect(effectiveProfile(scope(null))).toBeNull()
   })
 
-  it('无 patch / 非数组输入 → 空数组或空引用', () => {
-    expect(migrateLegacyProfiles([], toKey)).toEqual([])
-    expect(migrateLegacyProfiles(undefined, toKey)).toEqual([])
-    expect(migrateLegacyProfiles([{ id: 'p1', name: 'x' }], toKey)).toEqual([{ id: 'p1', name: 'x', itemIds: [] }])
-  })
-
-  it('无 id 的非法条目跳过', () => {
-    expect(migrateLegacyProfiles([{ name: 'bad' }], toKey)).toEqual([])
+  it('activeProfile 指向已删除的模式时按「没有模式」处理，否则会静默掉全部提醒', () => {
+    expect(effectiveProfile({ profiles: [], activeProfile: 'gone' })).toBeNull()
   })
 })
 
-describe('applyItemEnabled', () => {
-  const reminders = [
-    { id: 'water', enabled: false },
-    { id: 'eyes', enabled: true }
-  ]
-  const schedules = [{ id: 'sleep', enabled: true }]
-
-  it('引用集合内的启用、集合外的停用', () => {
-    const result = applyItemEnabled(reminders, schedules, ['r:water'])
-    expect(result.reminders).toEqual([
-      { id: 'water', enabled: true },
-      { id: 'eyes', enabled: false }
-    ])
-    expect(result.schedules).toEqual([{ id: 'sleep', enabled: false }])
+describe('profileAllows', () => {
+  it('没有模式时一切都参与', () => {
+    expect(profileAllows(scope(null), 'r:anything')).toBe(true)
   })
 
-  it('不改变项的其他字段（引用同一份本体）', () => {
-    const withExtra = [{ id: 'water', enabled: false, intervalMinutes: 60 }]
-    const result = applyItemEnabled(withExtra, [], ['r:water'])
-    expect(result.reminders[0]).toEqual({ id: 'water', enabled: true, intervalMinutes: 60 })
+  it('成员内参与、成员外不参与', () => {
+    const s = scope('p1')
+    expect(profileAllows(s, reminderKey('water'))).toBe(true)
+    expect(profileAllows(s, scheduleKey('sleep'))).toBe(true)
+    expect(profileAllows(s, reminderKey('eyes'))).toBe(false)
+  })
+
+  it('间隔提醒与定时日程不因 id 相同而串台', () => {
+    const s = scope('p1', ['r:a'])
+    expect(profileAllows(s, 'r:a')).toBe(true)
+    expect(profileAllows(s, 's:a')).toBe(false)
   })
 })
 
-describe('collectEnabledIds', () => {
-  it('收集当前启用项并加前缀', () => {
-    expect(
-      collectEnabledIds(
-        [
-          { id: 'water', enabled: true },
-          { id: 'eyes', enabled: false }
-        ],
-        [{ id: 'sleep', enabled: true }]
-      )
-    ).toEqual(['r:water', 's:sleep'])
+describe('itemInEffect', () => {
+  it('自己的开关仍然是最终决定权：模式内但关着 = 不响', () => {
+    expect(itemInEffect(scope('p1'), 'r:water', false)).toBe(false)
+  })
+
+  it('模式不改写任何开关：不在模式内只是不参与，开关本身不动', () => {
+    const s = scope('p1', ['r:water'])
+    expect(itemInEffect(s, 'r:eyes', true)).toBe(false)
+    expect(itemInEffect(s, 'r:water', true)).toBe(true)
+  })
+
+  it('解除模式后，所有自己开着的都恢复', () => {
+    const s = scope(null)
+    expect(itemInEffect(s, 'r:eyes', true)).toBe(true)
   })
 })

@@ -68,8 +68,9 @@ export interface ScheduleItem {
 }
 
 /**
- * 模式：引用式容器——一组「启用的提醒项」（r:/s: 前缀）。
- * 项本体只有一份，编辑在提醒分区进行，所有模式共享；应用模式只切换 enabled。
+ * 模式：引用式容器——一组「参与响的提醒项」（r:/s: 前缀）。
+ * 项本体只有一份，编辑在提醒分区进行，所有模式共享；
+ * 切换模式只换这个过滤器，不改每条提醒自己的 enabled。
  */
 export interface Profile {
   id: string

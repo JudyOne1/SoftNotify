@@ -19,7 +19,7 @@ import { SettingsSearch } from '@/components/settings-search'
 import type { SettingEntry } from '@/lib/settings-index'
 import { Button } from '@/components/ui/button'
 import { statusTone } from '@/lib/status'
-import { describeDelta, toRefs } from '@/lib/profile'
+import { describeProfile, toRefs } from '@/lib/profile'
 import { cn } from '@/lib/utils'
 
 type LeafKey = TodayView | 'reminders' | 'schedules' | 'profiles' | 'sound' | 'quiet' | 'danmaku' | 'app'
@@ -247,9 +247,13 @@ export default function SettingsApp(): React.JSX.Element {
             onApplyProfile={(id) => {
               const profile = cfg.profiles.find((item) => item.id === id)
               if (profile) {
-                show(`已切到「${profile.name}」· ${describeDelta(toRefs(cfg.reminders, cfg.schedules), profile)}`, 'info')
+                show(`已切到「${profile.name}」· ${describeProfile(toRefs(cfg.reminders, cfg.schedules), profile)}`, 'info')
               }
               void write(() => window.notifyAPI.applyProfile(id)).then(setConfig)
+            }}
+            onClearProfile={() => {
+              show('已解除模式 · 每条提醒按自己的开关走', 'info')
+              void write(() => window.notifyAPI.clearProfile()).then(setConfig)
             }}
             onTestReminder={() => void actions.testReminder()}
           />

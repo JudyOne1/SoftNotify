@@ -21,7 +21,8 @@ import { ErrorBlock } from '@/components/error-block'
 import { cn } from '@/lib/utils'
 import { statusTone } from '@/lib/status'
 import { formatCountdown, formatDistance, formatListTime, formatResumeAt } from '@/lib/format'
-import { describeDelta, memberCount, toRefs } from '@/lib/profile'
+import { describeProfile, memberCount, toRefs } from '@/lib/profile'
+import { effectiveProfile } from '@shared/profile-core'
 
 /** 面板中部的展开区：一次只展开一个，避免浮层被固定尺寸窗口裁切 */
 type Panel = 'status' | 'pause' | 'checkin' | 'focus'
@@ -133,10 +134,17 @@ export default function TrayPanelApp(): React.JSX.Element {
   async function applyProfile(id: string): Promise<void> {
     if (!config) return
     const profile = config.profiles.find((item) => item.id === id)
-    const summary = profile ? describeDelta(toRefs(config.reminders, config.schedules), profile) : '模式已切换'
+    const summary = profile ? describeProfile(toRefs(config.reminders, config.schedules), profile) : '模式已切换'
     setConfig(await window.notifyAPI.applyProfile(id))
     await refresh()
     show(profile ? `已切到「${profile.name}」· ${summary}` : summary, 'info')
+  }
+
+  async function clearProfile(): Promise<void> {
+    if (!config) return
+    setConfig(await window.notifyAPI.clearProfile())
+    await refresh()
+    show('已解除模式 · 每条提醒按自己的开关走', 'info')
   }
 
   if (!config || !snapshot) {
@@ -151,7 +159,7 @@ export default function TrayPanelApp(): React.JSX.Element {
     )
   }
 
-  const activeProfile = config.profiles.find((profile) => profile.id === config.activeProfile)
+  const activeProfile = effectiveProfile(config)
   const memberTotal = activeProfile
     ? memberCount(toRefs(config.reminders, config.schedules), activeProfile.itemIds)
     : 0
@@ -362,7 +370,8 @@ export default function TrayPanelApp(): React.JSX.Element {
           </span>
           {config.profiles.length > 0 && (
             <Select value={config.activeProfile ?? 'custom'} onValueChange={(value) => {
-              if (value !== 'custom') void applyProfile(value)
+              if (value === 'custom') void clearProfile()
+              else void applyProfile(value)
             }}>
               <SelectTrigger className="h-8 w-28 text-xs" aria-label="切换模式">
                 <SelectValue />

@@ -1,5 +1,6 @@
 /* 临时 UI 预览壳：在纯浏览器里渲染真实前端组件，用于设计走查。不参与打包与发布。 */
 import type { Config, ReminderPayload, StatsSummary, TrayPanelSnapshot } from '@shared/types'
+import { itemInEffect, reminderKey, scheduleKey } from '@shared/profile-core'
 
 const now = Date.now()
 
@@ -113,22 +114,33 @@ const mock = {
     itemId === 'r3' ? now + 3 * 3_600_000 : now + 18 * 60_000,
   chooseAudio: async () => ({ canceled: true }),
   audioMissing: async (): Promise<boolean> => q.get('edge') === '1',
-  /** 与 Rust profile_apply 一致：成员内启用、成员外停用 */
+  /** 与 Rust profile_apply 一致：只切换过滤器，不碰每条提醒自己的 enabled */
   applyProfile: async (id: string): Promise<Config> => {
-    const target = config.profiles.find((item) => item.id === id)
-    const wanted = new Set(target?.itemIds ?? [])
+    if (!config.profiles.some((item) => item.id === id)) return config
+    config = { ...config, activeProfile: id }
+    return config
+  },
+  clearProfile: async (): Promise<Config> => {
+    config = { ...config, activeProfile: null }
+    return config
+  },
+  enableAllReminders: async (): Promise<Config> => {
     config = {
       ...config,
-      activeProfile: id,
-      reminders: config.reminders.map((item) => ({ ...item, enabled: wanted.has(`r:${item.id}`) })),
-      schedules: config.schedules.map((item) => ({ ...item, enabled: wanted.has(`s:${item.id}`) }))
+      activeProfile: null,
+      reminders: config.reminders.map((item) => ({ ...item, enabled: true })),
+      schedules: config.schedules.map((item) => ({ ...item, enabled: true }))
     }
     return config
   },
-  clearProfile: async (): Promise<Config> => ({ ...config, activeProfile: null }),
-  enableAllReminders: async (): Promise<Config> => config,
   saveProfile: async (name: string): Promise<Config> => {
-    config = { ...config, profiles: [...config.profiles, { id: `p${Date.now()}`, name, itemIds: [] }] }
+    // 存的是「此刻真正会响的那批」，不是所有开关打开的
+    const itemIds = [
+      ...config.reminders.filter((item) => itemInEffect(config, reminderKey(item.id), item.enabled)).map((item) => reminderKey(item.id)),
+      ...config.schedules.filter((item) => itemInEffect(config, scheduleKey(item.id), item.enabled)).map((item) => scheduleKey(item.id))
+    ]
+    const id = `p${Date.now()}`
+    config = { ...config, profiles: [...config.profiles, { id, name: name.trim(), itemIds }], activeProfile: id }
     return config
   },
   updateProfileItems: async (id: string, itemIds: string[]): Promise<Config> => {

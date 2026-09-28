@@ -336,6 +336,27 @@ impl Default for Config {
 }
 
 impl Config {
+    /// 当前生效的模式。id 指向一个已不存在的模式时必须当作「没有模式」，
+    /// 否则模式一旦变成过滤器，悬空 id 会让所有提醒静默。
+    pub fn active_profile_ref(&self) -> Option<&Profile> {
+        self.active_profile
+            .as_ref()
+            .and_then(|id| self.profiles.iter().find(|p| &p.id == id))
+    }
+
+    /// 模式只决定「这条参不参与响」，不再改写每条提醒自己的开关
+    pub fn profile_allows(&self, key: &str) -> bool {
+        match self.active_profile_ref() {
+            None => true,
+            Some(p) => p.item_ids.iter().any(|k| k == key),
+        }
+    }
+
+    /// 一条提醒此刻到底会不会响：自己开着，且在当前模式里
+    pub fn item_in_effect(&self, key: &str, enabled: bool) -> bool {
+        enabled && self.profile_allows(key)
+    }
+
     /// 字段清洗，与 Electron 版 store.ts 的 normalize/update 对齐
     pub fn normalize(&mut self) {
         if !self.autostart_confirmed {
@@ -393,6 +414,13 @@ impl Config {
             p.item_ids
                 .retain(|v| v.starts_with("r:") || v.starts_with("s:"));
             p.item_ids.truncate(40);
+        }
+        if self
+            .active_profile
+            .as_ref()
+            .is_some_and(|id| !self.profiles.iter().any(|p| &p.id == id))
+        {
+            self.active_profile = None;
         }
         if let Some(s) = self.speed.take() {
             // 旧档位一次性迁移：slow→17s / normal→11s / fast→7s
@@ -739,5 +767,36 @@ mod tests {
         config.paused_until = Some(until);
         config.normalize();
         assert_eq!(config.paused_until, Some(until));
+    }
+
+    #[test]
+    fn profile_filters_without_rewriting_enabled() {
+        let mut config: Config = serde_json::from_value(serde_json::json!({
+            "reminders": [
+                { "id": "a", "name": "喝水", "intervalSeconds": 3600, "enabled": true },
+                { "id": "b", "name": "久坐", "intervalSeconds": 3600, "enabled": true }
+            ],
+            "profiles": [{ "id": "p1", "name": "工作", "itemIds": ["r:a"] }],
+            "activeProfile": "p1"
+        }))
+        .unwrap();
+        config.normalize();
+        assert!(config.item_in_effect("r:a", true));
+        assert!(!config.item_in_effect("r:b", true));
+        // 关键：模式外的那条只是不参与，它自己的开关没被动过
+        assert!(config.reminders.iter().all(|r| r.enabled));
+        assert!(!config.item_in_effect("r:a", false));
+    }
+
+    #[test]
+    fn dangling_active_profile_stops_filtering() {
+        let mut config: Config = serde_json::from_value(serde_json::json!({
+            "profiles": [],
+            "activeProfile": "gone"
+        }))
+        .unwrap();
+        config.normalize();
+        assert_eq!(config.active_profile, None);
+        assert!(config.item_in_effect("r:a", true));
     }
 }
