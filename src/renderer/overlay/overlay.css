@@ -106,6 +106,7 @@ html.overlay-document #root {
   line-height: 1.42;
   white-space: normal;
   overflow-wrap: break-word;
+  transition: opacity 150ms var(--ease-signature);
 }
 
 .dm-card-important {
@@ -121,10 +122,24 @@ html.overlay-document #root {
   background: rgba(18, 22, 30, 0.97);
 }
 
-/* 卡片形态下操作条是卡片下方的一行，而不是药丸旁边的浮层 */
+/* 卡片形态下操作条覆盖在卡片正中浮现：卡片尺寸不变，整叠卡片不会因为悬停而整体上移 */
 .dm-form-card .dm-actions {
-  align-self: flex-start;
-  padding-left: 2px;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* 必须显式给宽度：绝对定位只写 left 时可用宽度会被算成「容器宽 - left」，按钮组会被挤到换行 */
+  width: max-content;
+  translate: -50% -50%;
+  z-index: 1;
+  /* 卡片底色与操作条原本几乎同色，压住后正文会透出来，所以这里要更实、更亮一档 */
+  background: rgba(9, 12, 18, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+/* 操作条比正文窄，两侧会露出半截字；悬停时把正文淡掉，标题行仍标明是哪条提醒 */
+.dm-form-card .danmaku-wrap:hover .dm-card-body,
+.dm-form-card .danmaku-wrap.danmaku-hover .dm-card-body {
+  opacity: 0;
 }
 
 .dm-form-card .dm-card-close {
