@@ -186,6 +186,10 @@ export interface ReminderPayload {
   name?: string
   /** 重要提醒：更大更慢展示 */
   priority?: 'high'
+  /** 今天已打卡次数，让弹幕上的「完成了」有落点 */
+  todayCount?: number
+  /** 这条提醒的每日目标；未设表示只记次数 */
+  dailyGoal?: number
   /** 提示音音色（提醒项单独配置，空则全局） */
   soundPreset?: SoundPreset
   /** 预生成语音片段标识，由提醒类型映射而来 */

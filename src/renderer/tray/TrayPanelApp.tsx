@@ -112,6 +112,8 @@ export default function TrayPanelApp(): React.JSX.Element {
     await window.notifyAPI.checkin(itemId)
     await refresh()
     show(`已补打卡：${name}`)
+    // 计数是展开时才拉的，补完作废一次，下次进来才是新数字
+    setTodayStats(null)
     setPanel('status')
   }
 
@@ -250,11 +252,11 @@ export default function TrayPanelApp(): React.JSX.Element {
                 >
                   <Check className="size-3.5 flex-none text-muted-foreground" />
                   <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                  {item.dailyGoal && (
-                    <span className="flex-none text-note tabular-nums text-muted-foreground">
-                      今天 {todayStats?.todayByItem[item.id] ?? 0}/{item.dailyGoal}
-                    </span>
-                  )}
+                  <span className="flex-none text-note tabular-nums text-muted-foreground">
+                    {item.dailyGoal
+                      ? `今天 ${todayStats?.todayByItem[item.id] ?? 0}/${item.dailyGoal}`
+                      : `今天已记 ${todayStats?.todayByItem[item.id] ?? 0} 次`}
+                  </span>
                 </button>
               ))}
             </div>

@@ -339,13 +339,6 @@ export default function TodaySection({
                       </div>
                     )
                   })}
-                  {goalItems.length === 0 && (
-                    <p className="py-2 text-ui leading-relaxed text-muted-foreground">
-                      {config.reminders.length + config.schedules.length === 0
-                        ? '还没有提醒，先建一条它才会飘过屏幕'
-                        : '这些提醒都没设每日目标，打卡仍会记进统计'}
-                    </p>
-                  )}
                   {goalItems.length > 3 && (
                     <button
                       type="button"
@@ -357,6 +350,13 @@ export default function TodaySection({
                   )}
                 </div>
               </section>
+)}
+
+{/* 一条目标都没设时说明打卡去了哪里，否则今日页看起来像漏了这块 */}
+{goalItems.length === 0 && config.reminders.length + config.schedules.length > 0 && (
+  <p className="mb-3 rounded-lg border border-dashed border-border px-4 py-2.5 text-ui leading-relaxed text-muted-foreground">
+    这些提醒都没设每日目标，打卡仍会记进统计
+  </p>
 )}
 
 <section className="flex flex-wrap items-center gap-2 border-t border-border pt-3.5">

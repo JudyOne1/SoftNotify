@@ -172,9 +172,9 @@ const mock = {
   setOverlayUiRects: (): void => undefined,
   overlayReady: (): void => {
     const samples: ReminderPayload[] = [
-      { text: '起来喝口水吧', sound: false, volume: 0, itemId: 'r1', name: '喝水' },
-      { text: '该睡觉啦：放下手机，早点休息', sound: false, volume: 0, itemId: 's2', name: '该睡觉啦', priority: 'high' },
-      { text: '活动一下肩颈，看看窗外', sound: false, volume: 0, itemId: 'r3', name: '拉伸', escalate: 2 }
+      { text: '起来喝口水吧', sound: false, volume: 0, itemId: 'r1', name: '喝水', todayCount: 3, dailyGoal: 6 },
+      { text: '该睡觉啦：放下手机，早点休息', sound: false, volume: 0, itemId: 's2', name: '该睡觉啦', priority: 'high', todayCount: 0, dailyGoal: 1 },
+      { text: '活动一下肩颈，看看窗外', sound: false, volume: 0, itemId: 'r3', name: '拉伸', escalate: 2, todayCount: 2 }
     ]
     samples.forEach((payload, index) => {
       setTimeout(() => reminderListeners.forEach((cb) => cb(payload)), 300 + index * 900)

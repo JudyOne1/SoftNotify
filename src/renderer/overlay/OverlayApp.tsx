@@ -33,6 +33,8 @@ interface DanmakuItem {
   completing?: boolean
   /** 合并胶囊：同屏超出上限时，多出来的提醒折叠成一条计数 */
   merged?: number
+  /** 触发这条提醒时的今日打卡进度，让「完成了」点下去有落点 */
+  progress?: { count: number; goal?: number }
 }
 
 const THEMES: Record<Config['theme'], string[]> = {
@@ -91,6 +93,13 @@ function iconFor(name: string | undefined, text: string): LucideIcon {
   return Clock3
 }
 
+/** 打卡进度：设了目标显示 x/y，没设目标也要让人看见次数被记下了 */
+function goalText(progress: { count: number; goal?: number }, short = false): string {
+  const { count, goal } = progress
+  if (goal) return short ? `${count}/${goal}` : `今天 ${count}/${goal}`
+  return short ? `已记 ${count} 次` : `今天已记 ${count} 次`
+}
+
 function randomItem(
   text: string,
   itemId: string | undefined,
@@ -99,7 +108,8 @@ function randomItem(
   lane: number,
   strict?: boolean,
   escalate?: number,
-  name?: string
+  name?: string,
+  progress?: { count: number; goal?: number }
 ): DanmakuItem {
   const colors = THEMES[config?.theme ?? 'sky']
   const isCard = (config?.danmaku?.form ?? 'danmaku') === 'card'
@@ -127,6 +137,7 @@ function randomItem(
     ),
     color: colors[Math.floor(Math.random() * colors.length)],
     itemId,
+    progress,
     priority,
     strict,
     escalate,
@@ -207,7 +218,8 @@ export default function OverlayApp(): React.JSX.Element {
             lane,
             payload.strict,
             payload.escalate,
-            payload.name
+            payload.name,
+            payload.todayCount === undefined ? undefined : { count: payload.todayCount, goal: payload.dailyGoal }
           )
         ])
       }
@@ -338,6 +350,7 @@ export default function OverlayApp(): React.JSX.Element {
                   <header className="dm-card-head">
                     <Icon aria-hidden="true" />
                     <span className="dm-card-name">{item.name || '提醒'}</span>
+                    {item.progress && <span className="dm-goal">{goalText(item.progress)}</span>}
                     <time dateTime={item.time}>{item.time}</time>
                   </header>
                   <p className="dm-card-body">{item.text}</p>
@@ -364,6 +377,7 @@ export default function OverlayApp(): React.JSX.Element {
                 >
                   <Icon aria-hidden="true" />
                   <span className="danmaku-copy">{item.text}</span>
+                  {item.progress && <span className="dm-goal">{goalText(item.progress, true)}</span>}
                   <time dateTime={item.time}>{item.time}</time>
                 </span>
               )

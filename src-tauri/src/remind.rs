@@ -32,6 +32,11 @@ pub struct ReminderPayload {
     pub strict: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub escalate: Option<u32>,
+    /// 今天已打卡次数，让弹幕上的「完成了」有落点
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub today_count: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub daily_goal: Option<u32>,
 }
 
 fn voice_clip_id(item_id: Option<&str>, name: Option<&str>, text: &str) -> &'static str {
@@ -115,6 +120,8 @@ pub fn remind(
         voice_gap_ms: Some(cfg.voice_gap_ms),
         strict: None,
         escalate: None,
+        today_count: None,
+        daily_goal: None,
     };
 
     let (ignore_quiet, high, strict, voice_choice, per_item_notify) = match cfg.find_item(item_id) {
@@ -124,6 +131,8 @@ pub fn remind(
             payload.name = Some(item.name().to_string());
             payload.priority = priority.map(|s| s.to_string());
             payload.sound_preset = preset.map(|s| s.to_string());
+            payload.daily_goal = item.daily_goal().filter(|goal| *goal > 0);
+            payload.today_count = Some(state.stats.today_count_for(item_id));
             (
                 item.ignore_quiet(),
                 priority == Some("high"),
@@ -242,6 +251,8 @@ pub fn send_direct(app: &AppHandle, text: &str, sound: bool, volume: f64) {
         voice_gap_ms: Some(cfg.voice_gap_ms),
         strict: None,
         escalate: None,
+        today_count: None,
+        daily_goal: None,
     };
     if crate::overlay::broadcast(app, &cfg, payload) == 0 {
         let _ = app

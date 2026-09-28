@@ -9,16 +9,18 @@ export const REMINDER_TEMPLATES = [
   '抬头远眺二十秒，再喝一口水'
 ]
 
-/** 设置界面「添加提醒」的预设模板 */
-export const REMINDER_PRESETS: Array<{ name: string; intervalMinutes: number; texts: string[] }> = [
+/** 设置界面「添加提醒」的预设模板；dailyGoal 让新建的提醒一进来就有进度可看 */
+export const REMINDER_PRESETS: Array<{ name: string; intervalMinutes: number; texts: string[]; dailyGoal: number }> = [
   {
     name: '喝水',
     intervalMinutes: 60,
+    dailyGoal: 6,
     texts: REMINDER_TEMPLATES
   },
   {
     name: '护眼',
     intervalMinutes: 30,
+    dailyGoal: 8,
     texts: [
       '看看远处，让眼睛歇二十秒',
       '眨眨眼，转转眼球，放松一下',
@@ -29,6 +31,7 @@ export const REMINDER_PRESETS: Array<{ name: string; intervalMinutes: number; te
   {
     name: '拉伸',
     intervalMinutes: 90,
+    dailyGoal: 4,
     texts: [
       '起来伸个懒腰，活动活动筋骨',
       '转转脖子耸耸肩，别让肩膀僵住',

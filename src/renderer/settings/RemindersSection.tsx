@@ -74,7 +74,8 @@ export default function RemindersSection({ todayByItem = {}, reminders, onChange
         name: preset?.name ?? '新提醒',
         enabled: true,
         intervalSeconds: preset ? preset.intervalMinutes * 60 : 1800,
-        texts: preset ? [...preset.texts] : []
+        texts: preset ? [...preset.texts] : [],
+        dailyGoal: preset?.dailyGoal
       }
     ])
     setSelectedId(id)
