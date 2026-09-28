@@ -51,7 +51,7 @@ export default function SoundSection({
             disabled={!config.soundEnabled}
             format={percent}
             icon={config.volume === 0 ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
-            onCommit={(v) => void actions.patch({ volume: v })}
+            onCommit={(v) => void actions.patch({ volume: v }).then(() => actions.previewAtVolume(v))}
           />
         </SettingsRow>
       </SettingsGroup>
@@ -121,7 +121,7 @@ export default function SoundSection({
             disabled={!config.voiceEnabled}
             format={percent}
             icon={config.voiceVolume === 0 ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
-            onCommit={(v) => void actions.patch({ voiceVolume: v })}
+            onCommit={(v) => void actions.patch({ voiceVolume: v }).then(() => actions.previewVoiceAtVolume(v))}
           />
         </SettingsRow>
         <SettingsRow

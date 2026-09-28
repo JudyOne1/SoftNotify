@@ -68,6 +68,34 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
     }
   }
 
+  /** 拖完音量立刻按新值放一声，否则调音量是盲调；归零时不放，沉默本身就是反馈 */
+  async function previewAtVolume(volume: number): Promise<void> {
+    if (volume <= 0) return
+    try {
+      if (config?.audioMode === 'file' && config.audioFileName) {
+        const audio = new Audio(`media://localhost/${config.audioFileName}`)
+        audio.volume = Math.min(1, volume)
+        await audio.play()
+      } else {
+        playPreset(config?.soundPreset ?? 'classic', volume)
+      }
+    } catch {
+      show('提示音试听失败，请检查系统音量', 'error')
+    }
+  }
+
+  async function previewVoiceAtVolume(volume: number): Promise<void> {
+    if (!config?.voiceEnabled || volume <= 0 || testingVoice) return
+    setTestingVoice(true)
+    try {
+      await previewVoiceClip(config.voicePack, 'generic', volume)
+    } catch {
+      show('语音素材尚未安装或播放失败', 'error')
+    } finally {
+      setTestingVoice(false)
+    }
+  }
+
   async function previewVoice(): Promise<void> {
     if (!config?.voiceEnabled || testingVoice) return
     setTestingVoice(true)
@@ -106,6 +134,8 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
     previewPresetSound,
     previewAudioFile,
     previewVoice,
+    previewAtVolume,
+    previewVoiceAtVolume,
     testingVoice,
     chooseAudioFile,
     deleteProfile
