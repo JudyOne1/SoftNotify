@@ -386,6 +386,55 @@ body.native-material {
   animation: welcome-page-back var(--dur-standard) var(--ease-entrance) both;
 }
 
+/* 欢迎页的折叠列表（改编自 beUI Bouncy Accordion，MIT）。
+   回弹曲线只挂在 .wacc 上、只服务这一页：全局那套令牌是零过冲的 Premium，
+   不该被一次性页面带跑。峰值约 +9%，对得上原版 spring(.55 / bounce .38)。 */
+.wacc {
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.wacc-row {
+  transition:
+    margin-top 520ms var(--ease-spring),
+    border-radius 520ms var(--ease-spring);
+}
+
+/* 覆盖 .anim-disclose 的 220ms 直线收放：高度也要跟着弹，
+   超出实测高度那一下会被 overflow 裁掉，读出来的就是"弹过头再落回" */
+.wacc-panel {
+  transition: height 560ms var(--ease-spring);
+}
+
+/* 收起不弹：Disclosure 在 260ms 就把内容移出布局了，弹到一半会被截断；
+   而且高度弹过头是负值，浏览器会 clamp 到 0，白留一条尾巴 */
+.wacc-row[data-state='closed'] .wacc-panel {
+  transition: height 220ms var(--ease-signature);
+}
+
+.wacc-chevron {
+  transition: transform 400ms var(--ease-spring);
+}
+
+.wacc-chevron-open {
+  transform: rotate(180deg);
+}
+
+.wacc-desc {
+  transition: opacity 180ms var(--ease-signature);
+}
+
+.wacc-desc[data-open='false'] {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wacc-row,
+  .wacc-panel,
+  .wacc-chevron {
+    transition-duration: 1ms;
+  }
+}
+
 /* 欢迎页就地演示：复刻 .danmaku-capsule 的样子，在一条窄轨道里飘一次。
    真实弹幕也是 linear 横穿（持续位移，不是"移动到某处"），这里保持一致。 */
 .welcome-demo-capsule {

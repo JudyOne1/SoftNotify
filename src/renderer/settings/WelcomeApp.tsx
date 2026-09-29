@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Bell, Coffee, Droplet, Moon, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Bell, Coffee, Droplet, HardDrive, Moon, Power, Waves, type LucideIcon } from 'lucide-react'
 import type { Config, ScheduleItem } from '@shared/types'
 import { THEME_ACCENTS } from '@shared/theme-accents'
 import { REMINDER_PRESETS } from '@shared/templates'
+import { BouncyAccordion, type AccordionEntry } from '@/components/bouncy-accordion'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { newId } from './util'
@@ -146,6 +147,51 @@ export default function WelcomeApp(): React.JSX.Element {
   const [page, setPage] = useState(0)
   /** 翻页方向决定入场是从右边来还是从左边来 */
   const [dir, setDir] = useState(1)
+  /** 折叠列表的状态提到外面：内容区每次翻页都会重挂载，不提起来的话翻回来又变回第一项 */
+  const [accOpen, setAccOpen] = useState<string | null>('notify')
+
+  const permissions: AccordionEntry[] = [
+    {
+      id: 'notify',
+      title: '系统通知',
+      icon: Bell,
+      body: (
+        <>
+          <p>
+            {notifySent
+              ? '已经发出去了 · 没看到的话，稍后在设置 · 系统权限里可以再试一次。'
+              : '弹幕是主通道，通知是它被安全软件挡住时的兜底。拒了也能用，只是没有这条备份。'}
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-2"
+            onClick={() => void window.notifyAPI.testSystemNotification().then(() => setNotifySent(true))}
+          >
+            发一条测试通知
+          </Button>
+        </>
+      )
+    },
+    {
+      id: 'overlay',
+      title: '弹幕浮层',
+      icon: Waves,
+      body: '不需要授权。它是一个盖在最上层的窗口，包括全屏应用——这是提醒一定看得到的关键。'
+    },
+    {
+      id: 'autostart',
+      title: '开机自启',
+      icon: Power,
+      body: '不需要授权，默认关着。企业管控的电脑可能不让加，设置 · 系统权限里能看到系统那边的真实状态。'
+    },
+    {
+      id: 'local',
+      title: '数据只在这台电脑上',
+      icon: HardDrive,
+      body: '统计和历史都只写在本地，不联网上传任何东西。摄像头、麦克风、屏幕内容、辅助功能这些权限我们一概不要。'
+    }
+  ]
 
   function go(next: number): void {
     if (next === page || next < 0 || next >= PAGES.length) return
@@ -195,41 +241,7 @@ export default function WelcomeApp(): React.JSX.Element {
         <p className="mb-3 text-note leading-relaxed text-muted-foreground">
           只有第一项需要你点「允许」，其余都是说明。
         </p>
-        <ul className="flex flex-col gap-2.5">
-          <li className="rounded-lg bg-card p-3 shadow-[var(--neu-raised-sm)]">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-ui font-medium">系统通知</span>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => void window.notifyAPI.testSystemNotification().then(() => setNotifySent(true))}
-              >
-                <Bell className="size-[15px]" aria-hidden />
-                发一条测试通知
-              </Button>
-            </div>
-            <p className="mt-1 text-note leading-relaxed text-muted-foreground">
-              {notifySent
-                ? '已经发出去了 · 没看到的话，稍后在设置 · 系统权限里可以再试一次。'
-                : '弹幕是主通道，通知是它被安全软件挡住时的兜底。拒了也能用，只是没有这条备份。'}
-            </p>
-          </li>
-          <li className="rounded-lg bg-card p-3 shadow-[var(--neu-raised-sm)]">
-            <span className="text-ui font-medium">开机自启</span>
-            <p className="mt-1 text-note leading-relaxed text-muted-foreground">
-              不需要授权，默认关着。企业管控的电脑可能不让加，设置 · 系统权限里能看到系统那边的真实状态。
-            </p>
-          </li>
-          <li className="rounded-lg bg-card p-3 shadow-[var(--neu-raised-sm)]">
-            <span className="text-ui font-medium">弹幕浮层</span>
-            <p className="mt-1 text-note leading-relaxed text-muted-foreground">
-              不需要授权。它是一个盖在最上层的窗口，包括全屏应用——这是提醒一定看得到的关键。
-            </p>
-          </li>
-        </ul>
-        <p className="mt-3 text-note leading-relaxed text-muted-foreground">
-          我们不要这些：摄像头 · 麦克风 · 屏幕内容 · 辅助功能 · 联网上传任何东西。统计和历史都只存在这台电脑上。
-        </p>
+        <BouncyAccordion entries={permissions} value={accOpen} onValueChange={setAccOpen} />
         </>)}
 
         {page === 2 && (<>
