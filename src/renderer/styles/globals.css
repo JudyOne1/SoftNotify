@@ -207,6 +207,117 @@
 /* 展开/收起：高度过渡。220ms 是「侧栏分组展开」定下的档位，比一次视线移动短 */
 .anim-disclose { transition: height 220ms var(--ease-signature); }
 
+/* ============ 下拉的「揭开」============
+   改编自 beUI 的 motion Select（MIT）：面板和触发器相接的那条边先互相压平，
+   读起来像同一张纸；然后各自长出圆角、让出 6px 缝，像把纸揭起来。
+   Radix 是打开时才挂载面板的，没有 closed→open 的起点可以 transition，
+   所以整段用 keyframes 跑；100% 那一帧必须等于控件原本的静态样式。 */
+@keyframes sel-panel-below {
+  0%, 30% {
+    margin-top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+  100% {
+    margin-top: 6px;
+    border-top-left-radius: var(--radius-md);
+    border-top-right-radius: var(--radius-md);
+  }
+}
+
+@keyframes sel-panel-above {
+  0%, 30% {
+    margin-bottom: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  100% {
+    margin-bottom: 6px;
+    border-bottom-left-radius: var(--radius-md);
+    border-bottom-right-radius: var(--radius-md);
+  }
+}
+
+@keyframes sel-trigger-below {
+  0%, 18% {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  100% {
+    border-bottom-left-radius: var(--radius-md);
+    border-bottom-right-radius: var(--radius-md);
+  }
+}
+
+@keyframes sel-trigger-above {
+  0%, 18% {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+  100% {
+    border-top-left-radius: var(--radius-md);
+    border-top-right-radius: var(--radius-md);
+  }
+}
+
+.sel-panel { animation: pop-in 200ms var(--ease-entrance) both; }
+
+.sel-panel[data-side='bottom'] {
+  animation: pop-in 200ms var(--ease-entrance) both, sel-panel-below 420ms var(--ease-signature) both;
+}
+
+.sel-panel[data-side='top'] {
+  animation: pop-in 200ms var(--ease-entrance) both, sel-panel-above 420ms var(--ease-signature) both;
+}
+
+/* 触发器离它的面板隔着 portal，CSS 走不到——但面板是挂在 body 下的，
+   用 :has() 从 body 反查面板落在哪一侧，两个半边就能共用同一个真值，
+   不必再拿 MutationObserver 去盯 data-side */
+body:has(.sel-panel[data-side='bottom']) .sel-trigger[data-state='open'] {
+  animation: sel-trigger-below 420ms var(--ease-signature) both;
+}
+
+body:has(.sel-panel[data-side='top']) .sel-trigger[data-state='open'] {
+  animation: sel-trigger-above 420ms var(--ease-signature) both;
+}
+
+/* 列表项逐个进场：35ms 一个，最多排到第 8 个，再长就一起出现 */
+@keyframes sel-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+.sel-item { animation: sel-item-in 200ms var(--ease-entrance) both; }
+
+.sel-item:nth-child(2) { animation-delay: 35ms; }
+.sel-item:nth-child(3) { animation-delay: 70ms; }
+.sel-item:nth-child(4) { animation-delay: 105ms; }
+.sel-item:nth-child(5) { animation-delay: 140ms; }
+.sel-item:nth-child(6) { animation-delay: 175ms; }
+.sel-item:nth-child(7) { animation-delay: 210ms; }
+.sel-item:nth-child(n + 8) { animation-delay: 245ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sel-panel,
+  .sel-item,
+  .sel-trigger[data-state='open'] {
+    animation: none;
+  }
+
+  /* 揭开那段不播了，但 6px 缝还得留着，不然面板会贴在触发器上 */
+  .sel-panel {
+    margin: 6px 0;
+  }
+}
+
 /* 开关把手：行程走那条带回弹的曲线（+4% ≈ 0.8px，落在轨道 2px 内边距里），
    按住时的横向拉宽不走回弹 —— 弹过头会瞬间宽出轨道被裁掉。
    注意过渡的是 translate 不是 transform：Tailwind v4 的 translate-x-* 写的是

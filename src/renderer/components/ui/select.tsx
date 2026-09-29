@@ -16,14 +16,14 @@ function SelectTrigger({
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        'flex h-9 w-fit cursor-pointer items-center justify-between gap-2 rounded-md bg-transparent px-3 py-2 text-sm whitespace-nowrap text-foreground shadow-[var(--neu-raised-sm)] transition-shadow hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 [&>span:first-child]:min-w-0 [&>span:first-child]:truncate',
+        'sel-trigger group flex h-9 w-fit cursor-pointer items-center justify-between gap-2 rounded-md bg-transparent px-3 py-2 text-sm whitespace-nowrap text-foreground shadow-[var(--neu-raised-sm)] transition-shadow hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 [&>span:first-child]:min-w-0 [&>span:first-child]:truncate',
         className
       )}
       {...props}
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDownIcon className="text-muted-foreground" />
+        <ChevronDownIcon className="text-muted-foreground transition-transform duration-[var(--dur-standard)] ease-[var(--ease-spring)] group-data-[state=open]:rotate-180" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   )
@@ -40,8 +40,7 @@ function SelectContent({
       <SelectPrimitive.Content
         position={position}
         className={cn(
-          'anim-pop-in relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-md bg-popover text-popover-foreground shadow-[var(--neu-raised)] ring-1 ring-[var(--border)]',
-          position === 'popper' && 'data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1',
+          'sel-panel relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-md bg-popover text-popover-foreground shadow-[var(--neu-raised)] ring-1 ring-[var(--border)]',
           className
         )}
         {...props}
@@ -60,7 +59,7 @@ function SelectItem({ className, children, ...props }: React.ComponentProps<type
   return (
     <SelectPrimitive.Item
       className={cn(
-        'relative flex w-full cursor-pointer select-none items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        'sel-item relative flex w-full cursor-pointer select-none items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className
       )}
       {...props}
