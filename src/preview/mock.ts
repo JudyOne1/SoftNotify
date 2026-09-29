@@ -56,7 +56,31 @@ const baseConfig: Config = {
 }
 
 let config: Config = baseConfig
-let pomodoro: TrayPanelSnapshot['pomodoro'] = { active: false, phase: null, remainingMs: 0 }
+/* 与 Rust 的 PomodoroHandle 同构：存"什么时候结束"，每次读再按当前时间算剩余。
+   上一版这里直接存了一个固定的 remainingMs，预览里点 25 分钟就永远停在 25:00——
+   把"倒计时坏了"演成了真的，而真正的 Rust 路径一直在正常走。 */
+const BREAK_MS = 5 * 60_000
+let pomodoroRun = { phase: null as 'focus' | 'break' | null, endsAt: 0, focusMinutes: 25 }
+
+function pomodoro(): TrayPanelSnapshot['pomodoro'] {
+  if (pomodoroRun.phase && Date.now() >= pomodoroRun.endsAt) {
+    if (pomodoroRun.phase === 'focus') {
+      pomodoroRun.phase = 'break'
+      pomodoroRun.endsAt = Date.now() + BREAK_MS
+    } else if (config.pomodoroAutoLoop) {
+      pomodoroRun.phase = 'focus'
+      pomodoroRun.endsAt = Date.now() + pomodoroRun.focusMinutes * 60_000
+    } else {
+      pomodoroRun.phase = null
+      pomodoroRun.endsAt = 0
+    }
+  }
+  return {
+    active: pomodoroRun.phase !== null,
+    phase: pomodoroRun.phase,
+    remainingMs: pomodoroRun.phase ? Math.max(0, pomodoroRun.endsAt - Date.now()) : 0
+  }
+}
 const reminderListeners = new Set<(payload: ReminderPayload) => void>()
 const configListeners = new Set<(c: Config) => void>()
 
@@ -81,10 +105,10 @@ function stats(): StatsSummary {
 }
 
 function snapshot(): TrayPanelSnapshot {
-  const focusActive = pomodoro.active
+  const focus = pomodoro()
   return {
-    status: focusActive
-      ? { kind: pomodoro.phase === 'break' ? 'break' : 'focus', label: pomodoro.phase === 'break' ? '休息中' : '专注中', detail: '其他提醒暂时静默', resumeAt: null }
+    status: focus.active
+      ? { kind: focus.phase === 'break' ? 'break' : 'focus', label: focus.phase === 'break' ? '休息中' : '专注中', detail: '其他提醒暂时静默', resumeAt: null }
       : config.paused || (config.pausedUntil ?? 0) > Date.now()
         ? { kind: 'paused', label: '已暂停', detail: '所有自动提醒暂时停止', resumeAt: config.pausedUntil ?? null }
         : { kind: 'running', label: '正常运行', detail: '提醒会按计划出现', resumeAt: null },
@@ -92,7 +116,7 @@ function snapshot(): TrayPanelSnapshot {
     today: q.get('edge') === '1'
     ? { checkins: 2240, goalItems: 99, goalsCompleted: 99, focusSessions: 88 }
     : { checkins: 10, goalItems: 3, goalsCompleted: 2, focusSessions: 2 },
-    pomodoro
+    pomodoro: focus
   }
 }
 
@@ -175,12 +199,12 @@ const mock = {
   },
   getUiEnv: async () => ({ nativeMaterial: false }),
   startFocus: async (minutes: number): Promise<void> => {
-    pomodoro = { active: true, phase: 'focus', remainingMs: minutes * 60_000 }
+    pomodoroRun = { phase: 'focus', endsAt: Date.now() + minutes * 60_000, focusMinutes: minutes }
   },
   stopPomodoro: async (): Promise<void> => {
-    pomodoro = { active: false, phase: null, remainingMs: 0 }
+    pomodoroRun = { ...pomodoroRun, phase: null, endsAt: 0 }
   },
-  getPomodoroState: async () => ({ ...pomodoro, todayFocus: 2 }),
+  getPomodoroState: async () => ({ ...pomodoro(), todayFocus: 2 }),
   getDisplays: async (): Promise<Array<{ index: number; primary: boolean; width: number; height: number }>> => (q.get('fail') === 'displays' ? Promise.reject(new Error('io')) : [
     { index: 0, primary: true, width: 1512, height: 982 },
     { index: 1, primary: false, width: 1920, height: 1080 }
