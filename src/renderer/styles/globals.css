@@ -948,6 +948,133 @@ body.native-material {
   border-radius: 2px;
   background: #e5484d;
 }
+/* ══ Drag stepper（次数步进器，按住即成滑轨）═══════════════
+   改编自 Bencho 的 DragStepper（MIT，bencho.dev/licence）。交互与手感照搬：
+   轻点一个数、按住 260ms 这头沉下去、横扫就是滑轨，松手才回写。
+   四处不是原样，理由都是这个应用自己的语言而不是审美：
+   - 材质：原版的玻璃（--pane + backdrop-filter + 渐变描边 + 投影）本项目整个没有，
+     换成 --muted 凹槽 + --neu-inset-sm，与同一行里的其它控件同源；
+   - 曲线：原版 cubic-bezier(.24,1.34,.38,1) 过冲约 +34%，我们只允许物理控件 +4%，
+     所以位移走 --ease-spring；
+   - 字号：原版读数 20px 是它演示页里的英雄数字，这里是行内控件，取 --text-ui 13px；
+   - 宽度：静止态 156px（原版 46+58+46 也是 150px 量级），横扫途中不变宽——
+     元素在手指下面长大，正是原组件删掉那行小字说明时写下的理由。
+     99 档摊到 156px 约 1.6px 一档，与原版密度持平。
+   原组件读 --ink/--ink-rgb/--pane/--pane-edge/--font-num/--step-r/--shadow-rgb
+   等一堆它自己不定义的令牌：能映射的映射到项目令牌，没有对应物的（--step-r）
+   就写在 .step-pill 自己身上，不外泄。 */
+.step-pill {
+  /* 30px 高的一半：静止态本来就是它自己的胶囊形 */
+  --step-r: 15px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 156px;
+  max-width: 100%;
+  height: 30px;
+  border-radius: var(--step-r);
+  overflow: hidden;
+  background: var(--muted);
+  box-shadow: var(--neu-inset-sm);
+  color: var(--foreground);
+  cursor: text;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+  transition:
+    transform 320ms var(--ease-spring),
+    box-shadow var(--dur-quick) var(--ease-signature);
+}
+
+/* 手指那一头沉下去：绕中线转几度，被按的边退开、远边几乎不动，松手弹平 */
+.step-pill[data-press='l'] {
+  transform: perspective(320px) rotateY(-4deg) scale(0.99);
+  transition-duration: 160ms;
+}
+
+.step-pill[data-press='r'] {
+  transform: perspective(320px) rotateY(4deg) scale(0.99);
+  transition-duration: 160ms;
+}
+
+.step-pill:focus-visible {
+  outline: none;
+  box-shadow: var(--neu-inset), 0 0 0 2px var(--ring);
+}
+
+.step-side {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  /* 满墨：加减号是你要按的两个东西，不是提示 */
+  color: var(--foreground);
+  cursor: pointer;
+  transition: background-color var(--dur-quick) var(--ease-signature);
+}
+
+.step-side:hover {
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+
+.step-value {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  text-align: center;
+  font-size: var(--text-ui);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
+  transition: transform 320ms var(--ease-spring);
+}
+
+.step-pill[data-sweep='true'] .step-value {
+  transform: scale(1.06);
+}
+
+/* 轨道只在横扫时露出来：静止态它是一枚步进器，不是一根滑杆。
+   --accent 铺在 --muted 槽上只有 1.01:1，等于没画；这里要的是"现在到这儿了"的一整条，
+   所以拿品牌色压一层：实测条带对槽 暗 1.50:1 / 亮 1.41:1，压住读数时墨色仍有 9.86:1。 */
+.step-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  transform-origin: 0 50%;
+  background: color-mix(in srgb, var(--primary) 24%, transparent);
+  opacity: 0;
+  transition: opacity 220ms var(--ease-signature);
+}
+
+.step-pill[data-sweep='true'] .step-fill {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-pill,
+  .step-value,
+  .step-fill {
+    transition-duration: 1ms;
+  }
+
+  .step-pill[data-press='l'],
+  .step-pill[data-press='r'] {
+    transform: none;
+  }
+
+  .step-pill[data-sweep='true'] .step-value {
+    transform: none;
+  }
+}
+
 /* 主题切换按钮里的日/月图标：换主题时淡入 + 收掉一点模糊，
    和整页的圆形揭幕同一节奏，不是单独一个动画 */
 .theme-swap-in {

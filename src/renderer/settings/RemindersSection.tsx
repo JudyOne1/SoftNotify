@@ -6,7 +6,7 @@ import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
 import { Disclosure } from '@/components/disclosure'
 import { useArrivedIds } from '@/lib/arrived'
 import { EditorRow, EditorSection, EditorSheet, Field } from '@/components/editor-sheet'
-import { GoalInput } from '@/components/goal-input'
+import { DragStepper } from '@/components/drag-stepper'
 import { AnchorTimeField, IntervalField } from '@/components/time-picker'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -323,7 +323,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
 
       <EditorSection title="目标与提醒方式">
         <EditorRow label="每日目标" hint="留空表示不设打卡目标">
-          <GoalInput value={item.dailyGoal} onChange={(value) => onChange({ dailyGoal: value })} />
+          <DragStepper value={item.dailyGoal} min={1} max={99} onChange={(value) => onChange({ dailyGoal: value })} />
         </EditorRow>
         <EditorRow label="重要程度" hint="重要提醒显示更醒目，可联动系统通知">
           <Select value={item.priority ?? 'normal'} onValueChange={(value) => onChange({ priority: value === 'high' ? 'high' : undefined })}>
