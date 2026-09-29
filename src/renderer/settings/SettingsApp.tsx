@@ -396,12 +396,11 @@ export default function SettingsApp(): React.JSX.Element {
             <span className={cn('size-1.5 rounded-full', statusTone(sidebarStatus?.kind).dot)} />
             {sidebarStatus?.label ?? (config.paused ? '提醒已暂停' : '提醒运行中')}
           </div>
-          <div className="mt-1 flex items-center gap-1">
+          <div className="mt-1 flex items-center justify-between gap-1">
             <span className="tabular-nums opacity-70">SoftNotify v{appVersion}</span>
             <ThemeToggle
               theme={effectiveTheme}
               onToggle={(next) => void actions.patch({ themeMode: next })}
-              className="-mr-1"
               iconClassName="size-3.5"
             />
           </div>
