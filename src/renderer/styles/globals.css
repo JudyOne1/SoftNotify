@@ -282,6 +282,17 @@
   padding-inline: 0;
 }
 
+/* 选中行的高亮是一枚独立的指示层，换页时从上一行滑到下一行（原版靠 motion 的
+   layoutId 共享布局，这里用测量 + top/left/宽高过渡）。它跨在不同分组的列表之间，
+   Disclosure 长高度时它得跟着重测，所以滑的同时也在被 ResizeObserver 追。 */
+.nav-pill {
+  transition:
+    top 320ms var(--ease-spring),
+    left 320ms var(--ease-spring),
+    width 320ms var(--ease-spring),
+    height 320ms var(--ease-spring);
+}
+
 /* 侧栏右缘那 12px 是一条可点的把手，悬停时亮起一道主色 */
 .app-rail::after {
   content: '';

@@ -116,6 +116,8 @@ export default function SettingsApp(): React.JSX.Element {
   /** 子菜单的错开进场要等第一次换组才解锁：闸门若挂在"过一帧之后"，
       解锁本身就会让当下展开的那一组补播一次进场 */
   const [navAnim, setNavAnim] = useState(false)
+  /** 选中行的高亮是一枚会滑动的指示层，不再是每行各自换底色 */
+  const [pill, setPill] = useState<{ top: number; left: number; width: number; height: number } | null>(null)
   /** 本窗口自己发起的写请求数；用于区分 config:changed 是别人改的还是自己改的 */
   const inflight = useRef(0)
 
@@ -126,6 +128,27 @@ export default function SettingsApp(): React.JSX.Element {
     lastGroup.current = groupLabel
     setNavAnim(true)
   }, [groupLabel])
+
+  /** 测量挂在回调 ref 上，不挂在 effect 依赖上：侧栏要等 config 到齐才挂载，
+      而那时 leaf / collapsed 都没变，effect 不会再跑一次，指示层就永远量不到行 */
+  const pillResize = useRef<ResizeObserver | null>(null)
+  const measureActive = useCallback((row: HTMLButtonElement | null) => {
+    pillResize.current?.disconnect()
+    pillResize.current = null
+    if (!row) {
+      setPill(null)
+      return
+    }
+    const sync = (): void => {
+      setPill({ top: row.offsetTop, left: row.offsetLeft, width: row.offsetWidth, height: row.offsetHeight })
+    }
+    sync()
+    // 刚换组时这一行还在 display:none 的收起态里，量出来是 0×0；
+    // 盯住它自己的尺寸，Disclosure 把它放出来的那一刻尺寸从 0 变 32，再量一次
+    const observer = new ResizeObserver(sync)
+    observer.observe(row)
+    pillResize.current = observer
+  }, [])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -395,11 +418,12 @@ export default function SettingsApp(): React.JSX.Element {
             }} />
           )}
         </div>
-        <nav aria-label="主导航" className="aside-nav min-h-0 flex-1 overflow-y-auto px-2.5 pt-2">
+        <nav aria-label="主导航" className="aside-nav relative min-h-0 flex-1 overflow-y-auto px-2.5 pt-2">
 
         {NAV.map((item) => {
           const Icon = item.icon
           const expanded = item === group
+          const holdsActive = item.leaves.some((child) => child.key === leaf)
           return (
             <div key={item.label} className="mb-1">
               <button
@@ -412,7 +436,7 @@ export default function SettingsApp(): React.JSX.Element {
                 aria-expanded={expanded}
                 title={collapsed ? item.label : undefined}
                 className={cn(
-                  'nav-item flex h-9 w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-md px-2.5 text-left text-ui transition-colors',
+                  'nav-item flex h-9 w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-md px-2.5 text-left text-ui transition-[background-color,color,scale] active:scale-[0.98]',
                   expanded
                     ? 'font-medium text-primary'
                     : 'text-muted-foreground hover:bg-accent hover:text-foreground'
@@ -429,19 +453,25 @@ export default function SettingsApp(): React.JSX.Element {
                 <span className="nav-label min-w-0 truncate">{item.label}</span>
               </button>
               <Disclosure open={expanded && !collapsed} className="pl-2.5">
-                <div className="nav-sub flex flex-col gap-px py-0.5" data-open={expanded && !collapsed} data-anim={navAnim}>
+                <div className="nav-sub relative flex flex-col gap-px py-0.5" data-open={expanded && !collapsed} data-anim={navAnim}>
+                  {pill && holdsActive && (
+                    <span
+                      aria-hidden
+                      className="nav-pill pointer-events-none absolute rounded-md bg-primary/10 before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
+                      style={{ top: pill.top, left: pill.left, width: pill.width, height: pill.height }}
+                    />
+                  )}
                   {item.leaves.map((child, index) => (
                     <button
                       key={child.key}
+                      ref={child.key === leaf ? measureActive : undefined}
                       type="button"
                       onClick={() => setLeaf(child.key)}
                       aria-current={child.key === leaf ? 'page' : undefined}
                       style={{ '--i': index, '--r': item.leaves.length - 1 - index } as CSSProperties}
                       className={cn(
-                        'nav-sub-item relative h-8 cursor-pointer rounded-md pl-4 pr-2 text-left text-xs transition-colors before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full',
-                        child.key === leaf
-                          ? 'bg-primary/10 font-medium text-primary before:bg-primary'
-                          : 'text-muted-foreground before:bg-transparent hover:bg-accent hover:text-foreground'
+                        'nav-sub-item relative z-[1] h-8 cursor-pointer rounded-md pl-4 pr-2 text-left text-xs transition-[background-color,color,scale] active:scale-[0.98]',
+                        child.key === leaf ? 'font-medium text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
                       )}
                     >
                       {child.label}
