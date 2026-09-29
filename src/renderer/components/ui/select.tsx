@@ -245,12 +245,21 @@ export function SelectContent({ className, children }: { className?: string; chi
     return () => restore.forEach((fn) => fn())
   }, [ctx.open])
 
-  // Tab 走出列表就把面板收起来
+  // Tab 走出列表就把面板收起来。
+  // 但"焦点跑到触发器上"不算走开：再点一次触发器时，浏览器会先把焦点从列表项
+  // 移走，那一刻如果就把它收起，随后的 click 读到的还是"已关闭"，会立刻再展开，
+  // 一次点击翻两次状态，看上去就是点不动。
   useEffect(() => {
     if (!ctx.open) return
     const node = rootRef.current
     const onBlur = (event: FocusEvent): void => {
-      if (event.relatedTarget instanceof Node && event.relatedTarget !== node && !node?.contains(event.relatedTarget)) ctx.setOpen(false)
+      const to = event.relatedTarget
+      // 再点触发器的那一下由 click 自己负责，这里不能抢
+      if (to instanceof HTMLElement && to.id === ctx.triggerId) return
+      // 点到面板自己的空白处，焦点掉回 body：不算离开
+      if (!(to instanceof Node)) return
+      if (to === node || node?.contains(to)) return
+      ctx.setOpen(false)
     }
     node?.addEventListener('focusout', onBlur)
     return () => node?.removeEventListener('focusout', onBlur)
