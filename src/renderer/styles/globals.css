@@ -210,6 +210,53 @@
 /* 展开/收起：高度过渡。220ms 是「侧栏分组展开」定下的档位，比一次视线移动短 */
 .anim-disclose { transition: height 220ms var(--ease-signature); }
 
+/* ============ 侧栏折叠成图标栏 ============
+   宽度是唯一的容器动画，图标原地不动、文字被边缘裁掉——所以轨道宽正好等于
+   「左内边距 10 + 图标块 22 + 右内边距 10」，图标天生居中，不需要给行改对齐。
+   曲线刻意零过冲：它要死停在 42px 这个边界上，弹过头会先撞墙再弹回来。
+   标签进出错开一档（原版：进 200ms 延后 80ms、出 120ms 不延后），
+   于是展开时是"先撑开、字再浮进来"，收起时字先没、轨道后收窄。 */
+.app-aside {
+  transition: width 320ms var(--ease-signature);
+}
+
+.nav-label {
+  transition:
+    opacity 120ms var(--ease-signature),
+    translate 120ms var(--ease-signature);
+}
+
+.app-aside[data-collapsed='true'] .nav-label {
+  opacity: 0;
+  translate: -4px 0;
+}
+
+.app-aside[data-collapsed='false'] .nav-label {
+  transition-duration: 200ms;
+  transition-delay: 80ms;
+}
+
+/* 折叠时把导航容器那份 10px 让掉：按钮自带 px-2.5，两份叠起来图标会往右偏 10px。
+   去掉之后图标的左边缘和页脚的状态点、右下的主题开关共用同一条 10px 竖线。 */
+.app-aside[data-collapsed='true'] .aside-nav {
+  padding-inline: 0;
+}
+
+/* 侧栏右缘那 12px 是一条可点的把手，悬停时亮起一道主色 */
+.app-rail::after {
+  content: '';
+  position: absolute;
+  inset: 0 -1px;
+  background: var(--primary);
+  opacity: 0;
+  transition: opacity var(--dur-quick) var(--ease-signature);
+}
+
+.app-rail:hover::after,
+.app-rail:focus-visible::after {
+  opacity: 0.25;
+}
+
 /* 搜索结果面板：跟下拉同一套 morph——高度从 0 长到实测值。开用 --ease-spring
    （+4% 回弹），收走减速曲线不弹。面板常驻 DOM，收起时靠 height 0 + opacity 0 + inert 藏起来。
    注意这里刻意不碰 transform：给这个壳层加位移会把它推上合成层，
