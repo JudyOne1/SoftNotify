@@ -252,12 +252,17 @@ body:has(.sel-panel[data-side='top']) .sel-trigger[data-state='open'] {
   animation: sel-trigger-above 600ms var(--ease-signature) both;
 }
 
+/* 收起的时序要"高度先收完、透明度再抹掉"。
+   原来照抄原版数值（高度 260ms 延后 140ms + 透明度 160ms 延后 120ms），
+   但原版那条高度曲线是减速的（EASE_OUT），透明度归零时高度已经走完 ~80%；
+   我配的是对称的 --ease-signature，同一时刻只走完一半 ——
+   于是看着就是"收到一半停住，然后整块突然消失"。 */
 .sel-panel {
   pointer-events: none;
   opacity: 0;
   transition:
-    height 260ms var(--ease-signature) 140ms,
-    opacity 160ms linear 120ms,
+    height 220ms cubic-bezier(0, 0, 0.2, 1) 100ms,
+    opacity 130ms linear 190ms,
     margin 300ms var(--ease-signature),
     border-top-left-radius 160ms var(--ease-signature),
     border-top-right-radius 160ms var(--ease-signature),
