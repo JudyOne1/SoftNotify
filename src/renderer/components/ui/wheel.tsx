@@ -24,9 +24,8 @@ interface WheelProps {
  * 轮盘绝不能常驻在可滚动面板里（触控板一滑就连改好几格，页面还纹丝不动）——
  * 现在所有 Wheel 都只出现在 time-picker 的弹层里，那里没有别的可滚内容。
  *
- * 滚轮只喂给**当前聚焦的那一列**（凹槽亮着的那列）：弹层打开时第一列已经聚焦，
- * 所以常用路径不需要额外点击；指针压在别的列上滑动则放行给页面，避免
- * 「想改分、手滑到秒」这种串列误改。
+ * 滚轮**指哪打哪**：光标压在哪个刻度上，滚轮就改那个刻度，不需要先点一下把焦点送过去。
+ * 焦点同时交给那一列，所以亮着的凹槽、键盘的 ↑↓、读屏播报的，都是真正被改掉的那一列。
  */
 export function Wheel({ value, min, max, step = 1, onChange, label, className }: WheelProps): React.JSX.Element {
   const count = Math.floor((max - min) / step) + 1
@@ -71,9 +70,10 @@ export function Wheel({ value, min, max, step = 1, onChange, label, className }:
         // 库在自己的 mousedown 里 preventDefault，浏览器默认的聚焦会被一起吞掉
         groupRef.current?.querySelector<HTMLElement>('[data-rwp]')?.focus()
       }}
-      onWheelCapture={(event) => {
-        const picker = groupRef.current?.querySelector<HTMLElement>('[data-rwp]')
-        if (picker && document.activeElement !== picker) event.stopPropagation()
+      onWheelCapture={() => {
+        /* 捕获阶段先把焦点交给这一列：库自己的 wheel 监听挂在这只 picker 上，
+           事件继续往下走时改的就是光标底下的这一列 */
+        groupRef.current?.querySelector<HTMLElement>('[data-rwp]')?.focus({ preventScroll: true })
       }}
     >
       {/* 拟物凹槽窗口：高度为轮盘的 1/3，居中裁切（透过窗口看轮盘正中的选中值）；亮起一圈表示键盘焦点在这里 */}

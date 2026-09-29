@@ -1,5 +1,6 @@
 import * as Popover from '@radix-ui/react-popover'
 import { Wheel } from '@/components/ui/wheel'
+import { pickerPanelClass, pickerTriggerClass } from '@/components/picker'
 import { TimeScrubber, scrubLabel } from '@/components/time-scrubber'
 import { cn } from '@/lib/utils'
 
@@ -13,9 +14,7 @@ function parseTime(value: string): { h: number; m: number } {
   }
 }
 
-const panelClass = 'z-50 rounded-lg bg-popover p-3 shadow-[var(--neu-raised)] ring-1 ring-[var(--border)]'
-
-/** 拟物凹槽触发器：显示当前值，点开轮盘弹层 */
+/** 拟物凹槽触发条：显示当前值，点开轮盘弹层 */
 function Trigger({
   text,
   disabled,
@@ -30,10 +29,7 @@ function Trigger({
       <button
         type="button"
         disabled={disabled}
-        className={cn(
-          'flex h-8 cursor-pointer items-center gap-1 rounded-md px-2.5 text-xs tabular-nums text-foreground shadow-[var(--neu-inset-sm)] transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50',
-          className
-        )}
+        className={cn(pickerTriggerClass, className)}
       >
         <span aria-hidden className="text-muted-foreground">🕘</span>
         {text}
@@ -59,7 +55,7 @@ export function TimeField({
     <Popover.Root>
       <Trigger text={`${pad(h)}:${pad(m)}`} disabled={disabled} className={className} />
       <Popover.Portal>
-        <Popover.Content sideOffset={6} className={panelClass}>
+        <Popover.Content sideOffset={6} className={pickerPanelClass}>
           <div className="grid w-36 grid-cols-2 gap-2">
             <Wheel label="时" value={h} min={0} max={23} onChange={(v) => onChange(`${pad(v)}:${pad(m)}`)} />
             <Wheel label="分" value={m} min={0} max={59} onChange={(v) => onChange(`${pad(h)}:${pad(v)}`)} />
@@ -86,7 +82,7 @@ export function IntervalField({
     <Popover.Root>
       <Trigger text={text} className={className} />
       <Popover.Portal>
-        <Popover.Content sideOffset={6} className={panelClass}>
+        <Popover.Content sideOffset={6} className={pickerPanelClass}>
           <div className="grid w-52 grid-cols-4 gap-1.5">
             <Wheel label="天" value={parts.d} min={0} max={7} onChange={(v) => onParts({ d: v })} />
             <Wheel label="时" value={parts.h} min={0} max={23} onChange={(v) => onParts({ h: v })} />
@@ -94,7 +90,7 @@ export function IntervalField({
             <Wheel label="秒" value={parts.s} min={0} max={59} step={5} onChange={(v) => onParts({ s: v })} />
           </div>
           <p className="mt-2.5 text-note leading-normal text-muted-foreground">
-            滚动或按住拖动调节，聚焦后 ↑↓ 微调
+            滚轮压在哪个刻度上就改哪个，也可以按住拖动；已聚焦的那一列用 ↑↓ 微调
           </p>
         </Popover.Content>
       </Popover.Portal>

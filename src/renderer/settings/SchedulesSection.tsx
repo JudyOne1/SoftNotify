@@ -3,6 +3,7 @@ import { Bell, CalendarDays, Flag, Pencil, Play, Repeat2, Target } from 'lucide-
 import type { ScheduleItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { SCHEDULE_PRESETS } from '@shared/templates'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
+import { DatePicker } from '@/components/date-picker'
 import { Disclosure } from '@/components/disclosure'
 import { useArrivedIds } from '@/lib/arrived'
 import { EditorRow, EditorSection, EditorSheet, Field } from '@/components/editor-sheet'
@@ -264,13 +265,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
         </EditorRow>
         {isOnce ? (
           <EditorRow label="触发日期">
-            <input
-              type="date"
-              className="h-9 rounded-md bg-transparent px-2 text-sm shadow-[var(--neu-inset-sm)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-              value={item.date}
-              min={todayIso()}
-              onChange={(event) => onChange({ date: event.target.value || todayIso() })}
-            />
+            <DatePicker value={item.date ?? todayIso()} min={todayIso()} onChange={(date) => onChange({ date })} label="触发日期" />
           </EditorRow>
         ) : (
           <Field label="重复日期" hint={describeRepeat(item.weekdays)}>
