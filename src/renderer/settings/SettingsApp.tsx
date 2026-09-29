@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { AlarmClock, BellRing, House, PanelLeftClose, Search, Settings2, type LucideIcon } from 'lucide-react'
 import type { Config, TrayPanelSnapshot, UpdateEvent } from '@shared/types'
 import RemindersSection from './RemindersSection'
@@ -113,8 +113,19 @@ export default function SettingsApp(): React.JSX.Element {
   const [collapsed, setCollapsed] = useState(false)
   /** 递增一次就让搜索框抢一次焦点：图标栏状态下 ⌘F 要先展开才能聚焦 */
   const [searchFocus, setSearchFocus] = useState(0)
+  /** 子菜单的错开进场要等第一次换组才解锁：闸门若挂在"过一帧之后"，
+      解锁本身就会让当下展开的那一组补播一次进场 */
+  const [navAnim, setNavAnim] = useState(false)
   /** 本窗口自己发起的写请求数；用于区分 config:changed 是别人改的还是自己改的 */
   const inflight = useRef(0)
+
+  const groupLabel = NAV.find((item) => item.leaves.some((child) => child.key === leaf))?.label
+  const lastGroup = useRef(groupLabel)
+  useEffect(() => {
+    if (lastGroup.current === groupLabel) return
+    lastGroup.current = groupLabel
+    setNavAnim(true)
+  }, [groupLabel])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -418,15 +429,16 @@ export default function SettingsApp(): React.JSX.Element {
                 <span className="nav-label min-w-0 truncate">{item.label}</span>
               </button>
               <Disclosure open={expanded && !collapsed} className="pl-2.5">
-                <div className="flex flex-col gap-px py-0.5">
-                  {item.leaves.map((child) => (
+                <div className="nav-sub flex flex-col gap-px py-0.5" data-open={expanded && !collapsed} data-anim={navAnim}>
+                  {item.leaves.map((child, index) => (
                     <button
                       key={child.key}
                       type="button"
                       onClick={() => setLeaf(child.key)}
                       aria-current={child.key === leaf ? 'page' : undefined}
+                      style={{ '--i': index, '--r': item.leaves.length - 1 - index } as CSSProperties}
                       className={cn(
-                        'relative h-8 cursor-pointer rounded-md pl-4 pr-2 text-left text-xs transition-colors before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full',
+                        'nav-sub-item relative h-8 cursor-pointer rounded-md pl-4 pr-2 text-left text-xs transition-colors before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full',
                         child.key === leaf
                           ? 'bg-primary/10 font-medium text-primary before:bg-primary'
                           : 'text-muted-foreground before:bg-transparent hover:bg-accent hover:text-foreground'

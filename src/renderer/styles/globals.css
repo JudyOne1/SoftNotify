@@ -210,6 +210,46 @@
 /* 展开/收起：高度过渡。220ms 是「侧栏分组展开」定下的档位，比一次视线移动短 */
 .anim-disclose { transition: height 220ms var(--ease-signature); }
 
+/* 子菜单逐项进场（原版是 motion 的 variant 编排）：整批延后 35ms、每项错开 45ms，
+   180ms 里从 -6px + 3px 模糊落清；收起时倒序、每项 25ms、140ms。
+   这里没搬它的 clip-path 揭开——空间已经由 Disclosure 在长高度，再叠一层裁切是重复的。
+   错开用 --i / --r 两个序号，收起走倒序所以视觉上像原路收回去。 */
+@keyframes nav-sub-in {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    filter: blur(0);
+  }
+}
+
+@keyframes nav-sub-out {
+  from {
+    opacity: 1;
+    translate: 0 0;
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    translate: 0 -6px;
+    filter: blur(3px);
+  }
+}
+
+.nav-sub[data-anim='true'][data-open='true'] .nav-sub-item {
+  animation: nav-sub-in 180ms cubic-bezier(0, 0, 0.2, 1) both;
+  animation-delay: calc(35ms + var(--i, 0) * 45ms);
+}
+
+.nav-sub[data-anim='true'][data-open='false'] .nav-sub-item {
+  animation: nav-sub-out 140ms cubic-bezier(0, 0, 0.2, 1) both;
+  animation-delay: calc(var(--r, 0) * 25ms);
+}
+
 /* ============ 侧栏折叠成图标栏 ============
    宽度是唯一的容器动画，图标原地不动、文字被边缘裁掉——所以轨道宽正好等于
    「左内边距 10 + 图标块 22 + 右内边距 10」，图标天生居中，不需要给行改对齐。
