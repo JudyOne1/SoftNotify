@@ -614,6 +614,17 @@ body.native-material {
   border-radius: 2px;
   background: #e5484d;
 }
+/* 主题切换按钮里的日/月图标：换主题时淡入 + 收掉一点模糊，
+   和整页的圆形揭幕同一节奏，不是单独一个动画 */
+.theme-swap-in {
+  animation: theme-swap-in 200ms var(--ease-signature) both;
+}
+
+@keyframes theme-swap-in {
+  from { opacity: 0; filter: blur(4px); transform: scale(0.82); }
+  to   { opacity: 1; filter: blur(0); transform: none; }
+}
+
 /* 搜索跳转后短暂标出目标设置行 */
 .setting-flash {
   animation: setting-flash 1.6s ease-out 1;

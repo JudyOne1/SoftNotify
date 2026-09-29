@@ -11,6 +11,7 @@ import QuietSection from './QuietSection'
 import DanmakuSection, { type DisplayInfo } from './DanmakuSection'
 import AppSection from './AppSection'
 import { SectionTitle } from './SettingsGroup'
+import { ThemeToggle } from '@/components/theme-toggle'
 import { usePomodoroState } from './usePomodoroState'
 import { useSettingsActions } from './useSettingsActions'
 import { Toast, useToast } from '@/components/toast'
@@ -395,7 +396,15 @@ export default function SettingsApp(): React.JSX.Element {
             <span className={cn('size-1.5 rounded-full', statusTone(sidebarStatus?.kind).dot)} />
             {sidebarStatus?.label ?? (config.paused ? '提醒已暂停' : '提醒运行中')}
           </div>
-          <div className="mt-1 tabular-nums opacity-70">SoftNotify v{appVersion}</div>
+          <div className="mt-1 flex items-center gap-1">
+            <span className="tabular-nums opacity-70">SoftNotify v{appVersion}</span>
+            <ThemeToggle
+              theme={effectiveTheme}
+              onToggle={(next) => void actions.patch({ themeMode: next })}
+              className="-mr-1"
+              iconClassName="size-3.5"
+            />
+          </div>
         </div>
       </aside>
 
