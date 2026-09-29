@@ -458,18 +458,24 @@ body.native-material {
 }
 
 /* ══ Time scrubber（时间尺）═══════════════════════════════
-   改编自 Bencho 的 TimeScrubber（MIT，bencho.dev/licence）。
-   原组件读这几个令牌但不定义它们；能映射到本项目已有的就映射，
-   没有对应物的定义在 .tms 自己身上，不外泄成全局。 */
+   改编自 Bencho 的 TimeScrubber（MIT，bencho.dev/licence）。观感保持原版：
+   34px 读数、带过冲的数字滚动、红色中心刻线、换数时的拖影。
+   只有三处不是原样，因为它们是这个应用的语言而不是审美：
+   - 只留 24 小时制（全站都是 24 小时，这里冒出 AM/PM 会读不懂）；
+   - 令牌换成项目自己的（下面那组 --tms-*）；
+   - 回写只在停稳后发生，理由写在组件里。
+   原组件读 --card/--ink/--fill-slab/--fill-on/--pane-edge/--signal/--font-ui
+   却不定义它们；能映射的就映射，没有对应物的写在 .tms 自己身上，不外泄。 */
 .tms {
-  --tms-slab: var(--muted);
-  --tms-ink: var(--foreground);
-  --tms-faint: color-mix(in srgb, var(--foreground) 55%, var(--muted));
+  --tms-slab: var(--card);
+  --tms-ink: var(--card-foreground);
+  --tms-faint: color-mix(in srgb, var(--card-foreground) 55%, var(--card));
   --tms-signal: var(--ring);
   --tms-font: system-ui, 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --tms-r: 20px;
   width: 300px;
-  padding: 14px 18px 12px;
-  border-radius: var(--radius-lg);
+  padding: 20px 18px 16px;
+  border-radius: var(--tms-r);
   background: var(--tms-slab);
   color: var(--tms-ink);
   font-family: var(--tms-font);
@@ -484,14 +490,12 @@ body.native-material {
   gap: 6px;
 }
 
-/* 原来 34px：本项目的字号刻度最大一档是 20px（页面标题），
-   一个藏在「高级」里的控件不该比标题还大 */
 .tms-time {
   display: inline-flex;
-  font-size: 20px;
+  font-size: 34px;
   font-weight: 500;
   line-height: 1;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -507,19 +511,34 @@ body.native-material {
   mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
 }
 
-/* 原来是 cubic-bezier(0.3, 1.15, 0.4, 1)——1.15 会过冲。
-   本项目的动效人格是 Premium、零过冲，所以换成签名缓动。
-   原来每次换数字还会叠一层 blur 做"拖影"，已删：filter 动画是动效预算里
-   最贵的一档，而它是纯装饰，和「不打断」这条红线相反。 */
 .tms-strip {
   display: flex;
   flex-direction: column;
-  transition: transform var(--dur-standard) var(--ease-signature);
+  transition: transform 220ms cubic-bezier(0.3, 1.15, 0.4, 1);
 }
 
 .tms-strip > span {
   height: 1.5em;
   line-height: 1.5em;
+}
+
+/* 换数时轻微拖影。两个名字轮着用，因为重复写同一个动画名不会重播 */
+.tms-strip[data-flip='a'] {
+  animation: tms-blur-a 260ms ease-out;
+}
+
+.tms-strip[data-flip='b'] {
+  animation: tms-blur-b 260ms ease-out;
+}
+
+@keyframes tms-blur-a {
+  from { filter: blur(2px); }
+  to { filter: blur(0); }
+}
+
+@keyframes tms-blur-b {
+  from { filter: blur(2px); }
+  to { filter: blur(0); }
 }
 
 .tms-colon {
@@ -528,8 +547,8 @@ body.native-material {
 
 .tms-ruler {
   position: relative;
-  height: 54px;
-  margin-top: 12px;
+  height: 58px;
+  margin-top: 16px;
   cursor: grab;
   touch-action: pan-y;
   outline: none;
@@ -565,17 +584,17 @@ body.native-material {
 }
 
 .tms-tick[data-kind='quarter'] {
-  height: 16px;
+  height: 17px;
 }
 
 .tms-tick[data-kind='hour'] {
-  height: 23px;
+  height: 25px;
 }
 
 .tms-hour {
   position: absolute;
   left: 0;
-  top: 34px;
+  top: 38px;
   font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
@@ -583,19 +602,18 @@ body.native-material {
 }
 
 /* 那根固定的刻线，尺子从它下面跑过。
-   原来是 #e5484d——在这个应用里红色只表示删除和校验错误，
-   一根选时间的尺子不该戴警报色，所以用主色。 */
+   记一笔：本项目里 --destructive 也是红，所以这根线在语义上会和"危险"撞色。
+   按 Judy 的要求保留原样；哪天觉得刺眼，换成 --primary 是一行的事。 */
 .tms-mark {
   position: absolute;
   left: 50%;
   top: 2px;
   width: 3px;
-  height: 30px;
+  height: 32px;
   margin-left: -1.5px;
   border-radius: 2px;
-  background: var(--primary);
+  background: #e5484d;
 }
-
 /* 搜索跳转后短暂标出目标设置行 */
 .setting-flash {
   animation: setting-flash 1.6s ease-out 1;

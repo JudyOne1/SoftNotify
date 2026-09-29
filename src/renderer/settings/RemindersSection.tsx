@@ -7,7 +7,7 @@ import { Disclosure } from '@/components/disclosure'
 import { useArrivedIds } from '@/lib/arrived'
 import { EditorRow, EditorSection, EditorSheet, Field } from '@/components/editor-sheet'
 import { GoalInput } from '@/components/goal-input'
-import { DateTimeField, IntervalField } from '@/components/time-picker'
+import { AnchorTimeField, IntervalField } from '@/components/time-picker'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { Input } from '@/components/ui/input'
@@ -366,9 +366,9 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
             onCheckedChange={(value) => onChange({ systemNotify: value || undefined })}
           />
         </EditorRow>
-        <Field label="起始时间" hint="留空时从当前时间起算；设置后会按整周期顺延">
+        <Field label="起始时间" hint="拖动尺子定一个锚点，之后按整周期顺延">
           <div className="flex flex-col gap-2">
-            <DateTimeField value={item.anchorAt} onChange={(milliseconds) => onChange({ anchorAt: milliseconds })} />
+            <AnchorTimeField value={item.anchorAt} onChange={(milliseconds) => onChange({ anchorAt: milliseconds })} />
             {item.anchorAt && (
               <Button variant="link" size="sm" className="h-auto self-start p-0" onClick={() => onChange({ anchorAt: undefined })}>
                 恢复从当前时间起算

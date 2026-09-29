@@ -1,9 +1,6 @@
-import { useMemo, useState } from 'react'
 import * as Popover from '@radix-ui/react-popover'
-import { WheelPicker, WheelPickerWrapper } from '@ncdai/react-wheel-picker'
-import type { WheelPickerOption } from '@ncdai/react-wheel-picker'
 import { Wheel } from '@/components/ui/wheel'
-import { TimeScrubber } from '@/components/time-scrubber'
+import { TimeScrubber, scrubLabel } from '@/components/time-scrubber'
 import { cn } from '@/lib/utils'
 
 const pad = (n: number): string => String(n).padStart(2, '0')
@@ -105,45 +102,12 @@ export function IntervalField({
   )
 }
 
-/** 相对今天的天数 → 显示标签 */
-function dayLabel(offset: number): string {
-  if (offset === 0) return '今天'
-  if (offset === 1) return '明天'
-  const d = new Date()
-  d.setDate(d.getDate() + offset)
-  return `${d.getMonth() + 1}/${d.getDate()}`
-}
-
-/** 天轮盘：今天起 14 天，选项标签随日历计算 */
-function DayWheel({ value, onChange }: { value: number; onChange: (offset: number) => void }): React.JSX.Element {
-  const options = useMemo<WheelPickerOption<number>[]>(
-    () => Array.from({ length: 14 }, (_, i) => ({ value: i, label: dayLabel(i) })),
-    []
-  )
-  return (
-    <div className="flex flex-col items-center gap-0.5">
-      <WheelPickerWrapper className="h-[85px] w-full items-center rounded-md shadow-[var(--neu-inset-sm)]">
-        <WheelPicker
-          options={options}
-          value={value}
-          onValueChange={(v) => onChange(Number(v))}
-          optionItemHeight={32}
-          visibleCount={8}
-          classNames={{
-            optionItem: 'text-ui tabular-nums text-muted-foreground',
-            highlightItem: 'text-sm tabular-nums font-semibold text-primary',
-            highlightWrapper:
-              'before:content-[""] before:absolute before:inset-x-1 before:inset-y-0 before:rounded-md before:bg-primary/10'
-          }}
-        />
-      </WheelPickerWrapper>
-      <span className="text-note text-muted-foreground">天</span>
-    </div>
-  )
-}
-
-/** 起始时间选择（epoch ms）：天[今天起 14 天] + 时 + 分三轮盘 */
-export function DateTimeField({
+/**
+ * 起始时间（epoch ms）：一把直接摊在面板上的时间尺，取「今天的这个时刻」。
+ * 不再需要点进弹层挑天——间隔提醒的锚点要的是一天里的相位，
+ * 锚点落在过去也没关系，调度器会按整周期顺延到将来。
+ */
+export function AnchorTimeField({
   value,
   onChange,
   className
@@ -152,50 +116,21 @@ export function DateTimeField({
   onChange: (ms: number) => void
   className?: string
 }): React.JSX.Element {
-  // 未设置时以「现在」作为轮盘初始值
-  const now = value ? new Date(value) : new Date()
-  const today = new Date()
-  const dayOffset = Math.min(
-    13,
-    Math.max(
-      0,
-      Math.round(
-        (new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() -
-          new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) /
-          86_400_000
-      )
-    )
-  )
-  const [open, setOpen] = useState(false)
+  const shown = value ? new Date(value) : new Date()
+  const minutes = shown.getHours() * 60 + shown.getMinutes()
 
-  function commit(offset: number, h: number, m: number): void {
+  function commit(mins: number): void {
     const d = new Date()
-    d.setDate(d.getDate() + offset)
-    d.setHours(h, m, 0, 0)
+    d.setHours(Math.floor(mins / 60), mins % 60, 0, 0)
     onChange(d.getTime())
   }
 
-  const display = value
-    ? `${dayLabel(dayOffset)} ${pad(now.getHours())}:${pad(now.getMinutes())}`
-    : '未设置（从现在起）'
-
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Trigger text={display} className={className} />
-      <Popover.Portal>
-        <Popover.Content sideOffset={6} className={panelClass}>
-          <div className="flex flex-col items-center gap-1.5">
-            <div className="w-24">
-              <DayWheel value={dayOffset} onChange={(offset) => commit(offset, now.getHours(), now.getMinutes())} />
-            </div>
-            {/* 时+分换成一把尺子：往前往后挪时间是连续动作，比一格一格滚轮盘顺手 */}
-            <TimeScrubber
-              minutes={now.getHours() * 60 + now.getMinutes()}
-              onChange={(mins) => commit(dayOffset, Math.floor(mins / 60), mins % 60)}
-            />
-          </div>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+    <div className={cn('flex flex-col items-start gap-1.5', className)}>
+      <TimeScrubber minutes={minutes} onChange={commit} />
+      <span className="text-note leading-normal text-muted-foreground">
+        {value ? `今天 ${scrubLabel(minutes)} 起算` : '未设置 · 从现在起算'}
+      </span>
+    </div>
   )
 }
