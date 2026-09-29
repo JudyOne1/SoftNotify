@@ -53,6 +53,9 @@
      过冲约 +4%，等于 ζ≈0.71 的二阶系统，也就是 beUI 那颗 spring
      (stiffness 800 / damping 80 / mass 4) 的手感。颜色、透明度、进出场一律不用它。 */
   --ease-spring: cubic-bezier(0.32, 1.36, 0.6, 1);
+  /* 比上面更夸张的一档：+9.8%，对得上 beUI spring(duration .55 / bounce .38)。
+     只给"演一次"的表面（下拉撕开、欢迎页卡片脱开），不给一天按几十次的开关。 */
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   /* 兼容现有类名：双向拟物阴影改为单向投影与细描边。 */
   --neu-light: rgba(255, 255, 255, 0.04);
@@ -207,39 +210,17 @@
 /* 展开/收起：高度过渡。220ms 是「侧栏分组展开」定下的档位，比一次视线移动短 */
 .anim-disclose { transition: height 220ms var(--ease-signature); }
 
-/* ============ 下拉的「揭开」============
-   改编自 beUI 的 motion Select（MIT）：面板和触发器相接的那条边先互相压平，
-   读起来像同一张纸；然后各自长出圆角、让出 6px 缝，像把纸揭起来。
-   Radix 是打开时才挂载面板的，没有 closed→open 的起点可以 transition，
-   所以整段用 keyframes 跑；100% 那一帧必须等于控件原本的静态样式。 */
-@keyframes sel-panel-below {
-  0%, 30% {
-    margin-top: 0;
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
-  }
-  100% {
-    margin-top: 6px;
-    border-top-left-radius: var(--radius-md);
-    border-top-right-radius: var(--radius-md);
-  }
-}
-
-@keyframes sel-panel-above {
-  0%, 30% {
-    margin-bottom: 0;
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-  }
-  100% {
-    margin-bottom: 6px;
-    border-bottom-left-radius: var(--radius-md);
-    border-bottom-right-radius: var(--radius-md);
-  }
-}
-
+/* ============ 下拉：从触发器上「揭」下来 ============
+   改编自 beUI 的 motion Select（MIT）。时序照搬它的 spring 换算成 CSS：
+     面板高度 0 → 实测值，开 420ms、收 260ms 且延后 140ms
+     贴合那条边：开时两边都是直角，40% 之后各自长回圆角（300ms 延后 140ms）
+     缝隙 0 → 8px：延后 120ms 再走 600ms，带回弹（就是"撕开"那一下）
+     列表项：整批延后 50ms，每项再隔 35ms，270ms 里从 -6px + 3px 模糊落清
+   面板是常驻 DOM 的（收起只是高度归零），所以这些用 transition 就够，
+   只有触发器的角必须用 keyframes——它要在打开过程中先变平再变圆。 */
 @keyframes sel-trigger-below {
-  0%, 18% {
+  0%,
+  40% {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
   }
@@ -250,7 +231,8 @@
 }
 
 @keyframes sel-trigger-above {
-  0%, 18% {
+  0%,
+  40% {
     border-top-left-radius: 0;
     border-top-right-radius: 0;
   }
@@ -260,28 +242,63 @@
   }
 }
 
-.sel-panel { animation: pop-in 200ms var(--ease-entrance) both; }
-
-.sel-panel[data-side='bottom'] {
-  animation: pop-in 200ms var(--ease-entrance) both, sel-panel-below 420ms var(--ease-signature) both;
-}
-
-.sel-panel[data-side='top'] {
-  animation: pop-in 200ms var(--ease-entrance) both, sel-panel-above 420ms var(--ease-signature) both;
-}
-
-/* 触发器离它的面板隔着 portal，CSS 走不到——但面板是挂在 body 下的，
-   用 :has() 从 body 反查面板落在哪一侧，两个半边就能共用同一个真值，
-   不必再拿 MutationObserver 去盯 data-side */
+/* 触发器离它的面板隔着一层 portal，CSS 直接够不到；
+   但面板挂在 body 下，用 :has() 从 body 反查它落在哪一侧，两边就能共用同一个真值 */
 body:has(.sel-panel[data-side='bottom']) .sel-trigger[data-state='open'] {
-  animation: sel-trigger-below 420ms var(--ease-signature) both;
+  animation: sel-trigger-below 600ms var(--ease-signature) both;
 }
 
 body:has(.sel-panel[data-side='top']) .sel-trigger[data-state='open'] {
-  animation: sel-trigger-above 420ms var(--ease-signature) both;
+  animation: sel-trigger-above 600ms var(--ease-signature) both;
 }
 
-/* 列表项逐个进场：35ms 一个，最多排到第 8 个，再长就一起出现 */
+.sel-panel {
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    height 260ms var(--ease-signature) 140ms,
+    opacity 160ms linear 120ms,
+    margin 300ms var(--ease-signature),
+    border-top-left-radius 160ms var(--ease-signature),
+    border-top-right-radius 160ms var(--ease-signature),
+    border-bottom-left-radius 160ms var(--ease-signature),
+    border-bottom-right-radius 160ms var(--ease-signature);
+}
+
+.sel-panel[data-state='open'] {
+  pointer-events: auto;
+  opacity: 1;
+  transition:
+    height 420ms cubic-bezier(0.3, 1.06, 0.55, 1),
+    opacity 180ms linear,
+    margin 600ms var(--ease-bounce) 120ms,
+    border-top-left-radius 300ms var(--ease-signature) 140ms,
+    border-top-right-radius 300ms var(--ease-signature) 140ms,
+    border-bottom-left-radius 300ms var(--ease-signature) 140ms,
+    border-bottom-right-radius 300ms var(--ease-signature) 140ms;
+}
+
+/* 收起时贴着触发器的那两个角是直角，等于还挂在它下面没揭开的状态 */
+.sel-panel[data-side='bottom'] {
+  margin-top: 8px;
+}
+
+.sel-panel[data-side='bottom'][data-state='closed'] {
+  margin-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.sel-panel[data-side='top'] {
+  margin-bottom: 8px;
+}
+
+.sel-panel[data-side='top'][data-state='closed'] {
+  margin-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
 @keyframes sel-item-in {
   from {
     opacity: 0;
@@ -295,29 +312,31 @@ body:has(.sel-panel[data-side='top']) .sel-trigger[data-state='open'] {
   }
 }
 
-.sel-item { animation: sel-item-in 200ms var(--ease-entrance) both; }
+/* 动画挂在"打开"这个状态上，面板常驻 DOM 也能每次展开都重播一遍 */
+.sel-panel[data-state='open'] .sel-item {
+  animation: sel-item-in 270ms var(--ease-signature) both;
+  animation-delay: 50ms;
+}
 
-.sel-item:nth-child(2) { animation-delay: 35ms; }
-.sel-item:nth-child(3) { animation-delay: 70ms; }
-.sel-item:nth-child(4) { animation-delay: 105ms; }
-.sel-item:nth-child(5) { animation-delay: 140ms; }
-.sel-item:nth-child(6) { animation-delay: 175ms; }
-.sel-item:nth-child(7) { animation-delay: 210ms; }
-.sel-item:nth-child(n + 8) { animation-delay: 245ms; }
+.sel-panel[data-state='open'] .sel-item:nth-child(2) { animation-delay: 85ms; }
+.sel-panel[data-state='open'] .sel-item:nth-child(3) { animation-delay: 120ms; }
+.sel-panel[data-state='open'] .sel-item:nth-child(4) { animation-delay: 155ms; }
+.sel-panel[data-state='open'] .sel-item:nth-child(5) { animation-delay: 190ms; }
+.sel-panel[data-state='open'] .sel-item:nth-child(6) { animation-delay: 225ms; }
+.sel-panel[data-state='open'] .sel-item:nth-child(7) { animation-delay: 260ms; }
+.sel-panel[data-state='open'] .sel-item:nth-child(n + 8) { animation-delay: 295ms; }
 
 @media (prefers-reduced-motion: reduce) {
-  .sel-panel,
-  .sel-item,
-  .sel-trigger[data-state='open'] {
+  body:has(.sel-panel[data-side='bottom']) .sel-trigger[data-state='open'],
+  body:has(.sel-panel[data-side='top']) .sel-trigger[data-state='open'],
+  .sel-panel[data-state='open'] .sel-item {
     animation: none;
   }
 
-  /* 揭开那段不播了，但 6px 缝还得留着，不然面板会贴在触发器上 */
   .sel-panel {
-    margin: 6px 0;
+    transition: none;
   }
 }
-
 /* 开关把手：行程走那条带回弹的曲线（+4% ≈ 0.8px，落在轨道 2px 内边距里），
    按住时的横向拉宽不走回弹 —— 弹过头会瞬间宽出轨道被裁掉。
    注意过渡的是 translate 不是 transform：Tailwind v4 的 translate-x-* 写的是
@@ -521,13 +540,9 @@ body.native-material {
 }
 
 /* 欢迎页的折叠列表（改编自 beUI Bouncy Accordion，MIT）。
-   这里用一条比全局 --ease-spring 更夸张的回弹（实测 +9.8%，对得上原版
+   用的是全局那条更夸张的 --ease-bounce（实测 +9.8%，对得上原版
    spring(.55 / bounce .38)）：卡片脱开是一次性的表演，可以演；
-   一天按几十次的开关不行。所以只挂在 .wacc 作用域里，不进全局令牌。 */
-.wacc {
-  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
+   一天按几十次的开关用的是 --ease-spring（+4%）。 */
 .wacc-row {
   transition:
     margin-top 520ms var(--ease-bounce),
