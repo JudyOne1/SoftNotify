@@ -210,14 +210,20 @@
 /* 展开/收起：高度过渡。220ms 是「侧栏分组展开」定下的档位，比一次视线移动短 */
 .anim-disclose { transition: height 220ms var(--ease-signature); }
 
-/* ============ 下拉：从触发器上「揭」下来 ============
-   改编自 beUI 的 motion Select（MIT）。时序照搬它的 spring 换算成 CSS：
-     面板高度 0 → 实测值，开 420ms、收 260ms 且延后 140ms
-     贴合那条边：开时两边都是直角，40% 之后各自长回圆角（300ms 延后 140ms）
-     缝隙 0 → 8px：延后 120ms 再走 600ms，带回弹（就是"撕开"那一下）
-     列表项：整批延后 50ms，每项再隔 35ms，270ms 里从 -6px + 3px 模糊落清
-   面板是常驻 DOM 的（收起只是高度归零），所以这些用 transition 就够，
-   只有触发器的角必须用 keyframes——它要在打开过程中先变平再变圆。 */
+/* ============ 下拉：从触发器上「揭」下来，再「贴」回去 ============
+   改编自 beUI 的 motion Select（MIT）。它的 spring 换算成 CSS 曲线，
+   cubic-bezier(0, 0, 0.2, 1) 就是原版的 EASE_OUT。
+
+   开（面板从触发器下沿摊开）：
+     高度 0 → 实测值 420ms；缝隙 0 → 8px 延后 120ms 走 600ms 带回弹（撕开那一下）；
+     贴边圆角 0 → 7px 延后 140ms 走 300ms；触发器贴边那条角前 40% 保持直角；
+     列表项整批延后 50ms、每项再隔 35ms，270ms 里从 -6px + 3px 模糊落清。
+   收（反过来，顺序是"内容先化掉、壳子再折回去"）：
+     列表项 200ms 淡出并糊回 3px；高度延后 140ms 再收 260ms（EASE_OUT 减速，
+     透明度归零那一刻只剩 7% 没收完，所以不会看成"停在半路突然消失"）；
+     缝隙 300ms 合回 0；触发器那条角先压平（50% 处）再长回圆角——重新贴上。
+   面板常驻 DOM（收起只是高度归零），所以能 transition 的都交给 transition；
+   两个方向都要经过"中间态"的（触发器的角、列表项）必须用 keyframes。 */
 @keyframes sel-trigger-below {
   0%,
   40% {
@@ -242,32 +248,62 @@
   }
 }
 
-/* 触发器离它的面板隔着一层 portal，CSS 直接够不到；
-   但面板挂在 body 下，用 :has() 从 body 反查它落在哪一侧，两边就能共用同一个真值 */
-body:has(.sel-panel[data-side='bottom']) .sel-trigger[data-state='open'] {
-  animation: sel-trigger-below 600ms var(--ease-signature) both;
+@keyframes sel-trigger-below-back {
+  0%,
+  100% {
+    border-bottom-left-radius: var(--radius-md);
+    border-bottom-right-radius: var(--radius-md);
+  }
+  50% {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
 }
 
-body:has(.sel-panel[data-side='top']) .sel-trigger[data-state='open'] {
-  animation: sel-trigger-above 600ms var(--ease-signature) both;
+@keyframes sel-trigger-above-back {
+  0%,
+  100% {
+    border-top-left-radius: var(--radius-md);
+    border-top-right-radius: var(--radius-md);
+  }
+  50% {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
 }
 
-/* 收起的时序要"高度先收完、透明度再抹掉"。
-   原来照抄原版数值（高度 260ms 延后 140ms + 透明度 160ms 延后 120ms），
-   但原版那条高度曲线是减速的（EASE_OUT），透明度归零时高度已经走完 ~80%；
-   我配的是对称的 --ease-signature，同一时刻只走完一半 ——
-   于是看着就是"收到一半停住，然后整块突然消失"。 */
+/* 触发器和面板在 DOM 里挨着（面板 absolute 在同一个 .sel-root 里），
+   但只有面板知道自己是朝上还是朝下开的，所以用 :has() 从根上反查。
+   必须限定在 .sel-root 内：全站 19 个下拉，从 body 反查会串到别人的面板上。 */
+.sel-root:has(> .sel-panel[data-side='bottom']) .sel-trigger[data-state='open'] {
+  animation: sel-trigger-below 600ms cubic-bezier(0, 0, 0.2, 1) both;
+}
+
+.sel-root:has(> .sel-panel[data-side='top']) .sel-trigger[data-state='open'] {
+  animation: sel-trigger-above 600ms cubic-bezier(0, 0, 0.2, 1) both;
+}
+
+/* 收回时那条角先压平再长回来，等于"啪"地贴回去。
+   data-visited 是必需的：面板收起是初始状态，没有这个开关首屏每个触发器都会演一遍 */
+.sel-root:has(> .sel-panel[data-side='bottom'][data-visited]) .sel-trigger[data-state='closed'] {
+  animation: sel-trigger-below-back 420ms cubic-bezier(0, 0, 0.2, 1) both;
+}
+
+.sel-root:has(> .sel-panel[data-side='top'][data-visited]) .sel-trigger[data-state='closed'] {
+  animation: sel-trigger-above-back 420ms cubic-bezier(0, 0, 0.2, 1) both;
+}
+
 .sel-panel {
   pointer-events: none;
   opacity: 0;
   transition:
-    height 220ms cubic-bezier(0, 0, 0.2, 1) 100ms,
-    opacity 130ms linear 190ms,
-    margin 300ms var(--ease-signature),
-    border-top-left-radius 160ms var(--ease-signature),
-    border-top-right-radius 160ms var(--ease-signature),
-    border-bottom-left-radius 160ms var(--ease-signature),
-    border-bottom-right-radius 160ms var(--ease-signature);
+    height 260ms cubic-bezier(0, 0, 0.2, 1) 140ms,
+    opacity 160ms linear 120ms,
+    margin 300ms cubic-bezier(0, 0, 0.2, 1),
+    border-top-left-radius 160ms cubic-bezier(0, 0, 0.2, 1),
+    border-top-right-radius 160ms cubic-bezier(0, 0, 0.2, 1),
+    border-bottom-left-radius 160ms cubic-bezier(0, 0, 0.2, 1),
+    border-bottom-right-radius 160ms cubic-bezier(0, 0, 0.2, 1);
 }
 
 .sel-panel[data-state='open'] {
@@ -277,10 +313,10 @@ body:has(.sel-panel[data-side='top']) .sel-trigger[data-state='open'] {
     height 420ms cubic-bezier(0.3, 1.06, 0.55, 1),
     opacity 180ms linear,
     margin 600ms var(--ease-bounce) 120ms,
-    border-top-left-radius 300ms var(--ease-signature) 140ms,
-    border-top-right-radius 300ms var(--ease-signature) 140ms,
-    border-bottom-left-radius 300ms var(--ease-signature) 140ms,
-    border-bottom-right-radius 300ms var(--ease-signature) 140ms;
+    border-top-left-radius 300ms cubic-bezier(0, 0, 0.2, 1) 140ms,
+    border-top-right-radius 300ms cubic-bezier(0, 0, 0.2, 1) 140ms,
+    border-bottom-left-radius 300ms cubic-bezier(0, 0, 0.2, 1) 140ms,
+    border-bottom-right-radius 300ms cubic-bezier(0, 0, 0.2, 1) 140ms;
 }
 
 /* 收起时贴着触发器的那两个角是直角，等于还挂在它下面没揭开的状态 */
@@ -317,7 +353,20 @@ body:has(.sel-panel[data-side='top']) .sel-trigger[data-state='open'] {
   }
 }
 
-/* 动画挂在"打开"这个状态上，面板常驻 DOM 也能每次展开都重播一遍 */
+@keyframes sel-item-out {
+  from {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+    filter: blur(3px);
+  }
+}
+
+/* 动画挂在状态上而不是挂在挂载上，面板常驻 DOM 也能每次开合都重播 */
 .sel-panel[data-state='open'] .sel-item {
   animation: sel-item-in 270ms var(--ease-signature) both;
   animation-delay: 50ms;
@@ -331,10 +380,18 @@ body:has(.sel-panel[data-side='top']) .sel-trigger[data-state='open'] {
 .sel-panel[data-state='open'] .sel-item:nth-child(7) { animation-delay: 260ms; }
 .sel-panel[data-state='open'] .sel-item:nth-child(n + 8) { animation-delay: 295ms; }
 
+/* 收起：内容先化掉，壳子再折回去。少了这一段，折的就是硬裁的文字，
+   看着像整块突然消失 */
+.sel-panel[data-state='closed'][data-visited] .sel-item {
+  animation: sel-item-out 200ms cubic-bezier(0, 0, 0.2, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  body:has(.sel-panel[data-side='bottom']) .sel-trigger[data-state='open'],
-  body:has(.sel-panel[data-side='top']) .sel-trigger[data-state='open'],
-  .sel-panel[data-state='open'] .sel-item {
+  .sel-root:has(> .sel-panel[data-side='bottom']) .sel-trigger[data-state='open'],
+  .sel-root:has(> .sel-panel[data-side='top']) .sel-trigger[data-state='open'],
+  .sel-root:has(> .sel-panel[data-side='bottom'][data-visited]) .sel-trigger[data-state='closed'],
+  .sel-root:has(> .sel-panel[data-side='top'][data-visited]) .sel-trigger[data-state='closed'],
+  .sel-panel .sel-item {
     animation: none;
   }
 
@@ -342,6 +399,7 @@ body:has(.sel-panel[data-side='top']) .sel-trigger[data-state='open'] {
     transition: none;
   }
 }
+
 /* 开关把手：行程走那条带回弹的曲线（+4% ≈ 0.8px，落在轨道 2px 内边距里），
    按住时的横向拉宽不走回弹 —— 弹过头会瞬间宽出轨道被裁掉。
    注意过渡的是 translate 不是 transform：Tailwind v4 的 translate-x-* 写的是

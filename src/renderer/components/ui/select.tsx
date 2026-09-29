@@ -138,7 +138,7 @@ export function Select({ value, defaultValue, onValueChange, disabled = false, c
 
   return (
     <Ctx.Provider value={ctx}>
-      <div ref={rootRef} className={cn('relative inline-flex w-fit max-w-full', className)}>
+      <div ref={rootRef} className={cn('sel-root relative inline-flex w-fit max-w-full', className)}>
         {children}
       </div>
     </Ctx.Provider>
@@ -186,6 +186,13 @@ export function SelectContent({ className, children }: { className?: string; chi
   const [height, setHeight] = useState(0)
   /** 选定那一侧还剩多少空间：面板比它高就限高、列表自己滚 */
   const [room, setRoom] = useState(0)
+  /** 收起方向的两拍（内容化掉、触发器重新压平）只在"开过之后"才该播，
+      否则首屏每个收起的面板都会先演一遍退场 */
+  const [visited, setVisited] = useState(false)
+
+  useEffect(() => {
+    if (ctx.open) setVisited(true)
+  }, [ctx.open])
 
   useLayoutEffect(() => {
     const node = innerRef.current
@@ -275,6 +282,7 @@ export function SelectContent({ className, children }: { className?: string; chi
       inert={!ctx.open}
       data-state={ctx.open ? 'open' : 'closed'}
       data-side={ctx.placement}
+      data-visited={visited || undefined}
       style={{ height: ctx.open ? height : 0 }}
       className={cn(
         'sel-panel absolute left-0 right-0 z-50 overflow-hidden rounded-md bg-popover text-popover-foreground shadow-[var(--neu-raised)] ring-1 ring-[var(--border)]',
