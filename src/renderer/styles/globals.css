@@ -210,27 +210,25 @@
 /* 展开/收起：高度过渡。220ms 是「侧栏分组展开」定下的档位，比一次视线移动短 */
 .anim-disclose { transition: height 220ms var(--ease-signature); }
 
-/* 搜索结果面板：跟下拉同一套 morph——高度从 0 长到实测值、同时把 4px 的
-   下探收回来。开用 --ease-spring（+4% 回弹，等于原版 bounce .22 的量级），
-   收走减速曲线不弹。面板常驻 DOM，收起时靠 height 0 + opacity 0 + inert 藏起来 */
+/* 搜索结果面板：跟下拉同一套 morph——高度从 0 长到实测值。开用 --ease-spring
+   （+4% 回弹），收走减速曲线不弹。面板常驻 DOM，收起时靠 height 0 + opacity 0 + inert 藏起来。
+   注意这里刻意不碰 transform：给这个壳层加位移会把它推上合成层，
+   结果列表换内容时文字不再重绘（实测 8 行都在 DOM 里，画出来是一片空白）。
+   下拉面板只跑 height/opacity/margin/圆角，所以从来没这个问题。 */
 .search-pop {
   pointer-events: none;
   opacity: 0;
-  transform: translateY(4px);
   transition:
     height 180ms cubic-bezier(0, 0, 0.2, 1),
-    opacity 120ms linear,
-    transform 180ms cubic-bezier(0, 0, 0.2, 1);
+    opacity 120ms linear;
 }
 
 .search-pop[data-state='open'] {
   pointer-events: auto;
   opacity: 1;
-  transform: translateY(0);
   transition:
     height 260ms var(--ease-spring),
-    opacity 140ms linear,
-    transform 260ms var(--ease-spring);
+    opacity 140ms linear;
 }
 
 /* ============ 下拉：从触发器上「揭」下来，再「贴」回去 ============

@@ -10,13 +10,14 @@ interface Props {
 /** 结果按目标页分组，页名从每一行挪到组头上，省掉六行重复的副标题 */
 type Group = { page: string; rows: Array<{ entry: SettingEntry; id: string }> }
 
-/** 命中范围：标签、别名，再加索引里的英文 leaf id（输 "dan" 也能找到弹幕与显示） */
+/** 命中范围：标签、别名，再加索引里的英文 leaf id（输 "dan" 也能找到弹幕与显示）。
+    leaf 只在两个字母以上才参与——单字母会把每个 id 都命中，等于没有筛。 */
 function score(entry: SettingEntry, needle: string): number {
   const label = entry.label.toLowerCase()
   const haystack = `${entry.keywords} ${entry.leaf}`.toLowerCase()
   if (label.startsWith(needle)) return 0
   if (label.includes(needle)) return 1
-  if (haystack.includes(needle)) return 2
+  if (needle.length >= 2 && haystack.includes(needle)) return 2
   return 3
 }
 
