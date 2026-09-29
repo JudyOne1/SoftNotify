@@ -31,6 +31,8 @@ const SPEED_PRESETS = [
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`
 const isPresetSpeedValue = (value: number): boolean => SPEED_PRESETS.some((item) => item.sec === value)
+/** 分段控件的值是字符串；精调出来的非预设值落不进任何一格 */
+const SPEED_OPTIONS = SPEED_PRESETS.map((item) => ({ value: String(item.sec), label: item.label }))
 
 export interface DisplayInfo {
   index: number
@@ -116,24 +118,16 @@ export default function DanmakuSection({
           label="飘过速度"
           hint={`${config.speedSeconds.toFixed(1)} 秒穿过屏幕`}
         >
-          {SPEED_PRESETS.map((item) => (
-            <button
-              key={item.sec}
-              type="button"
-              onClick={() => {
-                setTuneOpen(false)
-                void actions.patch({ speedSeconds: item.sec })
-              }}
-              className={cn(
-                'cursor-pointer rounded-md px-2.5 py-1 text-xs transition-colors',
-                config.speedSeconds === item.sec
-                  ? 'bg-primary/15 text-primary'
-                  : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
+          <Segmented
+            label="飘过速度"
+            variant="segment"
+            value={String(config.speedSeconds)}
+            options={SPEED_OPTIONS}
+            onChange={(v) => {
+              setTuneOpen(false)
+              void actions.patch({ speedSeconds: Number(v) })
+            }}
+          />
           <button
             type="button"
             onClick={() => setTuneOpen((open) => !open)}
