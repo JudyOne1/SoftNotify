@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { AlarmClock, BellRing, House, PanelLeftClose, Search, Settings2, type LucideIcon } from 'lucide-react'
+import { AlarmClock, BellRing, House, Settings2, type LucideIcon } from 'lucide-react'
 import type { Config, TrayPanelSnapshot, UpdateEvent } from '@shared/types'
 import RemindersSection from './RemindersSection'
 import SchedulesSection from './SchedulesSection'
@@ -109,10 +109,6 @@ export default function SettingsApp(): React.JSX.Element {
   const pomodoro = usePomodoroState()
   const mainRef = useRef<HTMLElement>(null)
   const [externalChange, setExternalChange] = useState(false)
-  /** 侧栏收成图标栏；只活到本窗口关闭，不写进配置 */
-  const [collapsed, setCollapsed] = useState(false)
-  /** 递增一次就让搜索框抢一次焦点：图标栏状态下 ⌘F 要先展开才能聚焦 */
-  const [searchFocus, setSearchFocus] = useState(0)
   /** 子菜单的错开进场要等第一次换组才解锁：闸门若挂在"过一帧之后"，
       解锁本身就会让当下展开的那一组补播一次进场 */
   const [navAnim, setNavAnim] = useState(false)
@@ -130,7 +126,7 @@ export default function SettingsApp(): React.JSX.Element {
   }, [groupLabel])
 
   /** 测量挂在回调 ref 上，不挂在 effect 依赖上：侧栏要等 config 到齐才挂载，
-      而那时 leaf / collapsed 都没变，effect 不会再跑一次，指示层就永远量不到行 */
+      而那时 leaf 没变，effect 不会再跑一次，指示层就永远量不到行 */
   const pillResize = useRef<ResizeObserver | null>(null)
   const measureActive = useCallback((row: HTMLButtonElement | null) => {
     pillResize.current?.disconnect()
@@ -149,23 +145,6 @@ export default function SettingsApp(): React.JSX.Element {
     observer.observe(row)
     pillResize.current = observer
   }, [])
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (!(event.metaKey || event.ctrlKey)) return
-      const key = event.key.toLowerCase()
-      if (key === 'b') {
-        event.preventDefault()
-        setCollapsed((value) => !value)
-      } else if (key === 'f' && collapsed) {
-        event.preventDefault()
-        setCollapsed(false)
-        setSearchFocus((value) => value + 1)
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [collapsed])
 
   /** 包一层：写请求在飞期间收到的 config 广播算自己，飞完之后再收到的算别处 */
   const write = useCallback(<T,>(op: () => Promise<T>): Promise<T> => {
@@ -377,48 +356,22 @@ export default function SettingsApp(): React.JSX.Element {
       >
         跳到主要内容
       </a>
-      <aside
-        className="app-aside relative flex flex-none flex-col border-r border-border bg-card/40"
-        data-collapsed={collapsed}
-        style={{ width: collapsed ? 42 : 176 }}
-      >
+      <aside className="flex w-44 flex-none flex-col border-r border-border bg-card/40">
         <div className="px-2.5 pt-3 pb-2">
           <div className="flex items-center gap-2.5 overflow-hidden px-0.5 pb-2.5 text-sm font-semibold">
             <span className="flex size-6 flex-none items-center justify-center rounded-md bg-primary/15 text-primary">
               <AlarmClock className="size-4" />
             </span>
-            <span className="nav-label min-w-0 flex-1 truncate">SoftNotify</span>
-            <button
-              type="button"
-              onClick={() => setCollapsed(true)}
-              aria-label="收起侧栏"
-              title="收起侧栏 ⌘B"
-              className="nav-label -mr-1 flex size-6 flex-none cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-            >
-              <PanelLeftClose className="size-3.5" aria-hidden />
-            </button>
+            <span className="min-w-0 flex-1 truncate">SoftNotify</span>
           </div>
-          {collapsed ? (
-            <button
-              type="button"
-              onClick={() => {
-                setCollapsed(false)
-                setSearchFocus((value) => value + 1)
-              }}
-              aria-label="搜索设置"
-              title="搜索设置 ⌘F"
-              className="mx-auto flex size-6 cursor-pointer items-center justify-center rounded-md bg-transparent text-muted-foreground shadow-[var(--neu-inset-sm)] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-            >
-              <Search className="size-3.5" aria-hidden />
-            </button>
-          ) : (
-            <SettingsSearch focusToken={searchFocus} onJump={(entry: SettingEntry) => {
+          <SettingsSearch
+            onJump={(entry: SettingEntry) => {
               setPendingSetting(entry.label)
               setLeaf(entry.leaf as LeafKey)
-            }} />
-          )}
+            }}
+          />
         </div>
-        <nav aria-label="主导航" className="aside-nav relative min-h-0 flex-1 overflow-y-auto px-2.5 pt-2">
+        <nav aria-label="主导航" className="min-h-0 flex-1 overflow-y-auto px-2.5 pt-2">
 
         {NAV.map((item) => {
           const Icon = item.icon
@@ -428,13 +381,9 @@ export default function SettingsApp(): React.JSX.Element {
             <div key={item.label} className="mb-1">
               <button
                 type="button"
-                onClick={() => {
-                  if (collapsed) setCollapsed(false)
-                  setLeaf(item.leaves[0].key)
-                }}
+                onClick={() => setLeaf(item.leaves[0].key)}
                 aria-current={expanded ? 'page' : undefined}
                 aria-expanded={expanded}
-                title={collapsed ? item.label : undefined}
                 className={cn(
                   'nav-item flex h-9 w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-md px-2.5 text-left text-ui transition-[background-color,color,scale] active:scale-[0.98]',
                   expanded
@@ -450,10 +399,10 @@ export default function SettingsApp(): React.JSX.Element {
                 >
                   <Icon className="size-3.5" />
                 </span>
-                <span className="nav-label min-w-0 truncate">{item.label}</span>
+                <span className="min-w-0 truncate">{item.label}</span>
               </button>
-              <Disclosure open={expanded && !collapsed} className="pl-2.5">
-                <div className="nav-sub relative flex flex-col gap-px py-0.5" data-open={expanded && !collapsed} data-anim={navAnim}>
+              <Disclosure open={expanded} className="pl-2.5">
+                <div className="nav-sub relative flex flex-col gap-px py-0.5" data-open={expanded} data-anim={navAnim}>
                   {pill && holdsActive && (
                     <span
                       aria-hidden
@@ -485,14 +434,12 @@ export default function SettingsApp(): React.JSX.Element {
 
         </nav>
         <div className="border-t border-border px-2.5 py-2.5 text-micro text-muted-foreground">
-          <div className="flex items-center gap-1.5 overflow-hidden">
+          <div className="flex items-center gap-1.5">
             <span className={cn('size-1.5 flex-none rounded-full', statusTone(sidebarStatus?.kind).dot)} />
-            <span className="nav-label min-w-0 truncate">
-              {sidebarStatus?.label ?? (config.paused ? '提醒已暂停' : '提醒运行中')}
-            </span>
+            {sidebarStatus?.label ?? (config.paused ? '提醒已暂停' : '提醒运行中')}
           </div>
-          <div className="mt-1 flex items-center justify-between gap-1 overflow-hidden">
-            <span className="nav-label min-w-0 truncate tabular-nums opacity-70">SoftNotify v{appVersion}</span>
+          <div className="mt-1 flex items-center justify-between gap-1">
+            <span className="tabular-nums opacity-70">SoftNotify v{appVersion}</span>
             <ThemeToggle
               theme={effectiveTheme}
               onToggle={(next) => void actions.patch({ themeMode: next })}
@@ -500,13 +447,6 @@ export default function SettingsApp(): React.JSX.Element {
             />
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setCollapsed((value) => !value)}
-          aria-label={collapsed ? '展开侧栏' : '收起侧栏'}
-          title={`${collapsed ? '展开' : '收起'}侧栏 ⌘B`}
-          className="app-rail absolute inset-y-0 -right-1.5 z-10 w-3 cursor-col-resize border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-        />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">

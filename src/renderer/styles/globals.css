@@ -250,62 +250,15 @@
   animation-delay: calc(var(--r, 0) * 25ms);
 }
 
-/* ============ 侧栏折叠成图标栏 ============
-   宽度是唯一的容器动画，图标原地不动、文字被边缘裁掉——所以轨道宽正好等于
-   「左内边距 10 + 图标块 22 + 右内边距 10」，图标天生居中，不需要给行改对齐。
-   曲线刻意零过冲：它要死停在 42px 这个边界上，弹过头会先撞墙再弹回来。
-   标签进出错开一档（原版：进 200ms 延后 80ms、出 120ms 不延后），
-   于是展开时是"先撑开、字再浮进来"，收起时字先没、轨道后收窄。 */
-.app-aside {
-  transition: width 320ms var(--ease-signature);
-}
-
-.nav-label {
-  transition:
-    opacity 120ms var(--ease-signature),
-    translate 120ms var(--ease-signature);
-}
-
-.app-aside[data-collapsed='true'] .nav-label {
-  opacity: 0;
-  translate: -4px 0;
-}
-
-.app-aside[data-collapsed='false'] .nav-label {
-  transition-duration: 200ms;
-  transition-delay: 80ms;
-}
-
-/* 折叠时把导航容器那份 10px 让掉：按钮自带 px-2.5，两份叠起来图标会往右偏 10px。
-   去掉之后图标的左边缘和页脚的状态点、右下的主题开关共用同一条 10px 竖线。 */
-.app-aside[data-collapsed='true'] .aside-nav {
-  padding-inline: 0;
-}
-
 /* 选中行的高亮是一枚独立的指示层，换页时从上一行滑到下一行（原版靠 motion 的
-   layoutId 共享布局，这里用测量 + top/left/宽高过渡）。它跨在不同分组的列表之间，
-   Disclosure 长高度时它得跟着重测，所以滑的同时也在被 ResizeObserver 追。 */
+   layoutId 共享布局，这里用测量 + top/宽高过渡）。它挂在分组列表内部，所以列表整体
+   被 Disclosure 推上推下时它跟着走，只有"换一行"才需要重新测。 */
 .nav-pill {
   transition:
     top 320ms var(--ease-spring),
     left 320ms var(--ease-spring),
     width 320ms var(--ease-spring),
     height 320ms var(--ease-spring);
-}
-
-/* 侧栏右缘那 12px 是一条可点的把手，悬停时亮起一道主色 */
-.app-rail::after {
-  content: '';
-  position: absolute;
-  inset: 0 -1px;
-  background: var(--primary);
-  opacity: 0;
-  transition: opacity var(--dur-quick) var(--ease-signature);
-}
-
-.app-rail:hover::after,
-.app-rail:focus-visible::after {
-  opacity: 0.25;
 }
 
 /* 搜索结果面板：跟下拉同一套 morph——高度从 0 长到实测值。开用 --ease-spring

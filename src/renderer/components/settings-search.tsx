@@ -5,8 +5,6 @@ import { cn } from '@/lib/utils'
 
 interface Props {
   onJump: (entry: SettingEntry) => void
-  /** 递增一次就抢一次焦点：图标栏下要先展开侧栏才能聚焦到这里 */
-  focusToken?: number
 }
 
 /** 结果按目标页分组，页名从每一行挪到组头上，省掉六行重复的副标题 */
@@ -24,7 +22,7 @@ function score(entry: SettingEntry, needle: string): number {
 }
 
 /** 设置项搜索：输入关键词直接跳到对应页面并标出那一行 */
-export function SettingsSearch({ onJump, focusToken = 0 }: Props): React.JSX.Element {
+export function SettingsSearch({ onJump }: Props): React.JSX.Element {
   const [query, setQuery] = useState('')
   const [cursor, setCursor] = useState(0)
   const [panelH, setPanelH] = useState(0)
@@ -84,12 +82,6 @@ export function SettingsSearch({ onJump, focusToken = 0 }: Props): React.JSX.Ele
     window.addEventListener('keydown', focus)
     return () => window.removeEventListener('keydown', focus)
   }, [])
-
-  useEffect(() => {
-    if (!focusToken) return
-    inputRef.current?.focus()
-    inputRef.current?.select()
-  }, [focusToken])
 
   function choose(entry: SettingEntry | undefined): void {
     if (!entry) return
