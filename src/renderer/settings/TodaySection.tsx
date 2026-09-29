@@ -17,6 +17,7 @@ import { computeScheduleAt } from '@shared/schedule-core'
 import { itemInEffect, profileInEffect, reminderKey, scheduleKey } from '@shared/profile-core'
 import { inQuietHours } from '@shared/quiet'
 import { Button } from '@/components/ui/button'
+import { DragStepper } from '@/components/drag-stepper'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { statusTone } from '@/lib/status'
@@ -49,6 +50,9 @@ interface Props {
   onPatch: (patch: Partial<Config>) => void
   onStartFocus: (minutes: number) => void
   onStopFocus: () => void
+  /** 专注状态读不到了：倒计时停在旧读数上，要说明而不是假装还在走 */
+  focusUnreachable?: boolean
+  onRetryFocusRead?: () => void
   onManageReminders: () => void
   onApplyProfile: (id: string) => void
   onClearProfile: () => void
@@ -67,6 +71,8 @@ export default function TodaySection({
   onPatch,
   onStartFocus,
   onStopFocus,
+  focusUnreachable,
+  onRetryFocusRead,
   onManageReminders,
   onApplyProfile,
   onClearProfile,
@@ -76,6 +82,10 @@ export default function TodaySection({
   const [nextItem, setNextItem] = useState<NextItem | null>(null)
   const [now, setNow] = useState(Date.now())
   const [ringBell, setRingBell] = useState(false)
+  /* 自定义专注时长：默认只露三个预设，点「自定义」才把步进器摊出来，
+     常用路径仍然是一次点击就开始，不多一步确认 */
+  const [customFocus, setCustomFocus] = useState(false)
+  const [customMinutes, setCustomMinutes] = useState(25)
   const ringTimer = useRef(0)
 
   useEffect(() => {
@@ -253,38 +263,93 @@ export default function TodaySection({
                 </span>
                 {state?.active ? (
                   <>
-                    <span className="font-mono text-sm font-semibold tabular-nums text-primary">
+                    <span className={cn('font-mono text-sm font-semibold tabular-nums', focusUnreachable ? 'text-muted-foreground' : 'text-primary')}>
                       {formatCountdown(state.remainingMs)}
                     </span>
-                    <span className="text-xs text-muted-foreground">
-                      {state.phase === 'break' ? '休息中，结束后提醒你' : '进行中，其他提醒已静默'}
+                    <span className={cn('text-xs', focusUnreachable ? 'text-warning' : 'text-muted-foreground')}>
+                      {focusUnreachable
+                        ? '状态读不到 · 这个时间可能已经停了'
+                        : state.phase === 'break' ? '休息中，结束后提醒你' : '进行中，其他提醒已静默'}
                     </span>
+                    {focusUnreachable && onRetryFocusRead && (
+                      <button
+                        type="button"
+                        onClick={onRetryFocusRead}
+                        className="ml-auto flex-none cursor-pointer rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                      >
+                        重试
+                      </button>
+                    )}
                     <Button className="ml-auto flex-none" variant="secondary" size="sm" onClick={onStopFocus}>
                       停止
                     </Button>
                   </>
                 ) : (
                   <>
-                    <span className="flex gap-1.5">
-                      {FOCUS_PRESETS.map((minutes) => (
+                    {customFocus ? (
+                      <>
+                        <DragStepper
+                          label="专注分钟"
+                          allowEmpty={false}
+                          value={customMinutes}
+                          min={1}
+                          max={180}
+                          onChange={(v) => setCustomMinutes(v ?? 1)}
+                        />
+                        <span className="text-xs text-muted-foreground">分钟</span>
+                        <Button size="sm" onClick={() => onStartFocus(customMinutes)}>开始</Button>
                         <button
-                          key={minutes}
                           type="button"
-                          onClick={() => onStartFocus(minutes)}
-                          className="cursor-pointer rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                          className="cursor-pointer rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                          onClick={() => setCustomFocus(false)}
                         >
-                          {minutes} 分
+                          收起
                         </button>
-                      ))}
-                    </span>
-                    <span className="ml-auto flex-none flex items-center gap-1 text-xs text-muted-foreground">
-                      {(state?.todayFocus ?? 0) > 0 ? (
-                        <>
-                          <Timer className="size-3.5" />
-                          今日 {state?.todayFocus} 个
-                        </>
-                      ) : '开始后自动静默'}
-                    </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="flex gap-1.5">
+                          {FOCUS_PRESETS.map((minutes) => (
+                            <button
+                              key={minutes}
+                              type="button"
+                              onClick={() => onStartFocus(minutes)}
+                              className="cursor-pointer rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                            >
+                              {minutes} 分
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => setCustomFocus(true)}
+                            className="cursor-pointer rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                          >
+                            自定义…
+                          </button>
+                        </span>
+                        <span className="ml-auto flex-none flex items-center gap-2 text-xs">
+                          {focusUnreachable ? (
+                            <>
+                              <span className="text-warning">状态读不到 · 不知道现在是不是在专注</span>
+                              {onRetryFocusRead && (
+                                <button
+                                  type="button"
+                                  onClick={onRetryFocusRead}
+                                  className="cursor-pointer rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                                >
+                                  重试
+                                </button>
+                              )}
+                            </>
+                          ) : (state?.todayFocus ?? 0) > 0 ? (
+                            <>
+                              <Timer className="size-3.5" />
+                              今日 {state?.todayFocus} 个
+                            </>
+                          ) : '开始后自动静默'}
+                        </span>
+                      </>
+                    )}
                   </>
                 )}
               </div>

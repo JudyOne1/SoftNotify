@@ -278,6 +278,8 @@ export default function SettingsApp(): React.JSX.Element {
             onPatch={(next) => void actions.patch(next)}
             onStartFocus={(minutes) => void pomodoro.start(minutes)}
             onStopFocus={() => void pomodoro.stop()}
+            focusUnreachable={pomodoro.unreachable}
+            onRetryFocusRead={pomodoro.refresh}
             onManageReminders={() => setLeaf('reminders')}
             onApplyProfile={(id) => {
               const profile = cfg.profiles.find((item) => item.id === id)

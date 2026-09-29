@@ -204,7 +204,9 @@ const mock = {
   stopPomodoro: async (): Promise<void> => {
     pomodoroRun = { ...pomodoroRun, phase: null, endsAt: 0 }
   },
-  getPomodoroState: async () => ({ ...pomodoro(), todayFocus: 2 }),
+  getPomodoroState: async () => (q.get('fail') === 'pomodoro'
+    ? Promise.reject(new Error('io'))
+    : { ...pomodoro(), todayFocus: 2 }),
   getDisplays: async (): Promise<Array<{ index: number; primary: boolean; width: number; height: number }>> => (q.get('fail') === 'displays' ? Promise.reject(new Error('io')) : [
     { index: 0, primary: true, width: 1512, height: 982 },
     { index: 1, primary: false, width: 1920, height: 1080 }

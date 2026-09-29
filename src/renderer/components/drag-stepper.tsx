@@ -25,6 +25,10 @@ interface DragStepperProps {
   max: number
   onChange: (value: number | undefined) => void
   emptyLabel?: string
+  /** false = 没有空档，减到底就停在 min（专注时长这种纯数值就用它） */
+  allowEmpty?: boolean
+  /** 不在设置行里时（没有行标签可继承）用它自己的可访问名称 */
+  label?: string
 }
 
 /**
@@ -37,7 +41,9 @@ export function DragStepper({
   min,
   max,
   onChange,
-  emptyLabel = '不限'
+  emptyLabel = '不限',
+  allowEmpty = true,
+  label
 }: DragStepperProps): React.JSX.Element {
   const labelId = useRowLabelId()
   const errorId = useRowErrorId()
@@ -58,7 +64,9 @@ export function DragStepper({
   /* 最近一次真正交给 onChange 的数。基准不能用 live——横扫期间 live 就是要写进去的目标本身，
      拿它一比就会把整次拖拽当成"没变化"而不回写。 */
   const written = useRef<number | null>(null)
-  const num = draft ?? value ?? 0
+  /* 空档就是 min 之下的那一格；关掉它，控件就退化成普通的 min..max 步进器 */
+  const floor = allowEmpty ? 0 : min
+  const num = draft ?? value ?? floor
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
@@ -107,7 +115,7 @@ export function DragStepper({
     const rail = pill.current?.offsetWidth ?? 156
     /* 整条轨道走完 1..max，位移按轨道实宽按比例换算；锚点是按下那一刻的数，
        不是当前数——不然每一帧都在自己刚加的增量上再加一次 */
-    const next = clamp(Math.round(from.current.n0 + ((event.clientX - from.current.x) / rail) * (max - min + 1)), 0, max)
+    const next = clamp(Math.round(from.current.n0 + ((event.clientX - from.current.x) / rail) * (max - min + 1)), floor, max)
     if (next === live.current.n) return
     live.current.n = next
     setDraft(next)
@@ -125,14 +133,14 @@ export function DragStepper({
     /* 轻点在抬指时才计数：中途按住超过 WAKE 就改判成横扫 */
     if (!from.current.stepped) {
       from.current.stepped = true
-      commit(clamp(live.current.n + from.current.dir, 0, max))
+      commit(clamp(live.current.n + from.current.dir, floor, max))
     }
   }
 
   const onKeyDown = (event: React.KeyboardEvent): void => {
     const move = (delta: number): void => {
       event.preventDefault()
-      commit(clamp(num + delta, 0, max))
+      commit(clamp(num + delta, floor, max))
     }
     switch (event.key) {
       case 'ArrowUp':
@@ -173,7 +181,8 @@ export function DragStepper({
       tabIndex={0}
       title="轻点 ±1；按住横扫就是滑轨，可快速改数"
       aria-labelledby={labelId}
-      aria-valuemin={0}
+      aria-label={labelId ? undefined : label}
+      aria-valuemin={floor}
       aria-valuemax={max}
       aria-valuenow={num}
       aria-valuetext={num < min ? emptyLabel : undefined}
