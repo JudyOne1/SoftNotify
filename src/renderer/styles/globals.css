@@ -457,6 +457,145 @@ body.native-material {
   }
 }
 
+/* ══ Time scrubber（时间尺）═══════════════════════════════
+   改编自 Bencho 的 TimeScrubber（MIT，bencho.dev/licence）。
+   原组件读这几个令牌但不定义它们；能映射到本项目已有的就映射，
+   没有对应物的定义在 .tms 自己身上，不外泄成全局。 */
+.tms {
+  --tms-slab: var(--muted);
+  --tms-ink: var(--foreground);
+  --tms-faint: color-mix(in srgb, var(--foreground) 55%, var(--muted));
+  --tms-signal: var(--ring);
+  --tms-font: system-ui, 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  width: 300px;
+  padding: 14px 18px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--tms-slab);
+  color: var(--tms-ink);
+  font-family: var(--tms-font);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tms-read {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* 原来 34px：本项目的字号刻度最大一档是 20px（页面标题），
+   一个藏在「高级」里的控件不该比标题还大 */
+.tms-time {
+  display: inline-flex;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 数字滚过的是一个淡出的窗口，不是裁切的窗口。
+   每格 1.5em 高、行高 1em，数字居中，所以静止时相邻数字完全在窗口之外；
+   遮罩把上下各 0.25em 淡到透明，于是数字离开和到达时穿过的是淡出，
+   而不是被一条硬边切开。负 margin 让行盒仍然是 1em。 */
+.tms-col {
+  display: inline-block;
+  height: 1.5em;
+  margin: -0.25em 0;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+}
+
+/* 原来是 cubic-bezier(0.3, 1.15, 0.4, 1)——1.15 会过冲。
+   本项目的动效人格是 Premium、零过冲，所以换成签名缓动。
+   原来每次换数字还会叠一层 blur 做"拖影"，已删：filter 动画是动效预算里
+   最贵的一档，而它是纯装饰，和「不打断」这条红线相反。 */
+.tms-strip {
+  display: flex;
+  flex-direction: column;
+  transition: transform var(--dur-standard) var(--ease-signature);
+}
+
+.tms-strip > span {
+  height: 1.5em;
+  line-height: 1.5em;
+}
+
+.tms-colon {
+  padding: 0 0.02em;
+}
+
+.tms-ruler {
+  position: relative;
+  height: 54px;
+  margin-top: 12px;
+  cursor: grab;
+  touch-action: pan-y;
+  outline: none;
+  /* 尺子两端淡出，像一个转过去的轮面 */
+  mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
+}
+
+.tms-ruler:active {
+  cursor: grabbing;
+}
+
+.tms-ruler:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--tms-signal);
+  border-radius: 10px;
+}
+
+.tms-track {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+}
+
+.tms-tick {
+  position: absolute;
+  left: -1px;
+  top: 8px;
+  width: 2px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--tms-ink);
+  transform-origin: 50% 0;
+}
+
+.tms-tick[data-kind='quarter'] {
+  height: 16px;
+}
+
+.tms-tick[data-kind='hour'] {
+  height: 23px;
+}
+
+.tms-hour {
+  position: absolute;
+  left: 0;
+  top: 34px;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--tms-faint);
+}
+
+/* 那根固定的刻线，尺子从它下面跑过。
+   原来是 #e5484d——在这个应用里红色只表示删除和校验错误，
+   一根选时间的尺子不该戴警报色，所以用主色。 */
+.tms-mark {
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  width: 3px;
+  height: 30px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+
 /* 搜索跳转后短暂标出目标设置行 */
 .setting-flash {
   animation: setting-flash 1.6s ease-out 1;

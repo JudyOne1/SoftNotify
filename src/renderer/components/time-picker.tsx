@@ -3,6 +3,7 @@ import * as Popover from '@radix-ui/react-popover'
 import { WheelPicker, WheelPickerWrapper } from '@ncdai/react-wheel-picker'
 import type { WheelPickerOption } from '@ncdai/react-wheel-picker'
 import { Wheel } from '@/components/ui/wheel'
+import { TimeScrubber } from '@/components/time-scrubber'
 import { cn } from '@/lib/utils'
 
 const pad = (n: number): string => String(n).padStart(2, '0')
@@ -183,10 +184,15 @@ export function DateTimeField({
       <Trigger text={display} className={className} />
       <Popover.Portal>
         <Popover.Content sideOffset={6} className={panelClass}>
-          <div className="grid w-56 grid-cols-3 gap-2">
-            <DayWheel value={dayOffset} onChange={(offset) => commit(offset, now.getHours(), now.getMinutes())} />
-            <Wheel label="时" value={now.getHours()} min={0} max={23} onChange={(v) => commit(dayOffset, v, now.getMinutes())} />
-            <Wheel label="分" value={now.getMinutes()} min={0} max={59} onChange={(v) => commit(dayOffset, now.getHours(), v)} />
+          <div className="flex flex-col items-center gap-1.5">
+            <div className="w-24">
+              <DayWheel value={dayOffset} onChange={(offset) => commit(offset, now.getHours(), now.getMinutes())} />
+            </div>
+            {/* 时+分换成一把尺子：往前往后挪时间是连续动作，比一格一格滚轮盘顺手 */}
+            <TimeScrubber
+              minutes={now.getHours() * 60 + now.getMinutes()}
+              onChange={(mins) => commit(dayOffset, Math.floor(mins / 60), mins % 60)}
+            />
           </div>
         </Popover.Content>
       </Popover.Portal>
