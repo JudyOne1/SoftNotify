@@ -516,7 +516,9 @@ pub fn refresh_tray(app: &AppHandle) {
     if let Ok(menu) = build_menu(app, &cfg, &state) {
         let _ = tray.set_menu(Some(menu));
     }
-    let _ = app.emit_to("tray-panel", "tray:refresh", ());
+    /* 广播而不是只发给托盘面板：设置窗口里那枚「正常运行 / 专注中」也靠这个事件翻身，
+       否则它只能等自己的 3 秒轮询，点完要过几秒才变。 */
+    let _ = app.emit("tray:refresh", ());
 }
 
 #[cfg(test)]

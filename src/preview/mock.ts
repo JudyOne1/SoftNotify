@@ -83,6 +83,12 @@ function pomodoro(): TrayPanelSnapshot['pomodoro'] {
 }
 const reminderListeners = new Set<(payload: ReminderPayload) => void>()
 const configListeners = new Set<(c: Config) => void>()
+/* 真 app 里 refresh_tray 会广播 tray:refresh；预览桩也要发这个事件，
+   否则「点了专注状态标签立刻翻身」这条路径在预览里永远测不到 */
+const trayRefreshListeners = new Set<() => void>()
+const emitTrayRefresh = (): void => {
+  for (const cb of trayRefreshListeners) cb()
+}
 
 function stats(): StatsSummary {
   const perDay: Array<{ date: string; count: number }> = []
@@ -200,9 +206,11 @@ const mock = {
   getUiEnv: async () => ({ nativeMaterial: false }),
   startFocus: async (minutes: number): Promise<void> => {
     pomodoroRun = { phase: 'focus', endsAt: Date.now() + minutes * 60_000, focusMinutes: minutes }
+    emitTrayRefresh()
   },
   stopPomodoro: async (): Promise<void> => {
     pomodoroRun = { ...pomodoroRun, phase: null, endsAt: 0 }
+    emitTrayRefresh()
   },
   getPomodoroState: async () => (q.get('fail') === 'pomodoro'
     ? Promise.reject(new Error('io'))
@@ -228,7 +236,10 @@ const mock = {
   getTrayPanelState: async (): Promise<TrayPanelSnapshot> =>
     (q.get('fail') === 'tray' ? Promise.reject(new Error('io')) : snapshot()),
   openMain: async (): Promise<void> => undefined,
-  onTrayRefresh: (_cb: () => void) => () => undefined,
+  onTrayRefresh: (cb: () => void) => {
+    trayRefreshListeners.add(cb)
+    return () => trayRefreshListeners.delete(cb)
+  },
   exportStats: async () => (q.get('fail') === 'export' ? { canceled: false, failed: true } : { canceled: false }),
   onReminder: (callback: (payload: ReminderPayload) => void, onReady?: () => void) => {
     reminderListeners.add(callback)

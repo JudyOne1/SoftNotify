@@ -165,6 +165,12 @@ export default function SettingsApp(): React.JSX.Element {
       .catch(() => setLoadError(true))
   }, [])
 
+  /** 状态标签与今日进度：托盘快照是权威来源，所以它一变我们就要重读 */
+  const refreshStatus = useCallback((): void => {
+    void window.notifyAPI.getTrayPanelState().then(setStatusSnapshot).catch(() => undefined)
+    void window.notifyAPI.getStats().then((next) => setTodayByItem(next.todayByItem)).catch(() => undefined)
+  }, [])
+
   useEffect(() => {
     loadConfig()
     void window.notifyAPI.getAppVersion().then(setAppVersion).catch(() => undefined)
@@ -172,10 +178,6 @@ export default function SettingsApp(): React.JSX.Element {
       (next) => { setDisplays(next); setDisplaysFailed(false) },
       () => setDisplaysFailed(true)
     )
-    const refreshStatus = (): void => {
-      void window.notifyAPI.getTrayPanelState().then(setStatusSnapshot).catch(() => undefined)
-      void window.notifyAPI.getStats().then((next) => setTodayByItem(next.todayByItem)).catch(() => undefined)
-    }
     refreshStatus()
     const statusTimer = window.setInterval(refreshStatus, 3000)
     const offUpdate = window.notifyAPI.onUpdateStatus(setUpdate)
@@ -188,6 +190,8 @@ export default function SettingsApp(): React.JSX.Element {
       setConfig(next)
       refreshStatus()
     })
+    /* 专注开始/停止、休息相位这些不改配置的状态变化，只有 tray:refresh 会告诉我们 */
+    const offTrayRefresh = window.notifyAPI.onTrayRefresh(refreshStatus)
     const query = window.location.hash.split('?')[1]
     const initial = query ? resolveSection(new URLSearchParams(query).get('section') ?? '') : null
     if (initial) setLeaf(initial)
@@ -198,9 +202,10 @@ export default function SettingsApp(): React.JSX.Element {
       offUpdate()
       offNavigate()
       offConfig()
+      offTrayRefresh()
       clearInterval(statusTimer)
     }
-  }, [loadConfig])
+  }, [loadConfig, refreshStatus])
 
   /** 主题应用：跟随系统（matchMedia）或手动指定 */
   const themeMode = config?.themeMode ?? 'system'

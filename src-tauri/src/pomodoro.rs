@@ -43,6 +43,11 @@ pub enum PomodoroEvent {
  * 留在线程里就只能真的等 60 秒才能验证一次相位转换。
  */
 fn advance(s: &mut Inner, now: i64) -> Option<PomodoroEvent> {
+    /* 只在真的到期时才推进。工作线程的唤醒时间是按 ends_at 算的，但 start()
+       会提前改写 ends_at，于是一次旧的超时可能在新截止点之前醒过来。 */
+    if s.phase.is_none() || s.ends_at > now {
+        return None;
+    }
     match s.phase {
         Some(Phase::Focus) => {
             s.phase = Some(Phase::Break);
@@ -114,10 +119,25 @@ impl PomodoroHandle {
     }
 
     pub fn start(&self, minutes: u32) {
+        /* 先写共享状态，再叫醒工作线程：命令一返回，紧跟其后的 refresh_tray
+           （托盘图标、tooltip）和 tray_panel_state（窗口里那枚状态标签）就要能读到
+           「专注中」。只靠通道的话，它们会读到旧值，然后等下一次轮询才纠正——
+           那就是「点了要过几秒才变」。 */
+        {
+            let mut s = self.inner.lock().unwrap();
+            s.phase = Some(Phase::Focus);
+            s.focus_minutes = minutes;
+            s.ends_at = now_ms() + minutes as i64 * 60_000;
+        }
         let _ = self.tx.send(Cmd::Start(minutes));
     }
 
     pub fn stop(&self) {
+        {
+            let mut s = self.inner.lock().unwrap();
+            s.phase = None;
+            s.ends_at = 0;
+        }
         let _ = self.tx.send(Cmd::Stop);
     }
 
@@ -202,6 +222,32 @@ mod tests {
         let mut s = staged(None, 0, 25, true);
         assert_eq!(advance(&mut s, 5_000), None);
         assert_eq!(s.phase, None);
+    }
+
+    /** 延长中的专注：旧的超时提前醒过来时不能把还在跑的专注推进到休息 */
+    #[test]
+    fn a_deadline_that_moved_forward_is_not_expired() {
+        let mut s = staged(Some(Phase::Focus), 10_000, 25, true);
+        assert_eq!(advance(&mut s, 5_000), None);
+        assert_eq!(s.phase, Some(Phase::Focus));
+        assert_eq!(s.ends_at, 10_000);
+    }
+
+    /** 命令返回的那一刻就要读得到：这是「点了要过几秒才变」的回归测试 */
+    #[test]
+    fn start_is_readable_without_waiting_for_the_worker() {
+        let handle = PomodoroHandle::spawn(false, |_| {});
+        handle.start(25);
+        assert!(handle.is_active(), "start() 返回后立刻就该是专注中");
+        assert!(handle.is_suppressing());
+        let remaining = handle.remaining_ms();
+        assert!(
+            remaining > 24 * 60_000 && remaining <= 25 * 60_000,
+            "读数应接近整段，实得 {remaining}"
+        );
+        handle.stop();
+        assert!(!handle.is_active(), "stop() 返回后立刻就该回到正常运行");
+        assert_eq!(handle.remaining_ms(), 0);
     }
 
     /** 走真的线程与通道：这条就是「点了不倒数」那个报告的回归测试 */
