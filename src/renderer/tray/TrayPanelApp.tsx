@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   AlarmClock,
   BellOff,
@@ -100,6 +100,23 @@ export default function TrayPanelApp(): React.JSX.Element {
     () => config ? [...config.reminders, ...config.schedules].filter((item) => item.enabled) : [],
     [config]
   )
+
+  /** 「最近」这块在固定高度里只有 71px：还有内容压在下面时给它一道渐隐 */
+  const recentRef = useRef<HTMLDivElement | null>(null)
+  const [recentMore, setRecentMore] = useState(false)
+  const syncRecentMore = useCallback((): void => {
+    const el = recentRef.current
+    if (!el) return
+    setRecentMore(el.scrollTop + el.clientHeight < el.scrollHeight - 1)
+  }, [])
+  useLayoutEffect(() => {
+    const el = recentRef.current
+    if (!el) return
+    syncRecentMore()
+    const observer = new ResizeObserver(syncRecentMore)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [recent, syncRecentMore])
 
   /** 托盘是全产品最后一个还没接错误面的窗口。这些动作的成功 toast 都排在 await 之后，
       不兜住异常就等于「点了没反应，再点还是没反应」，用户无从知道发生了什么。 */
@@ -366,14 +383,23 @@ export default function TrayPanelApp(): React.JSX.Element {
         </section>
 
         {panel === 'status' && (
-        <section className="flex min-h-0 flex-1 flex-col border-b border-border px-3.5 py-2">
-          <p className="mb-1 flex-none text-note text-muted-foreground">最近</p>
-          <div className="min-h-0 flex-1 overflow-y-auto">
+        <section className="flex min-h-0 flex-1 flex-col border-b border-border px-3.5 pt-1.5 pb-2">
+          <p className="mb-0.5 flex-none text-note text-muted-foreground">最近</p>
+          {/* 托盘窗口尺寸是定死的（360×460），列表能拿到的只有 71px：
+              行距收到 23.5 才刚好放下 3 整行 —— 之前 27.5 的行高只能露 2.4 行，
+              第 3 行整条被切在视野外，看起来像"只有两条记录"。
+              还有内容在下面时压一道底部渐隐，明示这块能滚。 */}
+          <div
+            ref={recentRef}
+            data-more={recentMore ? 'true' : undefined}
+            onScroll={syncRecentMore}
+            className="tray-recent min-h-0 flex-1 overflow-y-auto"
+          >
             {recent.length === 0 ? (
               <p className="py-1 text-ui text-muted-foreground">还没有提醒记录</p>
             ) : (
               recent.map((entry) => (
-                <div key={`${entry.at}`} className="flex items-center gap-2 py-1 text-ui">
+                <div key={`${entry.at}`} className="flex items-center gap-2 py-0.5 text-ui">
                   <span className="min-w-0 flex-1 truncate">{entry.text}</span>
                   <span className="flex-none text-note tabular-nums text-muted-foreground">{formatListTime(entry.at)}</span>
                 </div>

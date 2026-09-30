@@ -548,6 +548,27 @@
 /* 紧跟鼠标点击，必须快于 200ms 才不觉得卡 —— Premium 时长档的有意例外 */
 .anim-panel-in { animation: rise-in 200ms var(--ease-entrance) both; }
 
+/* 托盘「最近」：还有内容压在下面时，最后一条往下淡出，明示这块能滚。
+   滚到底时 data-more 撤掉，最后一行恢复实心。 */
+.tray-recent[data-more='true'] {
+  mask-image: linear-gradient(to bottom, black calc(100% - 16px), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 16px), transparent);
+}
+
+/* 月历翻页：整块网格从翻的方向进 14px，和欢迎页翻页同一套入场语法 */
+@keyframes month-next {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes month-prev {
+  from { opacity: 0; transform: translateX(-14px); }
+  to { opacity: 1; transform: none; }
+}
+
+.anim-month-next { animation: month-next var(--dur-standard) var(--ease-entrance) both; }
+.anim-month-prev { animation: month-prev var(--dur-standard) var(--ease-entrance) both; }
+
 /* ============ 滚动条（全窗口统一，替代系统默认的突兀白条） ============ */
 * {
   scrollbar-width: thin;
@@ -807,6 +828,8 @@ body.native-material {
   .anim-sheet-out,
   .anim-pop-in,
   .anim-toast-out,
+  .anim-month-next,
+  .anim-month-prev,
   .settings-section-enter,
   .toast-enter {
     transform: none !important;

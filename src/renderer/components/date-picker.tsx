@@ -76,6 +76,17 @@ export function DatePicker({ value, min, onChange, label = '日期' }: DatePicke
   /* 键盘的落点（roving tabindex）：整个网格只占一个 Tab 位，方向键在格子里走 */
   const [active, setActive] = useState(() => value)
   const gridRef = useRef<HTMLDivElement>(null)
+  /* 翻页方向：只有点两个箭头才演（换 key 让整块网格重挂载，动画才会重播）。
+     键盘走格跨月时不 bump —— 那一改会把当前聚焦的格子毁掉，动效也不该抢
+     键盘操作的手感。 */
+  const [turns, setTurns] = useState(0)
+  const [turnTo, setTurnTo] = useState<'next' | 'prev'>('next')
+
+  function turn(delta: 1 | -1): void {
+    setTurnTo(delta > 0 ? 'next' : 'prev')
+    setTurns((n) => n + 1)
+    setView(addMonths(view, delta))
+  }
 
   useEffect(() => {
     if (!open) return
@@ -168,7 +179,7 @@ export function DatePicker({ value, min, onChange, label = '日期' }: DatePicke
               type="button"
               aria-label="上个月"
               disabled={floorMonth !== null && stepMonth <= floorMonth}
-              onClick={() => setView(addMonths(view, -1))}
+              onClick={() => turn(-1)}
               className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
             >
               <ChevronLeft className="size-4" />
@@ -179,14 +190,21 @@ export function DatePicker({ value, min, onChange, label = '日期' }: DatePicke
             <button
               type="button"
               aria-label="下个月"
-              onClick={() => setView(addMonths(view, 1))}
+              onClick={() => turn(1)}
               className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <ChevronRight className="size-4" />
             </button>
           </div>
 
-          <div ref={gridRef} role="grid" aria-label={`${label} · 方向键走格，回车选定`} onKeyDown={onKeyDown}>
+          <div
+            key={turns}
+            ref={gridRef}
+            role="grid"
+            aria-label={`${label} · 方向键走格，回车选定`}
+            onKeyDown={onKeyDown}
+            className={turns === 0 ? undefined : turnTo === 'next' ? 'anim-month-next' : 'anim-month-prev'}
+          >
             <div role="row" className="grid grid-cols-7">
               {WEEKDAYS.map((item) => (
                 <span key={item.value} role="columnheader" className="h-6 text-center text-note leading-6 text-muted-foreground">
