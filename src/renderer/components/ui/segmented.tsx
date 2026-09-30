@@ -71,7 +71,7 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn('relative grid bg-muted/70 shadow-[var(--neu-inset-sm)]', track, className)}
+      className={cn('relative grid bg-muted shadow-[var(--neu-inset-sm)]', track, className)}
       style={{ gridTemplateColumns: grid }}
       onKeyDown={(event) => {
         if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
