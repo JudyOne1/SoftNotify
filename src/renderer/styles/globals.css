@@ -15,22 +15,27 @@
 /* 暗色变体跟随 data-theme（由渲染层按 config.themeMode + 系统偏好写入） */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
-/* ============ 语义令牌：柔光分层，暗色为默认基调 ============ */
+/* ============ 语义令牌：柔光分层，暗色为默认基调 ============
+   暗色的层级是按 CIE L* 排的（WCAG 比值在暗端会饱和，黑 vs 深灰也只有 1.05:1，
+   拿它当目标会误导）：页面 4.0 / 输入框 3.3 / 凹槽 6.8 / 卡片 12.7 / 浮层 17.1 /
+   次要 20.8 / 选中 25.4，相邻两层至少差 4 L*。
+   亮色不动面，只把描边从 0.10 提到 0.14 —— 亮色本来就靠边和投影分层
+   （边比卡片暗 8.3 L*），暗色那两套都看不见，所以才需要重排。 */
 :root {
   color-scheme: dark;
-  --background: #101217;
+  --background: #0c0e13;
   --foreground: #e6e9f0;
-  --card: #191e28;
+  --card: #1b212e;
   --card-foreground: #e6e9f0;
-  --popover: #1c212c;
+  --popover: #232a3a;
   --popover-foreground: #e6e9f0;
   --primary: #6f99ff;
   --primary-foreground: #0b1020;
-  --secondary: #202633;
+  --secondary: #2a3245;
   --secondary-foreground: #e6e9f0;
-  --muted: #13171f;
+  --muted: #12151d;
   --muted-foreground: #a3adc0;
-  --accent: #202a3a;
+  --accent: #313c55;
   --accent-foreground: #e6e9f0;
   --destructive: #f87171;
   /* 实心危险面上的文字色：暗色主题的 destructive 是浅鲑红，必须用深墨才读得清 */
@@ -38,8 +43,8 @@
   /* 语义状态色：绿色只留给完成/达标，琥珀留给重要与需留意 */
   --success: #34d399;
   --warning: #f7c873;
-  --border: rgba(255, 255, 255, 0.08);
-  --input: #141923;
+  --border: rgba(255, 255, 255, 0.11);
+  --input: #0a0c11;
   --ring: #7aa2ff;
   --radius: 0.625rem;
   /* ============ 动效令牌：Premium 调性，默认零回弹 ============ */
@@ -58,26 +63,26 @@
   --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   /* 兼容现有类名：双向拟物阴影改为单向投影与细描边。 */
-  --neu-light: rgba(255, 255, 255, 0.04);
+  --neu-light: rgba(255, 255, 255, 0.07);
   --neu-dark: rgba(0, 0, 0, 0.32);
-  --neu-raised: 0 1px 2px rgba(0, 0, 0, 0.32), 0 8px 24px rgba(0, 0, 0, 0.18), 0 0 0 1px rgba(255, 255, 255, 0.04);
-  --neu-raised-sm: 0 1px 2px rgba(0, 0, 0, 0.28), 0 3px 8px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(255, 255, 255, 0.035);
-  --neu-inset: inset 0 0 0 1px rgba(255, 255, 255, 0.09), inset 0 1px 2px rgba(0, 0, 0, 0.24);
-  --neu-inset-sm: inset 0 0 0 1px rgba(255, 255, 255, 0.075);
+  --neu-raised: 0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 24px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --neu-raised-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 3px 8px rgba(0, 0, 0, 0.24), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --neu-inset: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  --neu-inset-sm: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 
   /* 滑块手柄：用清晰明度差代替凸起拟物。 */
   --thumb: #d7deea;
   --thumb-ring: rgba(15, 23, 42, 0.6);
 
   /* 开关只表示状态：关闭为中性灰，开启使用品牌色。 */
-  --sw-track-off: rgba(148, 163, 184, 0.26);
+  --sw-track-off: rgba(148, 163, 184, 0.38);
   --sw-track-on: var(--primary);
   --sw-knob-off: #7f8a9d;
   --sw-knob-on: #ffffff;
 
   /* 滚动条 */
-  --scrollbar-thumb: rgba(255, 255, 255, 0.16);
-  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.22);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.34);
 }
 
 :root[data-theme='light'] {
@@ -100,7 +105,7 @@
   --destructive-fg: #ffffff;
   --success: #0e7047;
   --warning: #a44c08;
-  --border: rgba(15, 23, 42, 0.1);
+  --border: rgba(15, 23, 42, 0.14);
   --input: #ffffff;
   --ring: #275ad6;
 
@@ -144,7 +149,7 @@
     --destructive-fg: #ffffff;
     --success: #0e7047;
     --warning: #a44c08;
-    --border: rgba(15, 23, 42, 0.1);
+    --border: rgba(15, 23, 42, 0.14);
     --input: #ffffff;
     --ring: #275ad6;
 
