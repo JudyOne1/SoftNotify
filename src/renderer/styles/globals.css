@@ -1105,16 +1105,20 @@ body.native-material {
   background: var(--primary);
 }
 
-/* 短那一笔从交点往右上立起来，长那一笔往右下撇出去，合起来是一个对勾 */
+/* 两笔从同一个交点出发：短笔往右上立起来，长笔往右下撇出去。
+   交点放在 39% 而不是正中 —— 长笔比短笔长出 5px，包围盒天然偏右，
+   交点让一让，勾才落在框的正中（实测水平差从 1.6px 收到 0 附近）。
+   交点偏左之后 8px 的杠要居中就得左右不等长（左 2.5 / 右 5.5）—— 它是一段
+   连续横杠，看不出分界；关键帧的 0% 也跟上同一个宽度，否则动画第一帧会跳。 */
 .ck-short {
-  right: 56%;
-  width: 4px;
+  right: 61%;
+  width: 2.5px;
   transform-origin: right bottom;
 }
 
 .ck-long {
-  left: 44%;
-  width: 4px;
+  left: 39%;
+  width: 5.5px;
   transform-origin: left bottom;
 }
 
@@ -1122,7 +1126,7 @@ body.native-material {
    所以只挂在勾选这一下上，不参与任何循环动效 */
 .ck-spark {
   top: 50%;
-  left: 44%;
+  left: 39%;
   width: 4px;
   height: 4px;
   border-radius: 50%;
@@ -1141,18 +1145,21 @@ body.native-material {
   animation: ck-spark 500ms ease 100ms forwards;
 }
 
+/* 两笔绕自己的底边旋转，所以整个勾长在基线上方 —— 基线留在正中就会偏上
+   （实测勾高 8.5px，上留 0.5px、下留 7px）。源码靠 keyframes 里的
+   top: auto → 8px 把它压下去，这里同理：转出去的那一刻基线落到 70%。 */
 @keyframes ck-long {
-  0% { width: 4px; transform: rotate(0); }
+  0% { width: 5.5px; transform: rotate(0); }
   50% { width: 0; transform: rotate(0); }
-  51% { width: 0; transform: rotate(-45deg); }
-  100% { width: 10px; transform: rotate(-45deg); }
+  51% { width: 0; top: 70%; transform: rotate(-45deg); }
+  100% { width: 10px; top: 70%; transform: rotate(-45deg); }
 }
 
 @keyframes ck-short {
-  0% { width: 4px; transform: rotate(0); }
+  0% { width: 2.5px; transform: rotate(0); }
   50% { width: 0; transform: rotate(0); }
-  51% { width: 0; transform: rotate(45deg); }
-  100% { width: 5px; transform: rotate(45deg); }
+  51% { width: 0; top: 70%; transform: rotate(45deg); }
+  100% { width: 5px; top: 70%; transform: rotate(45deg); }
 }
 
 @keyframes ck-spark {
@@ -1204,12 +1211,14 @@ body.native-material {
   /* 动画砍掉，但结果要留住：两笔直接停在成品宽度上，
      否则横杠会一直躺在那里，勾永远画不出来 */
   [role='checkbox'][data-state='checked'] .ck-long {
+    top: 70%;
     width: 10px;
     transform: rotate(-45deg);
     animation: none;
   }
 
   [role='checkbox'][data-state='checked'] .ck-short {
+    top: 70%;
     width: 5px;
     transform: rotate(45deg);
     animation: none;
