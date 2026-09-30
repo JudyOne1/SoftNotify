@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { motionMs } from '@/lib/motion'
 
-/** 收起动画的兜底收尾时长：略大于 .anim-disclose 的 220ms 过渡 */
-const COLLAPSE_MS = 260
+/* 收起动画的兜底收尾：CSS 播完会有 transitionend，这条只是漏掉事件的保险，
+   所以比 .anim-disclose 的时长多给 40ms。两边读同一个令牌，不再各写一遍。 */
+const collapseMs = (): number => motionMs('--dur-disclose', 220) + 40
 
 /**
  * 展开/收起容器：让「空间」跟着内容一起动，而不是单帧把下方内容顶开。
@@ -51,7 +53,7 @@ export function Disclosure({
       return () => cancelAnimationFrame(frame)
     }
     setGrown(false)
-    const timer = window.setTimeout(() => setInFlow(false), COLLAPSE_MS)
+    const timer = window.setTimeout(() => setInFlow(false), collapseMs())
     return () => window.clearTimeout(timer)
   }, [open, grown])
 

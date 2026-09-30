@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { motionMs } from '@/lib/motion'
 
 export type ToastKind = 'success' | 'info' | 'error'
 export interface ToastMessage {
@@ -9,7 +10,8 @@ export interface ToastMessage {
   leaving?: boolean
 }
 
-const LEAVE_MS = 180
+/* 等 .anim-toast-out 播完再卸载：读 CSS 的同一个令牌，不抄第二遍 */
+const leaveMs = (): number => motionMs('--dur-toast-out', 180)
 
 const DURATION: Record<ToastKind, number> = { success: 1400, info: 1800, error: 3200 }
 
@@ -28,7 +30,7 @@ export function useToast(): {
     setToast({ text, kind })
     timer.current = window.setTimeout(() => {
       setToast((current) => (current ? { ...current, leaving: true } : current))
-      leaveTimer.current = window.setTimeout(() => setToast(null), LEAVE_MS)
+      leaveTimer.current = window.setTimeout(() => setToast(null), leaveMs())
     }, DURATION[kind])
   }, [])
 

@@ -350,7 +350,7 @@ html.overlay-document #root {
 }
 
 .danmaku-wrap.is-completing .danmaku {
-  animation: dm-complete 280ms var(--ease-signature) forwards;
+  animation: dm-complete var(--dur-complete) var(--ease-signature) forwards;
 }
 
 @keyframes dm-complete {

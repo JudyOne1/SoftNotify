@@ -14,6 +14,7 @@ import { THEME_ACCENTS } from '@shared/theme-accents'
 import { playReminderSequence } from '../audio/voice'
 import { formatNow } from '@/lib/format'
 import { unlockAudio } from '../audio/chime'
+import { motionMs } from '@/lib/motion'
 import './overlay.css'
 
 interface DanmakuItem {
@@ -299,7 +300,7 @@ export default function OverlayApp(): React.JSX.Element {
     if (!item.itemId || item.completing) return
     setItems((prev) => prev.map((current) => (current.id === item.id ? { ...current, completing: true } : current)))
     void window.notifyAPI.checkin(item.itemId)
-    window.setTimeout(() => remove(item.id), 280)
+    window.setTimeout(() => remove(item.id), motionMs('--dur-complete', 280))
   }
 
   const cardForm = style.form === 'card'

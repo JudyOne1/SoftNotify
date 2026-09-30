@@ -51,6 +51,13 @@
   --dur-quick: 150ms;
   --dur-standard: 280ms;
   --dur-slow: 480ms;
+  /* 下面这几条是"JS 要等它播完"的动画：时长只在这里写一次，
+     组件那边用 motionMs('--dur-…') 读，不再抄第二遍 */
+  --dur-sheet-out: 320ms;
+  --dur-toast-out: 180ms;
+  --dur-disclose: 220ms;
+  --dur-flash: 1.6s;
+  --dur-complete: 280ms;
   --ease-signature: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-entrance: cubic-bezier(0.05, 0.7, 0.1, 1);
   --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
@@ -217,9 +224,9 @@
 
 .anim-overlay-in { animation: overlay-in 200ms var(--ease-entrance) both; }
 .anim-sheet-in { animation: sheet-in var(--dur-slow) var(--ease-entrance) both; }
-.anim-sheet-out { animation: sheet-out 320ms var(--ease-exit) both; }
+.anim-sheet-out { animation: sheet-out var(--dur-sheet-out) var(--ease-exit) both; }
 .anim-pop-in { animation: pop-in 200ms var(--ease-entrance) both; }
-.anim-toast-out { animation: toast-out 180ms var(--ease-exit) both; }
+.anim-toast-out { animation: toast-out var(--dur-toast-out) var(--ease-exit) both; }
 
 /* 焦点环兜底。全站原语（Button / Select / Switch / Checkbox…）自己带了
    focus-visible:outline-none + ring-2，它们在 utilities 层，会盖住这条 base 规则；
@@ -235,7 +242,7 @@
 }
 
 /* 展开/收起：高度过渡。220ms 是「侧栏分组展开」定下的档位，比一次视线移动短 */
-.anim-disclose { transition: height 220ms var(--ease-signature); }
+.anim-disclose { transition: height var(--dur-disclose) var(--ease-signature); }
 
 /* 子菜单逐项进场（原版是 motion 的 variant 编排）：整批延后 35ms、每项错开 45ms，
    180ms 里从 -6px + 3px 模糊落清；收起时倒序、每项 25ms、140ms。
@@ -1300,7 +1307,7 @@ body.native-material {
 
 /* 搜索跳转后短暂标出目标设置行 */
 .setting-flash {
-  animation: setting-flash 1.6s ease-out 1;
+  animation: setting-flash var(--dur-flash) ease-out 1;
   border-radius: var(--radius-md);
 }
 

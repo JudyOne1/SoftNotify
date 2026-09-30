@@ -6,6 +6,7 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { Disclosure } from '@/components/disclosure'
 import { DeleteButton } from '@/components/delete-button'
 import { SectionCard, SectionField, SectionRow } from '@/components/section'
+import { motionMs } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 interface Deletion {
@@ -32,13 +33,14 @@ function EditorSheet({ open, title, description, onClose, deletion, children }: 
   const onCloseRef = React.useRef(onClose)
   onCloseRef.current = onClose
   const [closing, setClosing] = React.useState(false)
-  const SHEET_EXIT_MS = 320
+  /* 退场动画（.anim-sheet-out）播完才真正卸载，时长读 CSS 的同一个令牌 */
+  const sheetExitMs = (): number => motionMs('--dur-sheet-out', 320)
 
   /** 先播完退场动画再真正卸载 */
   const requestClose = React.useCallback(() => {
     setClosing((already) => {
       if (already) return already
-      window.setTimeout(() => onCloseRef.current(), SHEET_EXIT_MS)
+      window.setTimeout(() => onCloseRef.current(), sheetExitMs())
       return true
     })
   }, [])

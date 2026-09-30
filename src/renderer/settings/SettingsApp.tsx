@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { statusTone } from '@/lib/status'
 import { describeProfile, toRefs } from '@/lib/profile'
 import { cn } from '@/lib/utils'
+import { motionMs } from '@/lib/motion'
 
 type LeafKey = TodayView | 'reminders' | 'schedules' | 'todos' | 'profiles' | 'sound' | 'quiet' | 'danmaku' | 'app'
 
@@ -242,7 +243,7 @@ export default function SettingsApp(): React.JSX.Element {
     const timer = window.setTimeout(() => {
       el?.classList.remove('setting-flash')
       setPendingSetting(null)
-    }, 1700)
+    }, motionMs('--dur-flash', 1600) + 100)
     return () => window.clearTimeout(timer)
   }, [pendingSetting, leaf])
 

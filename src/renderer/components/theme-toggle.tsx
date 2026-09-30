@@ -18,6 +18,14 @@ const VT_STYLE_ID = 'softnotify-theme-vt'
 /* 曲线沿用 Material 标准那条（0.4,0,0.2,1），正好也是本项目的签名缓动：
    圆形揭幕是对称展开，不是减速落定，所以不需要换。 */
 const VT_CSS = `
+/* 揭幕期间关掉 body 自己的换色过渡：body 上挂着 background/color 的 .25s ease，
+   而揭幕要跑 700ms —— 两条一起跑，圆形边界上就会露出第二套正在插值的底色。
+   data-sn-vt 在 startViewTransition 之前挂上、finished 之后摘掉，所以这只影响
+   按钮触发的那一次；别的窗口改主题仍然走 body 自己的过渡。 */
+html[data-sn-vt] body {
+  transition: none;
+}
+
 html[data-sn-vt="circle-blur"]::view-transition-old(root) {
   animation: none;
   mix-blend-mode: normal;
