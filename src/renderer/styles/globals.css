@@ -212,6 +212,19 @@
 .anim-rise-in { animation: rise-in var(--dur-standard) var(--ease-entrance) both; }
 .anim-toast-out { animation: toast-out 180ms var(--ease-exit) both; }
 
+/* 焦点环兜底。全站原语（Button / Select / Switch / Checkbox…）自己带了
+   focus-visible:outline-none + ring-2，它们在 utilities 层，会盖住这条 base 规则；
+   没带焦点样式的是手写的裸 button —— 侧栏 11 个导航行、今天页的专注 chip、
+   托盘行内按钮、整行可点的列表项 —— 由这条接住，Tab 到哪儿都看得见。
+   用 inset outline 而不是 box-shadow：后者会把那些元素自己的拟物阴影顶掉。 */
+@layer base {
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+}
+
 /* 展开/收起：高度过渡。220ms 是「侧栏分组展开」定下的档位，比一次视线移动短 */
 .anim-disclose { transition: height 220ms var(--ease-signature); }
 

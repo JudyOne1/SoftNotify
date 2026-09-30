@@ -101,50 +101,72 @@ export default function TrayPanelApp(): React.JSX.Element {
     [config]
   )
 
-  async function patch(p: Partial<Config>, message: string, kind: 'success' | 'info' = 'success'): Promise<void> {
-    if (!config) return
-    setConfig(await window.notifyAPI.setConfig(p))
-    await refresh()
-    show(message, kind)
-    setPanel('status')
+  /** 托盘是全产品最后一个还没接错误面的窗口。这些动作的成功 toast 都排在 await 之后，
+      不兜住异常就等于「点了没反应，再点还是没反应」，用户无从知道发生了什么。 */
+  async function run(failMessage: string, op: () => Promise<void>): Promise<void> {
+    try {
+      await op()
+    } catch {
+      show(failMessage, 'error')
+    }
   }
 
-  async function checkin(itemId: string, name: string): Promise<void> {
-    await window.notifyAPI.checkin(itemId)
-    await refresh()
-    show(`已补打卡：${name}`)
-    // 计数是展开时才拉的，补完作废一次，下次进来才是新数字
-    setTodayStats(null)
-    setPanel('status')
+  function patch(p: Partial<Config>, message: string, kind: 'success' | 'info' = 'success'): Promise<void> {
+    return run('保存失败，请重试', async () => {
+      if (!config) return
+      setConfig(await window.notifyAPI.setConfig(p))
+      await refresh()
+      show(message, kind)
+      setPanel('status')
+    })
   }
 
-  async function startFocus(minutes: number): Promise<void> {
-    await window.notifyAPI.startFocus(minutes)
-    await refresh()
-    show(`已开始 ${minutes} 分钟专注`)
-    setPanel('status')
+  function checkin(itemId: string, name: string): Promise<void> {
+    return run('补打卡失败，请重试', async () => {
+      await window.notifyAPI.checkin(itemId)
+      await refresh()
+      show(`已补打卡：${name}`)
+      // 计数是展开时才拉的，补完作废一次，下次进来才是新数字
+      setTodayStats(null)
+      setPanel('status')
+    })
   }
 
-  async function stopFocus(): Promise<void> {
-    await window.notifyAPI.stopPomodoro()
-    await refresh()
-    show('专注已停止', 'info')
+  function startFocus(minutes: number): Promise<void> {
+    return run('开始专注失败，请重试', async () => {
+      await window.notifyAPI.startFocus(minutes)
+      await refresh()
+      show(`已开始 ${minutes} 分钟专注`)
+      setPanel('status')
+    })
   }
 
-  async function applyProfile(id: string): Promise<void> {
-    if (!config) return
-    const profile = config.profiles.find((item) => item.id === id)
-    const summary = profile ? describeProfile(toRefs(config.reminders, config.schedules), profile) : '模式已切换'
-    setConfig(await window.notifyAPI.applyProfile(id))
-    await refresh()
-    show(profile ? `已切到「${profile.name}」· ${summary}` : summary, 'info')
+  function stopFocus(): Promise<void> {
+    return run('停止专注失败，请重试', async () => {
+      await window.notifyAPI.stopPomodoro()
+      await refresh()
+      show('专注已停止', 'info')
+    })
   }
 
-  async function clearProfile(): Promise<void> {
-    if (!config) return
-    setConfig(await window.notifyAPI.clearProfile())
-    await refresh()
-    show('已解除模式 · 每条提醒按自己的开关走', 'info')
+  function applyProfile(id: string): Promise<void> {
+    return run('切换模式失败，请重试', async () => {
+      if (!config) return
+      const profile = config.profiles.find((item) => item.id === id)
+      const summary = profile ? describeProfile(toRefs(config.reminders, config.schedules), profile) : '模式已切换'
+      setConfig(await window.notifyAPI.applyProfile(id))
+      await refresh()
+      show(profile ? `已切到「${profile.name}」· ${summary}` : summary, 'info')
+    })
+  }
+
+  function clearProfile(): Promise<void> {
+    return run('解除模式失败，请重试', async () => {
+      if (!config) return
+      setConfig(await window.notifyAPI.clearProfile())
+      await refresh()
+      show('已解除模式 · 每条提醒按自己的开关走', 'info')
+    })
   }
 
   if (!config || !snapshot) {

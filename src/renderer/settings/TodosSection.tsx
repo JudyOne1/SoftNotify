@@ -134,6 +134,10 @@ export default function TodosSection({ todos, keepHistory, onChange, onKeepHisto
         )}
       </div>
 
+      <p className="mb-3 text-note leading-relaxed text-muted-foreground">
+        待办按你定的时刻提醒，不受模式影响；要临时全部安静请用暂停。
+      </p>
+
       {todos.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border px-5 py-10 text-center">
           <ListChecks className="mx-auto size-5 text-muted-foreground" />

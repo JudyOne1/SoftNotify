@@ -130,7 +130,7 @@ export default function ProfilesSection({
       </div>
 
       <p className="mb-3 text-note leading-relaxed text-muted-foreground">
-        模式是一组参与提醒的清单，切换它不会改动任何提醒自己的开关。
+        模式是一组参与提醒的清单，切换它不会改动任何提醒自己的开关。待办提醒不在清单里，它按你定的时刻走。
       </p>
 
       <article className="mb-2 flex min-h-[70px] items-center gap-3 rounded-lg border border-border bg-card px-3.5 py-2.5 shadow-[var(--neu-raised-sm)]">
