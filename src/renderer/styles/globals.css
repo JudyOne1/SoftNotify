@@ -1154,16 +1154,20 @@ body.native-material {
   }
 }
 
-/* 行首的小横杠：没做完时是个项目符号，做完拉过去变成划掉整行的删除线 */
+/* 行首的小横杠：没做完时是个项目符号，做完拉过去变成划掉整行的删除线。
+   横杠放在左边的留白里（不是负 left），因为文字那层要 truncate，
+   负偏移会被裁掉 —— 上一版就是这么把横杠弄丢的。 */
 .todo-label {
   position: relative;
+  display: block;
+  padding-left: 13px;
 }
 
 .todo-label::before {
   content: "";
   position: absolute;
   top: 50%;
-  left: -13px;
+  left: 0;
   width: 6px;
   height: 2px;
   margin-top: -1px;
@@ -1172,12 +1176,16 @@ body.native-material {
 }
 
 [data-done='true'] .todo-label::before {
-  background: var(--muted-foreground);
+  /* 不能跟已完成的文字同色：线压在字上就等于没画（暗色下两者都是
+     --muted-foreground 时实测完全看不见）。字保持 --muted-foreground（对卡片
+     仍有 6.5:1 / 7.3:1，读得清），线用满强度的 --foreground：
+     暗色下线对字 1.79:1、亮色下 2.76:1，才读得出那是一道划过去的线。 */
+  background: var(--foreground);
   animation: todo-slice 400ms ease forwards;
 }
 
 @keyframes todo-slice {
-  60% { width: 100%; left: 2px; }
+  60% { width: 100%; left: 4px; }
   100% { width: 100%; left: 0; }
 }
 

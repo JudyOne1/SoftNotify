@@ -194,12 +194,28 @@ function TodoRow({ item, now, divided, onChange, onEdit }: {
   const grade = item.priority ?? 'P1'
   const overdue = !finished && item.dueAt < now
   const minutesLeft = Math.round((item.dueAt - now) / 60_000)
+  /* 右侧那一小列：平时是发生时刻，临近一小时换成倒计时，过期就只说过期。
+     提前量、勾掉时间、是否提醒过都收进悬停说明里 —— 行不靠第二行说话。 */
+  const when = finished
+    ? describeDue(item.dueAt, now)
+    : overdue
+      ? '已过期'
+      : minutesLeft <= 60
+        ? `还剩 ${Math.max(minutesLeft, 0)} 分`
+        : describeDue(item.dueAt, now)
+  const tone = overdue ? 'text-warning' : minutesLeft <= 60 && !finished ? 'text-primary' : 'text-muted-foreground'
+  const detail = [
+    `${describeDue(item.dueAt, now)} · 提前 ${item.leadMinutes} 分钟提醒`,
+    item.notified ? '已经提醒过' : '还没提醒',
+    finished ? `已于 ${describeDue(item.doneAt ?? now, now)} 勾掉` : null
+  ].filter(Boolean).join(' · ')
 
   return (
     <div
       data-done={finished}
+      title={detail}
       className={cn(
-        'flex items-center gap-2.5 px-4 py-2.5 text-sm transition-colors',
+        'flex items-center gap-2.5 px-4 py-2 text-sm transition-colors',
         divided && 'border-t border-border',
         finished && 'opacity-70'
       )}
@@ -209,33 +225,23 @@ function TodoRow({ item, now, divided, onChange, onEdit }: {
         aria-label={finished ? `取消完成「${item.name}」` : `完成「${item.name}」`}
         onCheckedChange={(value) => onChange({ doneAt: value ? Date.now() : undefined })}
       />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <span className={cn('todo-label truncate font-medium', finished && 'text-muted-foreground')}>
-            {item.name}
+      <span className="flex min-w-0 flex-1 items-center gap-2">
+        <span className="todo-label min-w-0">
+          <span className={cn('block truncate font-medium', finished && 'text-muted-foreground')}>{item.name}</span>
+        </span>
+        {grade !== 'P1' && (
+          <span
+            className={cn(
+              'flex-none rounded-sm px-1 text-micro font-semibold',
+              grade === 'P0' ? 'bg-warning/15 text-warning' : 'bg-muted text-muted-foreground'
+            )}
+          >
+            {grade}
           </span>
-          {grade !== 'P1' && (
-            <span
-              className={cn(
-                'flex-none rounded-sm px-1 text-micro font-semibold',
-                grade === 'P0' ? 'bg-warning/15 text-warning' : 'bg-muted text-muted-foreground'
-              )}
-            >
-              {grade}
-            </span>
-          )}
-        </span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">
-          {finished
-            ? `已于 ${describeDue(item.doneAt ?? now, now)} 勾掉`
-            : `${describeDue(item.dueAt, now)} · 提前 ${item.leadMinutes || '0'} 分`}
-          {!finished && overdue && <span className="ml-1.5 text-warning">已过期</span>}
-          {!finished && !overdue && minutesLeft <= 60 && (
-            <span className="ml-1.5">{minutesLeft <= 0 ? '到点了' : `还剩 ${minutesLeft} 分`}</span>
-          )}
-        </span>
+        )}
       </span>
       {!finished && item.notified && <BellOff className="size-3.5 flex-none text-muted-foreground" aria-label="已提醒过" />}
+      <span className={cn('flex-none text-note tabular-nums', tone)}>{when}</span>
       <Button variant="ghost" size="icon" aria-label={`编辑「${item.name}」`} onClick={onEdit}>
         <Pencil />
       </Button>
