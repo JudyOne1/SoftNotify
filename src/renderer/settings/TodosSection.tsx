@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { SettingsRow } from './SettingsGroup'
+import { useArrivedIds } from '@/lib/arrived'
 import { cn } from '@/lib/utils'
 import { newId } from './util'
 
@@ -78,6 +79,7 @@ interface Props {
 export default function TodosSection({ todos, keepHistory, onChange, onKeepHistoryChange }: Props): React.JSX.Element {
   const [sort, setSort] = useState<'created' | 'priority'>('created')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const arrived = useArrivedIds(todos.map((todo) => todo.id))
   const now = Date.now()
 
   /* 一张平铺的列表：勾掉不把它挪到别的分组里。
@@ -149,7 +151,7 @@ export default function TodosSection({ todos, keepHistory, onChange, onKeepHisto
       ) : (
         <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
           {rows.map((item, index) => (
-            <Disclosure key={item.id} open>
+            <Disclosure key={item.id} open animateOnMount={arrived.has(item.id)}>
               <TodoRow
                 item={item}
                 now={now}

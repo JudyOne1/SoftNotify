@@ -209,7 +209,6 @@
 .anim-sheet-in { animation: sheet-in var(--dur-slow) var(--ease-entrance) both; }
 .anim-sheet-out { animation: sheet-out 320ms var(--ease-exit) both; }
 .anim-pop-in { animation: pop-in 200ms var(--ease-entrance) both; }
-.anim-rise-in { animation: rise-in var(--dur-standard) var(--ease-entrance) both; }
 .anim-toast-out { animation: toast-out 180ms var(--ease-exit) both; }
 
 /* 焦点环兜底。全站原语（Button / Select / Switch / Checkbox…）自己带了
@@ -793,11 +792,9 @@ body.native-material {
   .anim-sheet-in,
   .anim-sheet-out,
   .anim-pop-in,
-  .anim-rise-in,
   .anim-toast-out,
   .settings-section-enter,
-  .toast-enter,
-  .toast-leave {
+  .toast-enter {
     transform: none !important;
   }
 

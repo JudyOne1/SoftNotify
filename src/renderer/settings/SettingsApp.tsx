@@ -39,10 +39,9 @@ interface NavGroup {
   leaves: NavLeaf[]
 }
 
-const REMINDERS_HINT = '管理周期提醒、固定日程和常用提醒组合'
-const SETTINGS_HINT = '调整通知方式、免打扰、弹幕显示和应用偏好'
-
-/** 一级分组 + 二级目的地，全部收在左侧栏，内容区不再重复一层标签 */
+/** 一级分组 + 二级目的地，全部收在左侧栏，内容区不再重复一层标签。
+    hint 是每个叶子自己的一句话 —— 之前两个共享常量被 ×3 和 ×4 复用，
+    七/十一 个页头因此在描述别的页。 */
 const NAV: NavGroup[] = [
   {
     icon: House,
@@ -57,20 +56,20 @@ const NAV: NavGroup[] = [
     icon: BellRing,
     label: '提醒',
     leaves: [
-      { key: 'reminders', label: '间隔提醒', title: '间隔提醒', hint: REMINDERS_HINT },
-      { key: 'schedules', label: '定时日程', title: '定时日程', hint: REMINDERS_HINT },
+      { key: 'reminders', label: '间隔提醒', title: '间隔提醒', hint: '按固定间隔反复提醒，可以设每天做几次' },
+      { key: 'schedules', label: '定时日程', title: '定时日程', hint: '在每天或某一天的固定时刻提醒你' },
       { key: 'todos', label: '待办提醒', title: '待办提醒', hint: '给一件事定个时刻，提前多久提醒' },
-      { key: 'profiles', label: '模式', title: '模式', hint: REMINDERS_HINT }
+      { key: 'profiles', label: '模式', title: '模式', hint: '把常用的提醒组合成套，随时整体切换或按时自动换' }
     ]
   },
   {
     icon: Settings2,
     label: '设置',
     leaves: [
-      { key: 'sound', label: '通知与声音', title: '通知与声音', hint: SETTINGS_HINT },
-      { key: 'quiet', label: '免打扰', title: '免打扰', hint: SETTINGS_HINT },
-      { key: 'danmaku', label: '弹幕与显示', title: '弹幕与显示', hint: SETTINGS_HINT },
-      { key: 'app', label: '应用与数据', title: '应用与数据', hint: SETTINGS_HINT }
+      { key: 'sound', label: '通知与声音', title: '通知与声音', hint: '提醒怎么响：系统通知、提示音还是语音播报' },
+      { key: 'quiet', label: '免打扰', title: '免打扰', hint: '什么时候不响：安静时段、会议中与全屏应用' },
+      { key: 'danmaku', label: '弹幕与显示', title: '弹幕与显示', hint: '弹幕长什么样、在哪块屏、飘多快、停多久' },
+      { key: 'app', label: '应用与数据', title: '应用与数据', hint: '开机自启、界面主题、更新与本机数据' }
     ]
   }
 ]

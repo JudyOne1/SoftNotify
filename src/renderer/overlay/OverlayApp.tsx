@@ -317,9 +317,11 @@ export default function OverlayApp(): React.JSX.Element {
             if (el) wrapperRefs.current.set(item.id, el)
             else wrapperRefs.current.delete(item.id)
           }}
-          /* 卡片形态的位置由角落容器决定，不能再用飘行的车道 top */
+          /* 卡片形态的位置由角落容器决定，不能再用飘行的车道 top。
+             --dm-hold 也要一并给：减弱动效下 CSS 用 var(--dm-hold, 12s) !important 覆盖
+             inline 时长，只写 animationDuration 的话用户设 5 秒实际还是会停 12 秒 */
           style={cardForm
-            ? { animationDuration: `${item.duration}s` }
+            ? { animationDuration: `${item.duration}s`, '--dm-hold': `${item.duration}s` } as React.CSSProperties
             : { top: `${item.top}%`, animationDuration: `${item.duration}s`, '--dm-hold': `${item.duration}s` } as React.CSSProperties}
           onAnimationEnd={(event) => {
             // 只认飘行自身结束；子元素（操作条淡入、完成动画）的 animationend 会冒泡上来

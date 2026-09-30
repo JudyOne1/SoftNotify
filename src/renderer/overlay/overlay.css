@@ -385,6 +385,22 @@ html.overlay-document #root {
   }
 }
 
+/* 卡片形态在减弱动效下的停留：只有淡入淡出，没有升起与缩放 */
+@keyframes card-hold-reduced {
+  from {
+    opacity: 0;
+  }
+  14% {
+    opacity: 1;
+  }
+  86% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 /* 降低动效：去掉缩放与位移，只保留淡入淡出 */
 @media (prefers-reduced-motion: reduce) {
   .danmaku-wrap {
@@ -394,6 +410,12 @@ html.overlay-document #root {
     animation-duration: var(--dm-hold, 12s) !important;
     animation-timing-function: ease;
     animation-iteration-count: 1 !important;
+  }
+
+  /* 基础表里的 .dm-form-card .danmaku-wrap 是 (0,2,0)，会压过上面那条 (0,1,0)，
+     卡片因此在 reduce 下仍播 card-hold 的 translateY+scale —— 同特异度再补一条 */
+  .dm-form-card .danmaku-wrap {
+    animation-name: card-hold-reduced;
   }
 
   .danmaku-capsule,
