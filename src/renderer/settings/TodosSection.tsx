@@ -80,18 +80,16 @@ export default function TodosSection({ todos, keepHistory, onChange, onKeepHisto
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const now = Date.now()
 
-  const open = useMemo(
-    () =>
-      todos
-        .filter((todo) => !todo.doneAt)
-        .sort((a, b) =>
-          sort === 'priority'
-            ? (a.priority ?? 'P1').localeCompare(b.priority ?? 'P1') || a.dueAt - b.dueAt
-            : b.createdAt - a.createdAt
-        ),
-    [todos, sort]
-  )
-  const done = useMemo(() => todos.filter((todo) => !!todo.doneAt), [todos])
+  /* 一张平铺的列表：勾掉不把它挪到别的分组里。
+     之前分「未完成 / 已完成」两段各自 map，勾一下元素就从数组 A 跑到数组 B，
+     React 只能重建节点 —— Disclosure 于是从 0 高度重新撑开、勾选与删除线动画重播，
+     看起来就是抽搐一下。顺序只跟排序方式有关，与做完没做完无关。 */
+  const rows = useMemo(() => {
+    const byCreated = (a: TodoItem, b: TodoItem): number => b.createdAt - a.createdAt
+    const byPriority = (a: TodoItem, b: TodoItem): number =>
+      (a.priority ?? 'P1').localeCompare(b.priority ?? 'P1') || a.dueAt - b.dueAt
+    return [...todos].sort(sort === 'priority' ? byPriority : byCreated)
+  }, [todos, sort])
   const selected = todos.find((todo) => todo.id === selectedId)
 
   function update(id: string, patch: Partial<TodoItem>): void {
@@ -146,23 +144,12 @@ export default function TodosSection({ todos, keepHistory, onChange, onKeepHisto
         </div>
       ) : (
         <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
-          {open.map((item, index) => (
+          {rows.map((item, index) => (
             <Disclosure key={item.id} open>
               <TodoRow
                 item={item}
                 now={now}
                 divided={index > 0}
-                onChange={(patch) => update(item.id, patch)}
-                onEdit={() => setSelectedId(item.id)}
-              />
-            </Disclosure>
-          ))}
-          {done.map((item, index) => (
-            <Disclosure key={item.id} open>
-              <TodoRow
-                item={item}
-                now={now}
-                divided={open.length > 0 || index > 0}
                 onChange={(patch) => update(item.id, patch)}
                 onEdit={() => setSelectedId(item.id)}
               />
@@ -224,7 +211,7 @@ function TodoRow({ item, now, divided, onChange, onEdit }: {
       />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
-          <span className={cn('todo-label truncate', finished ? 'text-muted-foreground' : 'font-medium')}>
+          <span className={cn('todo-label truncate font-medium', finished && 'text-muted-foreground')}>
             {item.name}
           </span>
           {grade !== 'P1' && (
