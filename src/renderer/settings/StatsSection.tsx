@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Flame, Timer } from 'lucide-react'
 import { ActivityCalendar } from 'react-activity-calendar'
 import type { Config, StatsSummary } from '@shared/types'
@@ -63,6 +63,14 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
     return out
   }, [stats, metric])
 
+  /* 53 周网格约 440px 宽，最小窗里溢出的那 116px 全在最右边 —— 也就是最近三周和「今天」。
+     默认 scrollLeft=0 恰好把最该看的东西留在屏幕外，所以画出来就先滚到头。 */
+  const calRef = useRef<HTMLDivElement | null>(null)
+  useLayoutEffect(() => {
+    const el = calRef.current
+    if (el && el.scrollWidth > el.clientWidth) el.scrollLeft = el.scrollWidth
+  }, [calendar])
+
   const allItems = [...(config?.reminders ?? []), ...(config?.schedules ?? [])]
   const goalItems = allItems.filter((item) => item.enabled && item.dailyGoal)
   const otherItems = allItems.filter((item) => item.enabled && !item.dailyGoal)
@@ -94,7 +102,7 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-lg bg-card p-4 shadow-[var(--neu-raised)]">
+      <div ref={calRef} className="overflow-x-auto rounded-lg bg-card p-4 shadow-[var(--neu-raised)]">
         {stats ? (
           /* 53 周网格固定约 440px：不给 min-width 的话窄窗口下 SVG 直接被容器裁掉，
              容器又因为子元素宽度 100% 而报不出 overflow，后几个月既看不见也滚不到 */

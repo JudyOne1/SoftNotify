@@ -3,6 +3,7 @@ import { Check, Layers3, Pencil, Plus, Trash2 } from 'lucide-react'
 import type { Profile, ProfileAuto, ProfileAutoRule, ReminderItem, ScheduleItem } from '@shared/types'
 import { profileInEffect } from '@shared/profile-core'
 import { EditorSection, EditorSheet } from '@/components/editor-sheet'
+import { SettingsRow } from '@/settings/SettingsGroup'
 import { Button } from '@/components/ui/button'
 import { Disclosure } from '@/components/disclosure'
 import { useArrivedIds } from '@/lib/arrived'
@@ -231,15 +232,9 @@ export default function ProfilesSection({
       )}
 
       <section className="mt-4 rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
-        <div className="flex min-h-[52px] items-center justify-between gap-4 px-4 py-2.5">
-          <div className="min-w-0">
-            <h2 className="text-ui font-semibold">什么时候自动切换</h2>
-            <p className="mt-0.5 text-note leading-normal text-muted-foreground">
-              到点自己换模式，不需要人动手。开着时手动切换只维持到下一个时间点。
-            </p>
-          </div>
+        <SettingsRow label="什么时候自动切换" hint="到点自己换模式，不需要人动手。开着时手动切换只维持到下一个时间点。">
           <SettingsSwitch checked={profileAuto.enabled} onCheckedChange={(v) => patchAuto({ enabled: v })} />
-        </div>
+        </SettingsRow>
         <Disclosure open={profileAuto.enabled} className="border-t border-border">
           <div className="px-4 py-1">
             {profileAuto.rules.length === 0 ? (
@@ -391,9 +386,16 @@ function ItemList({ items, selectedIds, onToggle, empty }: {
         const included = selectedIds.includes(item.key)
         return (
           <label key={item.key} className={cn('flex min-h-11 cursor-pointer items-center gap-3 py-2', index > 0 && 'border-t border-border')}>
-            <Checkbox checked={included} onCheckedChange={() => onToggle(item.key)} />
-            <span className={cn('min-w-0 flex-1 truncate text-sm', !included && 'text-muted-foreground')}>{item.name}</span>
-            <span className="shrink-0 text-note text-muted-foreground">{item.enabled ? '自己开关：开' : '自己开关：关'}</span>
+            {/* 名字只取提醒名；「自己开关」是状态不是名字，交给 describedby，
+                否则读屏会念成「喝水 自己开关：开，未选中」—— 状态被说了两遍 */}
+            <Checkbox
+              checked={included}
+              aria-label={item.name}
+              aria-describedby={`self-switch-${item.key}`}
+              onCheckedChange={() => onToggle(item.key)}
+            />
+            <span className={cn('min-w-0 flex-1 truncate text-sm', !included && 'text-muted-foreground')} title={item.name}>{item.name}</span>
+            <span id={`self-switch-${item.key}`} className="shrink-0 text-note text-muted-foreground">{item.enabled ? '自己开关：开' : '自己开关：关'}</span>
           </label>
         )
       })}

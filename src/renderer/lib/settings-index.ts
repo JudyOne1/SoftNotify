@@ -84,6 +84,7 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '优先级', leaf: 'todos', inEditor: true, keywords: 'P0 P1 P2 重要' },
   { label: '已完成', leaf: 'todos', inEditor: true, keywords: '勾掉 完成 做完' },
   { label: '已提醒', leaf: 'todos', inEditor: true, keywords: '响过 重复提醒' },
+  { label: '什么时候自动切换', leaf: 'profiles', inEditor: true, keywords: '定时 自动 按时 时间规则 工作日' },
 ]
 
 /** leaf → 所属页面标题，搜索结果里标出「在哪个页面」 */

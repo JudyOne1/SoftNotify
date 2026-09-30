@@ -391,7 +391,7 @@ export default function TodaySection({
                   <h2 className="text-ui font-semibold">今日目标</h2>
                   <button
                     type="button"
-                    className="flex cursor-pointer items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
+                    className="flex min-h-6 cursor-pointer items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
                     onClick={() => onViewChange('stats')}
                   >
                     查看统计 <ChevronRight className="size-3.5" />
@@ -404,7 +404,7 @@ export default function TodaySection({
                     const reached = done >= goal
                     return (
                       <div key={item.id} className="flex items-center gap-3 border-b border-border py-2 last:border-b-0">
-                        <span className="min-w-0 flex-1 truncate text-ui">{item.name}</span>
+                        <span className="min-w-0 flex-1 truncate text-ui" title={item.name}>{item.name}</span>
                         {item.priority === 'high' && <Flag className="size-3 flex-none text-warning" aria-label="重要提醒" />}
                         <div className="h-1.5 w-24 flex-none overflow-hidden rounded-full bg-muted">
                           <div

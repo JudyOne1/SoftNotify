@@ -148,7 +148,7 @@ function ScheduleRow({ item, done, selected, divided, onChange, onEdit, onTest }
         aria-label={item.enabled ? `停用${item.name}` : `启用${item.name}`}
         onCheckedChange={(value) => onChange({ enabled: value })}
       />
-      <button type="button" className="min-w-0 flex-1 cursor-pointer text-left" onClick={onEdit}>
+      <button type="button" className="min-w-0 flex-1 cursor-pointer text-left" title={item.name} onClick={onEdit}>
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-medium">{item.name || '未命名日程'}</span>
           {item.priority === 'high' && (

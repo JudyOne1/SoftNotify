@@ -231,7 +231,7 @@ function TodoRow({ item, now, divided, onChange, onEdit }: {
       />
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <span className="todo-label min-w-0">
-          <span className={cn('block truncate font-medium', finished && 'text-muted-foreground')}>{item.name}</span>
+          <span className={cn('block truncate font-medium', finished && 'text-muted-foreground')} title={item.name}>{item.name}</span>
         </span>
         {grade !== 'P1' && (
           <span

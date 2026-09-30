@@ -282,7 +282,7 @@ export default function WelcomeApp(): React.JSX.Element {
         </>)}
         </div>
 
-        <div className="mt-6 flex items-center justify-center gap-1.5">
+        <div className="mt-6 flex items-center justify-center">
           {PAGES.map((label, index) => (
             <button
               key={label}
@@ -290,11 +290,16 @@ export default function WelcomeApp(): React.JSX.Element {
               onClick={() => go(index)}
               aria-label={`第 ${index + 1} 页，共 ${PAGES.length} 页：${label}`}
               aria-current={index === page ? 'true' : undefined}
-              className={cn(
-                'h-1.5 cursor-pointer rounded-full transition-all duration-[var(--dur-standard)] ease-[var(--ease-signature)]',
-                index === page ? 'w-5 bg-primary' : 'w-1.5 bg-border hover:bg-muted-foreground/60'
-              )}
-            />
+              className="group flex size-6 cursor-pointer items-center justify-center"
+            >
+              {/* 胶囊本身只有 6px 高，直接当按钮就是 20×6 的命中区，外面套一层 24×24 的盒子 */}
+              <span
+                className={cn(
+                  'h-1.5 rounded-full transition-all duration-[var(--dur-standard)] ease-[var(--ease-signature)]',
+                  index === page ? 'w-5 bg-primary' : 'w-1.5 bg-border group-hover:bg-muted-foreground/60'
+                )}
+              />
+            </button>
           ))}
         </div>
 
