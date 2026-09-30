@@ -4,7 +4,8 @@ import { cn } from '@/lib/utils'
 
 /**
  * 拟物勾选框：凸起底 + 主题色选中态。
- * 勾不是图标闪现，而是两笔画出来 + 一圈火星（动效见 globals.css 的 .ck-*）。
+ * 框里那道横杠就是「还没做」的记号，点下去它塌回 0 再转出去变成 ✓
+ * （动效见 globals.css 的 .ck-*）。Indicator 常驻挂载，否则未做时没有框可画横杠。
  */
 function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxPrimitive.Root>): React.JSX.Element {
   return (
@@ -15,7 +16,7 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
       )}
       {...props}
     >
-      <CheckboxPrimitive.Indicator className="ck-mark">
+      <CheckboxPrimitive.Indicator forceMount className="ck-mark">
         <i className="ck-short" />
         <i className="ck-long" />
         <i className="ck-spark" />

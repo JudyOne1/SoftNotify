@@ -1076,13 +1076,18 @@ body.native-material {
 }
 
 /* ══ 勾选动效（checklist 移植）═══════════════════════════
-   三段动画来自那份 CSS 清单：对勾是两笔画出来的、文字被一条短线划着拉过去、
-   勾上时从框心炸开一圈火星。DOM 与无障碍继续走 Radix 的 checkbox
+   四段动画来自那份 CSS 清单：横杠塌成 0 再转出去画成对勾、一条线从左扫到右
+   划掉整行、勾上时炸开一圈火星。DOM 与无障碍继续走 Radix 的 checkbox
    （role=checkbox / aria-checked / Space / 表单集成都在），只把动效搬过来。
-   三处不是原样，理由都是这个应用自己的语言：
+   两处不是原样，理由都是这个应用自己的语言：
    - 颜色：原组件把紫 #4f29f0 写死在 --check 上，这里换成 --primary；
-   - @keyframes move 砍掉：它勾选时改 label 的 padding，整行会在手底下抖一下；
-   - 尺寸：原组件 15px 框、我们 16px，笔画的锚点按百分比走，不用改数字。 */
+   - @keyframes move 砍掉：它勾选时改 label 的 padding，整行会在手底下抖一下。
+
+   横杠在**勾选框里**，不在描述前面 —— 原组件是靠 label::before 的 left:-27px
+   落进那 30px 的勾选列，视觉位置就是打勾的位置。两笔各 4px 拼成一道 8px 的杠，
+   未做时它是唯一的记号；点下去先塌回 0（check-01/02 的前半），再各自转出去成 ✓。
+   原组件静态 width 是 0（它的框是白的、看不见），我们要让横杠平时就在，
+   所以静态宽度给到 4px，动画只在 checked 时挂上。 */
 .ck-mark {
   position: relative;
   display: grid;
@@ -1095,34 +1100,44 @@ body.native-material {
   position: absolute;
   top: 50%;
   height: 2px;
+  margin-top: -1px;
   border-radius: 2px;
   background: var(--primary);
 }
 
-/* 长那一笔从左下转出去，短那一笔从右下转进来，合起来是一个对勾 */
-.ck-long {
-  left: 40%;
-  width: 0;
-  transform-origin: left bottom;
-  animation: ck-long 400ms ease forwards;
+/* 短那一笔从交点往右上立起来，长那一笔往右下撇出去，合起来是一个对勾 */
+.ck-short {
+  right: 56%;
+  width: 4px;
+  transform-origin: right bottom;
 }
 
-.ck-short {
-  right: 60%;
-  width: 0;
-  transform-origin: right bottom;
-  animation: ck-short 400ms ease forwards;
+.ck-long {
+  left: 44%;
+  width: 4px;
+  transform-origin: left bottom;
 }
 
 /* 火星：一颗点炸成六颗再散掉。box-shadow 动画是最贵的一档，
    所以只挂在勾选这一下上，不参与任何循环动效 */
 .ck-spark {
-  top: 8px !important;
-  left: 40%;
+  top: 50%;
+  left: 44%;
   width: 4px;
   height: 4px;
   border-radius: 50%;
   background: transparent;
+}
+
+[role='checkbox'][data-state='checked'] .ck-short {
+  animation: ck-short 400ms ease forwards;
+}
+
+[role='checkbox'][data-state='checked'] .ck-long {
+  animation: ck-long 400ms ease forwards;
+}
+
+[role='checkbox'][data-state='checked'] .ck-spark {
   animation: ck-spark 500ms ease 100ms forwards;
 }
 
@@ -1154,13 +1169,10 @@ body.native-material {
   }
 }
 
-/* 行首的小横杠：没做完时是个项目符号，做完拉过去变成划掉整行的删除线。
-   横杠放在左边的留白里（不是负 left），因为文字那层要 truncate，
-   负偏移会被裁掉 —— 上一版就是这么把横杠弄丢的。 */
+/* 划掉整行的线：起点宽度 0，勾上时从左扫到右。
+   它不再兼任行首的项目符号 —— 那道横杠在勾选框里。 */
 .todo-label {
   position: relative;
-  display: block;
-  padding-left: 13px;
 }
 
 .todo-label::before {
@@ -1168,18 +1180,17 @@ body.native-material {
   position: absolute;
   top: 50%;
   left: 0;
-  width: 6px;
+  width: 0;
   height: 2px;
   margin-top: -1px;
   border-radius: 2px;
-  background: var(--primary);
 }
 
 [data-done='true'] .todo-label::before {
   /* 不能跟已完成的文字同色：线压在字上就等于没画（暗色下两者都是
      --muted-foreground 时实测完全看不见）。字保持 --muted-foreground（对卡片
-     仍有 6.5:1 / 7.3:1，读得清），线用满强度的 --foreground：
-     暗色下线对字 1.79:1、亮色下 2.76:1，才读得出那是一道划过去的线。 */
+     7.39:1 / 5.98:1 读得清），线用满强度 --foreground：
+     线对字 暗 1.86:1 / 亮 2.66:1，才读得出那是一道划过去的线。 */
   background: var(--foreground);
   animation: todo-slice 400ms ease forwards;
 }
@@ -1190,15 +1201,15 @@ body.native-material {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* 动画砍掉，但结果要留住：笔画直接停在成品宽度上，
-     不然 .ck-long/.ck-short 的初始 width:0 会让勾彻底看不见 */
-  .ck-long {
+  /* 动画砍掉，但结果要留住：两笔直接停在成品宽度上，
+     否则横杠会一直躺在那里，勾永远画不出来 */
+  [role='checkbox'][data-state='checked'] .ck-long {
     width: 10px;
     transform: rotate(-45deg);
     animation: none;
   }
 
-  .ck-short {
+  [role='checkbox'][data-state='checked'] .ck-short {
     width: 5px;
     transform: rotate(45deg);
     animation: none;
