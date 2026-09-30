@@ -59,8 +59,18 @@
      (stiffness 800 / damping 80 / mass 4) 的手感。颜色、透明度、进出场一律不用它。 */
   --ease-spring: cubic-bezier(0.32, 1.36, 0.6, 1);
   /* 比上面更夸张的一档：+9.8%，对得上 beUI spring(duration .55 / bounce .38)。
-     只给"演一次"的表面（下拉撕开、欢迎页卡片脱开），不给一天按几十次的开关。 */
+     它有两个用武之地，共同点是"两个面明确地分开或合上"：下拉面板从触发器上
+     撕开、欢迎页卡片脱开。19 个下拉每天都按，那一下撕开是这套动效里唯一的
+     仪式动作 —— 规则按事实写，而不是把动效改回规则里。 */
   --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* 零过冲的减速曲线：进场与"在屏内移动"用它（全站 19 处此前都在手抄同一条） */
+  --ease-decel: cubic-bezier(0, 0, 0.2, 1);
+  /* 面板长高专用：+6% 回弹，落在 spring(+4%) 与 bounce(+9.8%) 之间。
+     只给"从一条缝撑开成一块面"的高度动画 —— 下拉面板展开的那一下。 */
+  --ease-grow: cubic-bezier(0.3, 1.06, 0.55, 1);
+  /* 时间尺换数字专用：+15% 过冲。这是组件自己的样子（见 §2 不可触碰清单），
+     挂名是为了让它留在原地，而不是哪天被顺手"统一"掉。 */
+  --ease-scrub: cubic-bezier(0.3, 1.15, 0.4, 1);
 
   /* 兼容现有类名：双向拟物阴影改为单向投影与细描边。 */
   --neu-light: rgba(255, 255, 255, 0.07);
@@ -258,12 +268,12 @@
 }
 
 .nav-sub[data-anim='true'][data-open='true'] .nav-sub-item {
-  animation: nav-sub-in 180ms cubic-bezier(0, 0, 0.2, 1) both;
+  animation: nav-sub-in 180ms var(--ease-decel) both;
   animation-delay: calc(35ms + var(--i, 0) * 45ms);
 }
 
 .nav-sub[data-anim='true'][data-open='false'] .nav-sub-item {
-  animation: nav-sub-out 140ms cubic-bezier(0, 0, 0.2, 1) both;
+  animation: nav-sub-out 140ms var(--ease-decel) both;
   animation-delay: calc(var(--r, 0) * 25ms);
 }
 
@@ -271,15 +281,17 @@
    layoutId 共享布局，这里用测量 + top/宽高过渡）。它挂在分组列表内部，所以列表整体
    被 Disclosure 推上推下时它跟着走，只有"换一行"才需要重新测。 */
 .nav-pill {
+  /* 只有位移走 spring —— 换页是"滑过去"。尺寸不过渡：指示块永远是同一副
+     145×32（所有子项等宽等高），给 width/height 挂回弹的结果是每翻一页
+     横向鼓出 6.2px 再缩回来（实测峰值 151.25 / 33.38）。 */
   transition:
     top 320ms var(--ease-spring),
-    left 320ms var(--ease-spring),
-    width 320ms var(--ease-spring),
-    height 320ms var(--ease-spring);
+    left 320ms var(--ease-spring);
 }
 
-/* 搜索结果面板：跟下拉同一套 morph——高度从 0 长到实测值。开用 --ease-spring
-   （+4% 回弹），收走减速曲线不弹。面板常驻 DOM，收起时靠 height 0 + opacity 0 + inert 藏起来。
+/* 搜索结果面板：跟下拉同一套 morph——高度从 0 长到实测值。开用零过冲的签名曲线
+   （面板是 overflow-hidden 的，弹过头的那几像素就是把最后一行切掉再吐回来），
+   收走减速曲线。面板常驻 DOM，收起时靠 height 0 + opacity 0 + inert 藏起来。
    注意这里刻意不碰 transform：给这个壳层加位移会把它推上合成层，
    结果列表换内容时文字不再重绘（实测 8 行都在 DOM 里，画出来是一片空白）。
    下拉面板只跑 height/opacity/margin/圆角，所以从来没这个问题。 */
@@ -287,7 +299,7 @@
   pointer-events: none;
   opacity: 0;
   transition:
-    height 180ms cubic-bezier(0, 0, 0.2, 1),
+    height 180ms var(--ease-decel),
     opacity 120ms linear;
 }
 
@@ -295,13 +307,13 @@
   pointer-events: auto;
   opacity: 1;
   transition:
-    height 260ms var(--ease-spring),
+    height 260ms var(--ease-signature),
     opacity 140ms linear;
 }
 
 /* ============ 下拉：从触发器上「揭」下来，再「贴」回去 ============
    改编自 beUI 的 motion Select（MIT）。它的 spring 换算成 CSS 曲线，
-   cubic-bezier(0, 0, 0.2, 1) 就是原版的 EASE_OUT。
+   var(--ease-decel) 就是原版的 EASE_OUT。
 
    开（面板从触发器下沿摊开）：
      高度 0 → 实测值 420ms；缝隙 0 → 8px 延后 120ms 走 600ms 带回弹（撕开那一下）；
@@ -365,47 +377,47 @@
    但只有面板知道自己是朝上还是朝下开的，所以用 :has() 从根上反查。
    必须限定在 .sel-root 内：全站 19 个下拉，从 body 反查会串到别人的面板上。 */
 .sel-root:has(> .sel-panel[data-side='bottom']) .sel-trigger[data-state='open'] {
-  animation: sel-trigger-below 600ms cubic-bezier(0, 0, 0.2, 1) both;
+  animation: sel-trigger-below 600ms var(--ease-decel) both;
 }
 
 .sel-root:has(> .sel-panel[data-side='top']) .sel-trigger[data-state='open'] {
-  animation: sel-trigger-above 600ms cubic-bezier(0, 0, 0.2, 1) both;
+  animation: sel-trigger-above 600ms var(--ease-decel) both;
 }
 
 /* 收回时那条角先压平再长回来，等于"啪"地贴回去。
    data-visited 是必需的：面板收起是初始状态，没有这个开关首屏每个触发器都会演一遍 */
 .sel-root:has(> .sel-panel[data-side='bottom'][data-visited]) .sel-trigger[data-state='closed'] {
-  animation: sel-trigger-below-back 420ms cubic-bezier(0, 0, 0.2, 1) both;
+  animation: sel-trigger-below-back 420ms var(--ease-decel) both;
 }
 
 .sel-root:has(> .sel-panel[data-side='top'][data-visited]) .sel-trigger[data-state='closed'] {
-  animation: sel-trigger-above-back 420ms cubic-bezier(0, 0, 0.2, 1) both;
+  animation: sel-trigger-above-back 420ms var(--ease-decel) both;
 }
 
 .sel-panel {
   pointer-events: none;
   opacity: 0;
   transition:
-    height 260ms cubic-bezier(0, 0, 0.2, 1) 140ms,
+    height 260ms var(--ease-decel) 140ms,
     opacity 160ms linear 120ms,
-    margin 300ms cubic-bezier(0, 0, 0.2, 1),
-    border-top-left-radius 160ms cubic-bezier(0, 0, 0.2, 1),
-    border-top-right-radius 160ms cubic-bezier(0, 0, 0.2, 1),
-    border-bottom-left-radius 160ms cubic-bezier(0, 0, 0.2, 1),
-    border-bottom-right-radius 160ms cubic-bezier(0, 0, 0.2, 1);
+    margin 300ms var(--ease-decel),
+    border-top-left-radius 160ms var(--ease-decel),
+    border-top-right-radius 160ms var(--ease-decel),
+    border-bottom-left-radius 160ms var(--ease-decel),
+    border-bottom-right-radius 160ms var(--ease-decel);
 }
 
 .sel-panel[data-state='open'] {
   pointer-events: auto;
   opacity: 1;
   transition:
-    height 420ms cubic-bezier(0.3, 1.06, 0.55, 1),
+    height 420ms var(--ease-grow),
     opacity 180ms linear,
     margin 600ms var(--ease-bounce) 120ms,
-    border-top-left-radius 300ms cubic-bezier(0, 0, 0.2, 1) 140ms,
-    border-top-right-radius 300ms cubic-bezier(0, 0, 0.2, 1) 140ms,
-    border-bottom-left-radius 300ms cubic-bezier(0, 0, 0.2, 1) 140ms,
-    border-bottom-right-radius 300ms cubic-bezier(0, 0, 0.2, 1) 140ms;
+    border-top-left-radius 300ms var(--ease-decel) 140ms,
+    border-top-right-radius 300ms var(--ease-decel) 140ms,
+    border-bottom-left-radius 300ms var(--ease-decel) 140ms,
+    border-bottom-right-radius 300ms var(--ease-decel) 140ms;
 }
 
 /* 收起时贴着触发器的那两个角是直角，等于还挂在它下面没揭开的状态 */
@@ -472,7 +484,7 @@
 /* 收起：内容先化掉，壳子再折回去。少了这一段，折的就是硬裁的文字，
    看着像整块突然消失 */
 .sel-panel[data-state='closed'][data-visited] .sel-item {
-  animation: sel-item-out 200ms cubic-bezier(0, 0, 0.2, 1) both;
+  animation: sel-item-out 200ms var(--ease-decel) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -696,9 +708,11 @@ body.native-material {
    spring(.55 / bounce .38)）：卡片脱开是一次性的表演，可以演；
    一天按几十次的开关用的是 --ease-spring（+4%）。 */
 .wacc-row {
+  /* 脱开的那一下走 bounce（两个面明确分开，见 --ease-bounce 的规则）；
+     圆角只是跟着变 1px，挂回弹会先鼓过 14 再落回，读出来是"抖" */
   transition:
     margin-top 520ms var(--ease-bounce),
-    border-radius 520ms var(--ease-bounce);
+    border-radius 520ms var(--ease-signature);
 }
 
 /* 覆盖 .anim-disclose 的 220ms 直线收放：高度也要跟着弹，
@@ -863,7 +877,7 @@ body.native-material {
 .tms-strip {
   display: flex;
   flex-direction: column;
-  transition: transform 220ms cubic-bezier(0.3, 1.15, 0.4, 1);
+  transition: transform 220ms var(--ease-scrub);
 }
 
 .tms-strip > span {

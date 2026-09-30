@@ -137,6 +137,12 @@ export default function SettingsApp(): React.JSX.Element {
       return
     }
     const sync = (): void => {
+      // 0×0 不是"这一行在哪"，是"这一行还没被放出来"。把它当位置交给指示层，
+      // 高亮块就会从容器左上角滑过来（逐帧实测：一帧 0/0/0，然后 top 0 → 目标）。
+      if (!row.offsetWidth || !row.offsetHeight) {
+        setPill(null)
+        return
+      }
       setPill({ top: row.offsetTop, left: row.offsetLeft, width: row.offsetWidth, height: row.offsetHeight })
     }
     sync()
