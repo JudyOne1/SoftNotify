@@ -294,6 +294,9 @@ pub struct Config {
     /// 勾掉的待办保留 30 天，而不是当天结束就清掉
     #[serde(default)]
     pub todo_keep_history: bool,
+    /// 重要提醒没被点就每隔 2 分钟再弹一次，最多 3 次；点完成或忽略立刻停。
+    #[serde(default)]
+    pub important_repeat: bool,
     #[serde(default)]
     pub profiles: Vec<Profile>,
     #[serde(default)]
@@ -745,7 +748,7 @@ impl ItemRef<'_> {
     }
 }
 
-fn start_of_today_ms() -> i64 {
+pub(crate) fn start_of_today_ms() -> i64 {
     chrono::Local::now()
         .date_naive()
         .and_hms_opt(0, 0, 0)

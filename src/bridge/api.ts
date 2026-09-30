@@ -68,6 +68,8 @@ export const api = {
   checkin: (itemId: string): Promise<void> => invoke('checkin', { itemId }),
   /** 勾掉 / 取消勾掉一条待办 */
   todoDone: (id: string, done: boolean): Promise<void> => invoke('todo_done', { id, done }),
+  /** 弹幕上点「忽略」也要告诉主进程，否则「追到点」停不下来 */
+  dismissReminder: (itemId: string): Promise<void> => invoke('nag_dismiss', { itemId }),
   snoozeReminder: (itemId: string): Promise<void> => invoke('snooze', { itemId }),
   getStats: (): Promise<StatsSummary> => invoke('stats_get'),
   getTrayPanelState: (): Promise<TrayPanelSnapshot> => invoke('tray_panel_state'),

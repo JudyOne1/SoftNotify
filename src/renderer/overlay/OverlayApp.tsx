@@ -409,7 +409,12 @@ export default function OverlayApp(): React.JSX.Element {
                 +5 分钟
               </button>
               {!item.strict && (
-                <button type="button" className="dm-btn" onClick={(event) => { event.stopPropagation(); remove(item.id) }}>
+                <button type="button" className="dm-btn" onClick={(event) => {
+                  event.stopPropagation()
+                  remove(item.id)
+                  // 主进程那边有在途的「追到点」计时器，不告诉它就停不下来
+                  if (item.itemId) void window.notifyAPI.dismissReminder(item.itemId)
+                }}>
                   忽略
                 </button>
               )}

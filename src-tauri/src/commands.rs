@@ -230,6 +230,7 @@ pub fn history_get(state: State<AppState>) -> Value {
 pub fn checkin(app: AppHandle, state: State<AppState>, item_id: String) {
     state.stats.add_checkin(&item_id);
     crate::snooze::reset(&item_id);
+    crate::nag::clear(&item_id);
     // Streak 里程碑庆祝（3/7/14/30/50/100 天连续达标）
     let (name, goal) = match state.store.lock().unwrap().config.find_item(&item_id) {
         Some(i) => (i.name().to_string(), i.daily_goal()),
@@ -255,6 +256,12 @@ pub fn checkin(app: AppHandle, state: State<AppState>, item_id: String) {
     }
     drop(state);
     crate::tray::refresh_tray(&app);
+}
+
+/// 弹幕上点「忽略」：前端本地就把卡片摘了，主进程这边也得知道，否则追提醒停不下来
+#[tauri::command]
+pub fn nag_dismiss(item_id: String) {
+    crate::nag::clear(&item_id);
 }
 
 #[tauri::command]

@@ -251,6 +251,11 @@ export default function TodaySection({
                     ? `${goalsCompleted}/${todaySnapshot?.goalItems ?? goalItems.length} 项目标达成`
                     : '尚未设置每日目标'}
                   </span>
+                  {(todaySnapshot?.todosToday ?? 0) > 0 && (
+                    <span className="text-xs text-muted-foreground">
+                      待办 {todaySnapshot?.todosDoneToday ?? 0}/{todaySnapshot?.todosToday}
+                    </span>
+                  )}
                 </div>
               </div>
 </section>

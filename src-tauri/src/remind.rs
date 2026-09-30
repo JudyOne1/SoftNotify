@@ -124,6 +124,7 @@ pub fn remind(
         daily_goal: None,
     };
 
+    let is_todo = matches!(cfg.find_item(item_id), Some(item) if item.is_todo());
     let (ignore_quiet, high, strict, voice_choice, per_item_notify) = match cfg.find_item(item_id) {
         Some(item) => {
             let (texts, night_texts, priority, preset, voice_clip, strict) = item.texts();
@@ -198,6 +199,15 @@ pub fn remind(
 
     let name = cfg.find_item(item_id).map(|i| i.name().to_string());
     let delivered = crate::overlay::broadcast(app, &cfg, payload.clone());
+    // 重要的那条没被点就追：每 2 分钟一次、最多 3 次，完成或忽略即停。
+    // 手动测试与待办本身不追（待办的事后提醒另有它自己的提前量语义）。
+    if high && cfg.important_repeat && delivered > 0 && !manual && !is_todo {
+        let nag_app = app.clone();
+        let nag_id = item_id.to_string();
+        crate::nag::arm(&nag_id, move |id, level| {
+            remind(&nag_app, Source::Reminder, &id, false, level);
+        });
+    }
     // 弹幕没送达时系统通知是兜底；此外「这条提醒勾了」或「重要提醒 + 全局开关」都会额外发一条
     let system_notified = delivered == 0 || per_item_notify || (high && cfg.high_priority_notify);
 

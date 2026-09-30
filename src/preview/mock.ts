@@ -21,6 +21,7 @@ const baseConfig: Config = {
     { id: 't3', name: '回消息', dueAt: 1790725469775, leadMinutes: 0, createdAt: 1790718269775, doneAt: 1790725469775, notified: true }
   ],
   todoKeepHistory: false,
+  importantRepeat: false,
   profiles: [
     { id: 'p1', name: '工作', itemIds: ['r:r1', 'r:r2', 'r:r3', 's:s1'] },
     { id: 'p2', name: '周末', itemIds: ['r:r1', 's:s2'] }
@@ -126,8 +127,8 @@ function snapshot(): TrayPanelSnapshot {
         : { kind: 'running', label: '正常运行', detail: '提醒会按计划出现', resumeAt: null },
     next: { id: 'r1', name: '喝水', at: now + 18 * 60_000, kind: 'interval' },
     today: q.get('edge') === '1'
-    ? { checkins: 2240, goalItems: 99, goalsCompleted: 99, focusSessions: 88 }
-    : { checkins: 10, goalItems: 3, goalsCompleted: 2, focusSessions: 2 },
+    ? { checkins: 2240, goalItems: 99, goalsCompleted: 99, focusSessions: 88, todosToday: 40, todosDoneToday: 40 }
+    : { checkins: 10, goalItems: 3, goalsCompleted: 2, focusSessions: 2, todosToday: 3, todosDoneToday: 1 },
     pomodoro: focus
   }
 }
@@ -237,6 +238,7 @@ const mock = {
     })
   },
   checkin: async (): Promise<void> => undefined,
+  dismissReminder: async (): Promise<void> => undefined,
   todoDone: async (id: string, done: boolean): Promise<void> => {
     const todo = config.todos.find((item) => item.id === id)
     if (!todo) return

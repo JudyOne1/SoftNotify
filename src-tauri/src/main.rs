@@ -8,6 +8,7 @@ mod fullscreen;
 mod history;
 mod meeting;
 mod overlay;
+mod nag;
 mod pomodoro;
 mod remind;
 mod schedule;
@@ -203,6 +204,7 @@ fn main() {
             commands::audio_missing,
             commands::history_get,
             commands::checkin,
+            commands::nag_dismiss,
             commands::todo_done,
             commands::snooze,
             commands::stats_get,

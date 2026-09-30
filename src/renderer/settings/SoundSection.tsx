@@ -161,6 +161,15 @@ export default function SoundSection({
           />
         </SettingsRow>
         <SettingsRow
+          label="重要提醒追到点"
+          hint="没被点掉的重要提醒每 2 分钟再弹一次，最多 3 次；点完成或忽略立刻停。默认关"
+        >
+          <SettingsSwitch
+            checked={config.importantRepeat}
+            onCheckedChange={(v) => void actions.patch({ importantRepeat: v })}
+          />
+        </SettingsRow>
+        <SettingsRow
           label="系统通知权限"
           hint="弹幕被拦截时靠它兜底。macOS 第一次发送会弹出授权框；没弹或此前拒绝了，可在系统设置里改"
         >

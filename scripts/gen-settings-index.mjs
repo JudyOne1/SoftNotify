@@ -39,6 +39,7 @@ const PAGES = [
 ]
 
 const KEYWORDS = {
+  'sound:重要提醒追到点': '重复提醒 追 不停 直到点击 重要',
   'todos:保留 30 天': '历史 记录 保留期 清理',
   'todos:提前提醒': '提前多久 几分钟 到点',
   'todos:优先级': 'P0 P1 P2 重要',

@@ -482,6 +482,23 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
         }
     }
 
+    // 今天该做的待办：发生时刻落在今晚的那些，勾掉几个算几个
+    let (todos_today, todos_done) = {
+        let day_start = crate::config::start_of_today_ms();
+        let day_end = day_start + 86_400_000;
+        let mut total = 0usize;
+        let mut done = 0usize;
+        for t in &cfg.todos {
+            if t.due_at >= day_start && t.due_at < day_end {
+                total += 1;
+                if t.done_at.is_some() {
+                    done += 1;
+                }
+            }
+        }
+        (total, done)
+    };
+
     json!({
         "status": { "kind": kind, "label": label, "detail": detail, "resumeAt": resume_at },
         "next": next,
@@ -489,7 +506,9 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
             "checkins": state.stats.today_checkin_count(),
             "goalItems": goal_items,
             "goalsCompleted": goals_completed,
-            "focusSessions": state.stats.today_focus_count()
+            "focusSessions": state.stats.today_focus_count(),
+            "todosToday": todos_today,
+            "todosDoneToday": todos_done
         },
         "pomodoro": {
             "active": state.pomodoro.is_active(),

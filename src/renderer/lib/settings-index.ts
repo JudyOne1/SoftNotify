@@ -33,6 +33,7 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '语音音量', leaf: 'sound', keywords: '播报音量' },
   { label: '语音包', leaf: 'sound', keywords: 'TTS' },
   { label: '重要提醒系统通知', leaf: 'sound', keywords: '系统通知 弹窗' },
+  { label: '重要提醒追到点', leaf: 'sound', keywords: '重复提醒 追 不停 直到点击 重要' },
   { label: '系统通知权限', leaf: 'sound', keywords: '权限 授权 允许通知 系统设置' },
   { label: '试听提示音', leaf: 'sound', keywords: '测试 试发 提示音 响一下' },
   { label: '启用安静时段', leaf: 'quiet', keywords: '夜间 免打扰 安静时段' },

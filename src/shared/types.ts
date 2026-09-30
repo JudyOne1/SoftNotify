@@ -139,6 +139,8 @@ export interface Config {
   todos: TodoItem[]
   /** 勾掉的待办保留 30 天，而不是当天结束就清掉 */
   todoKeepHistory: boolean
+  /** 重要提醒没被点就每隔 2 分钟再弹一次，最多 3 次；点完成或忽略立刻停 */
+  importantRepeat: boolean
   /** 已保存的 Profile */
   profiles: Profile[]
   /** 当前激活的 Profile id（手动选的那个） */
@@ -297,6 +299,9 @@ export interface TrayPanelSnapshot {
     goalItems: number
     goalsCompleted: number
     focusSessions: number
+    /** 发生时刻在今天之内的待办，以及其中已勾掉的数量 */
+    todosToday: number
+    todosDoneToday: number
   }
   pomodoro: {
     active: boolean
