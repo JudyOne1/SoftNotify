@@ -15,6 +15,12 @@ const baseConfig: Config = {
     { id: 's1', name: '下班打卡', enabled: true, time: '18:30', weekdays: [1, 2, 3, 4, 5], texts: ['到点了，收拾收拾下班吧'], ignoreQuiet: false, dailyGoal: 1 },
     { id: 's2', name: '该睡觉啦', enabled: true, time: '23:00', weekdays: [], texts: ['放下手机，早点休息'], ignoreQuiet: true, priority: 'high' }
   ],
+  todos: [
+    { id: 't1', name: '接孩子', dueAt: 1790735069775, leadMinutes: 15, priority: 'P0', createdAt: 1790725469775, notified: false },
+    { id: 't2', name: '交周报', dueAt: 1790743469775, leadMinutes: 60, createdAt: 1790725529775, notified: false },
+    { id: 't3', name: '回消息', dueAt: 1790725469775, leadMinutes: 0, createdAt: 1790718269775, doneAt: 1790725469775, notified: true }
+  ],
+  todoKeepHistory: false,
   profiles: [
     { id: 'p1', name: '工作', itemIds: ['r:r1', 'r:r2', 'r:r3', 's:s1'] },
     { id: 'p2', name: '周末', itemIds: ['r:r1', 's:s2'] }
@@ -231,6 +237,12 @@ const mock = {
     })
   },
   checkin: async (): Promise<void> => undefined,
+  todoDone: async (id: string, done: boolean): Promise<void> => {
+    const todo = config.todos.find((item) => item.id === id)
+    if (!todo) return
+    todo.doneAt = done ? Date.now() : undefined
+    emitTrayRefresh()
+  },
   snoozeReminder: async (): Promise<void> => undefined,
   getStats: async (): Promise<StatsSummary> => (q.get('fail') === 'stats' ? Promise.reject(new Error('io')) : stats()),
   getTrayPanelState: async (): Promise<TrayPanelSnapshot> =>

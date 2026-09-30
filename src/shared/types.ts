@@ -72,6 +72,25 @@ export interface ScheduleItem {
  * 项本体只有一份，编辑在提醒分区进行，所有模式共享；
  * 切换模式只换这个过滤器，不改每条提醒自己的 enabled。
  */
+/** 一条待办：事情本身几点发生，提前多久提醒 */
+export interface TodoItem {
+  id: string
+  /** 事情名，最多 20 字 */
+  name: string
+  /** 事情发生的时刻（Unix 毫秒） */
+  dueAt: number
+  /** 提前多少分钟提醒；0 = 到点提醒 */
+  leadMinutes: number
+  /** P0 就是「重要」：弹幕更醒目，可联动系统通知 */
+  priority?: 'P0' | 'P1' | 'P2'
+  /** 创建时刻，用于「按创建时间排序」 */
+  createdAt: number
+  /** 勾掉的时刻；undefined = 还没完成 */
+  doneAt?: number
+  /** 提醒已经发过（重启后不再对着过期的事响） */
+  notified: boolean
+}
+
 export interface Profile {
   id: string
   name: string
@@ -116,6 +135,10 @@ export interface Config {
   reminders: ReminderItem[]
   /** 定时日程计划 */
   schedules: ScheduleItem[]
+  /** 待办：一件事 + 它发生的时刻 + 提前多久提醒 */
+  todos: TodoItem[]
+  /** 勾掉的待办保留 30 天，而不是当天结束就清掉 */
+  todoKeepHistory: boolean
   /** 已保存的 Profile */
   profiles: Profile[]
   /** 当前激活的 Profile id（手动选的那个） */

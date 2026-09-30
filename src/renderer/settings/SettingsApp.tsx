@@ -3,6 +3,7 @@ import { AlarmClock, BellRing, House, Settings2, type LucideIcon } from 'lucide-
 import type { Config, TrayPanelSnapshot, UpdateEvent } from '@shared/types'
 import RemindersSection from './RemindersSection'
 import SchedulesSection from './SchedulesSection'
+import TodosSection from './TodosSection'
 import ProfilesSection from './ProfilesSection'
 import FocusStatusBar from './FocusStatusBar'
 import TodaySection, { type TodayView } from './TodaySection'
@@ -23,7 +24,7 @@ import { statusTone } from '@/lib/status'
 import { describeProfile, toRefs } from '@/lib/profile'
 import { cn } from '@/lib/utils'
 
-type LeafKey = TodayView | 'reminders' | 'schedules' | 'profiles' | 'sound' | 'quiet' | 'danmaku' | 'app'
+type LeafKey = TodayView | 'reminders' | 'schedules' | 'todos' | 'profiles' | 'sound' | 'quiet' | 'danmaku' | 'app'
 
 interface NavLeaf {
   key: LeafKey
@@ -58,6 +59,7 @@ const NAV: NavGroup[] = [
     leaves: [
       { key: 'reminders', label: '间隔提醒', title: '间隔提醒', hint: REMINDERS_HINT },
       { key: 'schedules', label: '定时日程', title: '定时日程', hint: REMINDERS_HINT },
+      { key: 'todos', label: '待办提醒', title: '待办提醒', hint: '给一件事定个时刻，提前多久提醒' },
       { key: 'profiles', label: '模式', title: '模式', hint: REMINDERS_HINT }
     ]
   },
@@ -316,6 +318,15 @@ export default function SettingsApp(): React.JSX.Element {
             schedules={cfg.schedules}
             onChange={(schedules) => void actions.patch({ schedules })}
             onTest={(id) => void actions.testReminder(id)}
+          />
+        )
+      case 'todos':
+        return (
+          <TodosSection
+            todos={cfg.todos}
+            keepHistory={cfg.todoKeepHistory}
+            onChange={(todos) => void actions.patch({ todos })}
+            onKeepHistoryChange={(todoKeepHistory) => void actions.patch({ todoKeepHistory })}
           />
         )
       case 'profiles':

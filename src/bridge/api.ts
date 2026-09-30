@@ -66,6 +66,8 @@ export const api = {
     void emit('overlay:ready', getCurrentWindow().label)
   },
   checkin: (itemId: string): Promise<void> => invoke('checkin', { itemId }),
+  /** 勾掉 / 取消勾掉一条待办 */
+  todoDone: (id: string, done: boolean): Promise<void> => invoke('todo_done', { id, done }),
   snoozeReminder: (itemId: string): Promise<void> => invoke('snooze', { itemId }),
   getStats: (): Promise<StatsSummary> => invoke('stats_get'),
   getTrayPanelState: (): Promise<TrayPanelSnapshot> => invoke('tray_panel_state'),

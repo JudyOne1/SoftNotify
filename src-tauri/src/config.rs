@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 pub const MAX_REMINDERS: usize = 20;
 pub const MAX_SCHEDULES: usize = 20;
 pub const MAX_PROFILES: usize = 10;
+pub const MAX_TODOS: usize = 60;
 pub const MAX_PROFILE_RULES: usize = 8;
 
 const SOUND_PRESETS: &[&str] = &[
@@ -188,6 +189,33 @@ pub struct ScheduleItem {
     pub ignore_quiet: bool,
 }
 
+/// 一条待办：一件事 + 它发生的时间 + 提前多久提醒
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct TodoItem {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default = "default_name")]
+    pub name: String,
+    /// 事情本身发生在什么时候（Unix 毫秒）
+    #[serde(default)]
+    pub due_at: i64,
+    /// 提前多少分钟提醒；0 = 到点提醒
+    #[serde(default)]
+    pub lead_minutes: u32,
+    /// P0 / P1 / P2。P0 就是现有「重要提醒」的三档写法，其余两档不发系统通知。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub priority: Option<String>,
+    #[serde(default)]
+    pub created_at: i64,
+    /// 勾掉的时间；None = 还没完成
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub done_at: Option<i64>,
+    /// 提醒已经发过。重启时靠它决定要不要对着过期的待办再响一次。
+    #[serde(default)]
+    pub notified: bool,
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Profile {
@@ -261,6 +289,11 @@ pub struct Config {
     pub reminders: Vec<ReminderItem>,
     #[serde(default)]
     pub schedules: Vec<ScheduleItem>,
+    #[serde(default)]
+    pub todos: Vec<TodoItem>,
+    /// 勾掉的待办保留 30 天，而不是当天结束就清掉
+    #[serde(default)]
+    pub todo_keep_history: bool,
     #[serde(default)]
     pub profiles: Vec<Profile>,
     #[serde(default)]
@@ -470,6 +503,34 @@ impl Config {
                 }
             }
         }
+        // 待办：没勾掉的永远留着（过期由界面标出来，不静默删用户没做的事）；
+        // 勾掉的按「保留 30 天」开关决定留多久。
+        self.todos.truncate(MAX_TODOS);
+        let now_ms = chrono::Local::now().timestamp_millis();
+        let keep_done_since = if self.todo_keep_history {
+            now_ms - 30 * 86_400_000
+        } else {
+            start_of_today_ms()
+        };
+        self.todos.retain(|t| t.due_at > 0 && t.done_at.map_or(true, |at| at >= keep_done_since));
+        for t in &mut self.todos {
+            if t.id.is_empty() || seen.contains(&t.id) {
+                t.id = unique_id(&mut seen);
+            } else {
+                seen.insert(t.id.clone());
+            }
+            t.name = t.name.trim().chars().take(20).collect();
+            if t.name.is_empty() {
+                t.name = "待办".into();
+            }
+            t.lead_minutes = t.lead_minutes.min(1440);
+            if !matches!(t.priority.as_deref(), Some("P0") | Some("P1") | Some("P2")) {
+                t.priority = None;
+            }
+            if t.created_at == 0 {
+                t.created_at = now_ms;
+            }
+        }
         self.profiles.truncate(MAX_PROFILES);
         for p in &mut self.profiles {
             if p.id.is_empty() {
@@ -586,6 +647,9 @@ impl Config {
         if let Some(s) = self.schedules.iter().find(|s| s.id == item_id) {
             return Some(ItemRef::Schedule(s));
         }
+        if let Some(t) = self.todos.iter().find(|t| t.id == item_id) {
+            return Some(ItemRef::Todo(t));
+        }
         None
     }
 }
@@ -593,6 +657,7 @@ impl Config {
 pub enum ItemRef<'a> {
     Reminder(&'a ReminderItem),
     Schedule(&'a ScheduleItem),
+    Todo(&'a TodoItem),
 }
 
 impl ItemRef<'_> {
@@ -623,12 +688,37 @@ impl ItemRef<'_> {
                 s.voice_clip.as_deref(),
                 false,
             ),
+            // 待办的文案是算出来的（见 danmaku_text），这里只把 P0 折进现有「重要」语义
+            ItemRef::Todo(t) => (
+                &[],
+                None,
+                (t.priority.as_deref() == Some("P0")).then_some("high"),
+                None,
+                None,
+                false,
+            ),
+        }
+    }
+
+    /** 待办的弹幕文案不是文本池里挑的，是按提前量算的一句人话 */
+    pub fn danmaku_text(&self, now: i64) -> Option<String> {
+        match self {
+            ItemRef::Todo(t) => {
+                let left = (t.due_at - now) / 60_000;
+                Some(if t.lead_minutes == 0 || left <= 0 {
+                    format!("「{}」时间到了", t.name)
+                } else {
+                    format!("「{}」还有 {} 分钟", t.name, t.lead_minutes)
+                })
+            }
+            _ => None,
         }
     }
     pub fn name(&self) -> &str {
         match self {
             ItemRef::Reminder(r) => &r.name,
             ItemRef::Schedule(s) => &s.name,
+            ItemRef::Todo(t) => &t.name,
         }
     }
     pub fn ignore_quiet(&self) -> bool {
@@ -638,14 +728,30 @@ impl ItemRef<'_> {
         match self {
             ItemRef::Reminder(r) => r.system_notify,
             ItemRef::Schedule(s) => s.system_notify,
+            // P0 走「重要提醒系统通知」那条全局规则
+            ItemRef::Todo(_) => false,
         }
     }
     pub fn daily_goal(&self) -> Option<u32> {
         match self {
             ItemRef::Reminder(r) => r.daily_goal,
             ItemRef::Schedule(s) => s.daily_goal,
+            ItemRef::Todo(_) => None,
         }
     }
+
+    pub fn is_todo(&self) -> bool {
+        matches!(self, ItemRef::Todo(_))
+    }
+}
+
+fn start_of_today_ms() -> i64 {
+    chrono::Local::now()
+        .date_naive()
+        .and_hms_opt(0, 0, 0)
+        .and_then(|midnight| midnight.and_local_timezone(chrono::Local).single())
+        .map(|t| t.timestamp_millis())
+        .unwrap_or(0)
 }
 
 fn unique_id(seen: &mut std::collections::HashSet<String>) -> String {
@@ -820,11 +926,105 @@ impl Store {
 
 #[cfg(test)]
 mod tests {
-    use super::Config;
+    use super::{Config, ItemRef};
+
+    /** 待办的清洗：非法档位丢掉、提前量封顶、名字兜底 */
+    #[test]
+    fn todo_fields_get_cleaned() {
+        let mut config: Config = serde_json::from_value(serde_json::json!({
+            "todos": [
+                { "name": "  开会  ", "dueAt": 1_800_000_000_000i64, "leadMinutes": 99_999, "priority": "P7" },
+                { "name": "", "dueAt": 0 }
+            ]
+        }))
+        .unwrap();
+        config.normalize();
+        assert_eq!(config.todos.len(), 1, "dueAt=0 的待办没有意义，直接丢掉");
+        let todo = &config.todos[0];
+        assert_eq!(todo.name, "开会");
+        assert_eq!(todo.lead_minutes, 1440, "提前量封顶在一天");
+        assert_eq!(todo.priority, None, "P7 不在 P0/P1/P2 里，不认");
+        assert!(!todo.id.is_empty());
+        assert!(todo.created_at > 0, "创建时间补上，排序要用");
+    }
+
+    /** 勾掉的待办：默认只留当天，开了保留开关才留 30 天 */
+    #[test]
+    fn completed_todos_follow_the_retention_option() {
+        let day = 86_400_000;
+        let now = chrono::Local::now().timestamp_millis();
+        let build = || -> Config {
+            serde_json::from_value(serde_json::json!({
+            "todos": [
+                { "id": "a", "name": "刚勾掉的", "dueAt": now, "doneAt": now - 2 * day },
+                { "id": "b", "name": "没勾掉的", "dueAt": now - 90 * day }
+            ]
+            }))
+            .unwrap()
+        };
+
+        // 保留期是清洗时就剪掉的，所以两种设置要各拿一份新数据
+        let mut today_only = build();
+        today_only.normalize();
+        assert_eq!(today_only.todos.len(), 1, "默认只留当天：2 天前勾掉的该走");
+        assert_eq!(today_only.todos[0].id, "b", "没做完的永远留着，过期由界面标出来");
+
+        let mut kept = build();
+        kept.todo_keep_history = true;
+        kept.normalize();
+        assert_eq!(kept.todos.len(), 2, "保留 30 天的开关打开后，2 天前的还在");
+    }
+
+    /** P0 折进现有的「重要提醒」语义，弹幕尺寸与系统通知都复用那条路 */
+    #[test]
+    fn p0_is_the_existing_high_priority() {
+        let mut config: Config = serde_json::from_value(serde_json::json!({
+            "todos": [
+                { "id": "p0", "name": "接孩子", "dueAt": 1, "priority": "P0" },
+                { "id": "p2", "name": "回消息", "dueAt": 2, "priority": "P2" }
+            ]
+        }))
+        .unwrap();
+        config.normalize();
+        let urgent = config.find_item("p0").unwrap();
+        let (_, _, high, _, _, _) = urgent.texts();
+        assert_eq!(high, Some("high"));
+        let minor = config.find_item("p2").unwrap();
+        let (_, _, plain, _, _, _) = minor.texts();
+        assert_eq!(plain, None);
+        assert!(matches!(config.find_item("p0"), Some(ItemRef::Todo(_))));
+    }
+
+    /** 待办的弹幕文案是算出来的 */
+    #[test]
+    fn todo_danmaku_text_names_the_lead() {
+        let mut config: Config = serde_json::from_value(serde_json::json!({
+            "todos": [
+                { "id": "m", "name": "开会", "dueAt": 1_000_000, "leadMinutes": 15 },
+                { "id": "z", "name": "吃药", "dueAt": 1_000_000 }
+            ]
+        }))
+        .unwrap();
+        config.normalize();
+        let lead = config.find_item("m").unwrap();
+        assert_eq!(
+            lead.danmaku_text(900_000).unwrap(),
+            "「开会」还有 15 分钟"
+        );
+        let on_time = config.find_item("z").unwrap();
+        assert_eq!(
+            on_time.danmaku_text(1_000_000).unwrap(),
+            "「吃药」时间到了"
+        );
+        let late = config.find_item("m").unwrap();
+        assert!(
+            late.danmaku_text(1_100_000).unwrap().contains("时间到了"),
+            "已经过了点就不该再说「还有几分钟」"
+        );
+    }
 
     #[test]
-    fn requires_explicit_autostart_confirmation() {
-        let mut config: Config = serde_json::from_value(serde_json::json!({
+    fn requires_explicit_autostart_confirmation() {        let mut config: Config = serde_json::from_value(serde_json::json!({
             "autostart": true
         }))
         .unwrap();

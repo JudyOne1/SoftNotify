@@ -19,6 +19,7 @@ const SOURCES = [
   ['src/renderer/settings/AppSection.tsx', 'app', false],
   ['src/renderer/settings/RemindersSection.tsx', 'reminders', true],
   ['src/renderer/settings/SchedulesSection.tsx', 'schedules', true],
+  ['src/renderer/settings/TodosSection.tsx', 'todos', true],
   ['src/renderer/settings/ProfilesSection.tsx', 'profiles', true]
 ]
 
@@ -29,6 +30,7 @@ const PAGES = [
   ['历史', 'history', '记录 日志'],
   ['间隔提醒', 'reminders', '周期 每几分钟'],
   ['定时日程', 'schedules', '每天 几点 重复'],
+  ['待办提醒', 'todos', '待办 事项 提前 多久 优先级'],
   ['模式', 'profiles', '场景 组合 切换'],
   ['通知与声音', 'sound', '声音 提示音 语音'],
   ['免打扰', 'quiet', '安静时段 会议 全屏'],
@@ -37,6 +39,11 @@ const PAGES = [
 ]
 
 const KEYWORDS = {
+  'todos:保留 30 天': '历史 记录 保留期 清理',
+  'todos:提前提醒': '提前多久 几分钟 到点',
+  'todos:优先级': 'P0 P1 P2 重要',
+  'todos:已完成': '勾掉 完成 做完',
+  'todos:已提醒': '响过 重复提醒',
   'sound:音量': '声音大小 响度',
   'sound:语音音量': '播报音量',
   'sound:声音提醒': '静音 关闭声音',

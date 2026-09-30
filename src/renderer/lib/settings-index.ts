@@ -18,6 +18,7 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '历史', leaf: 'history', keywords: '记录 日志' },
   { label: '间隔提醒', leaf: 'reminders', keywords: '周期 每几分钟' },
   { label: '定时日程', leaf: 'schedules', keywords: '每天 几点 重复' },
+  { label: '待办提醒', leaf: 'todos', keywords: '待办 事项 提前 多久 优先级' },
   { label: '模式', leaf: 'profiles', keywords: '场景 组合 切换' },
   { label: '通知与声音', leaf: 'sound', keywords: '声音 提示音 语音' },
   { label: '免打扰', leaf: 'quiet', keywords: '安静时段 会议 全屏' },
@@ -77,6 +78,11 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '语音内容', leaf: 'schedules', inEditor: true, keywords: '语音 播报 TTS' },
   { label: '忽略安静时段', leaf: 'schedules', inEditor: true, keywords: '免打扰 睡前' },
   { label: '系统通知', leaf: 'schedules', inEditor: true, keywords: '系统通知 弹窗 权限' },
+  { label: '保留 30 天', leaf: 'todos', inEditor: true, keywords: '历史 记录 保留期 清理' },
+  { label: '提前提醒', leaf: 'todos', inEditor: true, keywords: '提前多久 几分钟 到点' },
+  { label: '优先级', leaf: 'todos', inEditor: true, keywords: 'P0 P1 P2 重要' },
+  { label: '已完成', leaf: 'todos', inEditor: true, keywords: '勾掉 完成 做完' },
+  { label: '已提醒', leaf: 'todos', inEditor: true, keywords: '响过 重复提醒' },
 ]
 
 /** leaf → 所属页面标题，搜索结果里标出「在哪个页面」 */
@@ -86,6 +92,7 @@ export const LEAF_PAGE: Record<string, string> = {
   history: '历史',
   reminders: '间隔提醒',
   schedules: '定时日程',
+  todos: '待办提醒',
   profiles: '模式',
   sound: '通知与声音',
   quiet: '免打扰',

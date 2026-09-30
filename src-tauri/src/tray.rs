@@ -75,6 +75,7 @@ fn status_text(cfg: &Config, state: &State<AppState>) -> String {
             let id = key
                 .strip_prefix("r:")
                 .or_else(|| key.strip_prefix("s:"))
+                .or_else(|| key.strip_prefix("t:"))
                 .unwrap_or(key);
             let name = cfg
                 .find_item(id)
@@ -445,7 +446,11 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
                     "id": id,
                     "name": item.name(),
                     "at": at,
-                    "kind": if prefix == "s" { "schedule" } else { "interval" }
+                    "kind": match prefix {
+                        "s" => "schedule",
+                        "t" => "todo",
+                        _ => "interval"
+                    }
                 }))
             })
     };

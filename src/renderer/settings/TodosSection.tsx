@@ -1,0 +1,368 @@
+import { useMemo, useState } from 'react'
+import { BellOff, Pencil, ListChecks } from 'lucide-react'
+import type { TodoItem } from '@shared/types'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Disclosure } from '@/components/disclosure'
+import { DragStepper } from '@/components/drag-stepper'
+import { EditorRow, EditorSection, EditorSheet, Field } from '@/components/editor-sheet'
+import { DatePicker } from '@/components/date-picker'
+import { TimeField } from '@/components/time-picker'
+import { SettingsSwitch } from '@/components/settings-switch'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Segmented } from '@/components/ui/segmented'
+import { SettingsRow } from './SettingsGroup'
+import { cn } from '@/lib/utils'
+import { newId } from './util'
+
+const DAY_MS = 86_400_000
+
+const pad = (n: number): string => String(n).padStart(2, '0')
+
+/** 拆成一个时刻的「哪天」与「几点几分」，界面上分两个控件 */
+function partsOf(ms: number): { date: string; time: string } {
+  const d = new Date(ms)
+  return {
+    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`
+  }
+}
+
+function mergeParts(date: string, time: string): number {
+  const [y, m, d] = date.split('-').map(Number)
+  const [hh, mm] = time.split(':').map(Number)
+  return new Date(y || 1970, (m || 1) - 1, d || 1, hh || 0, mm || 0).getTime()
+}
+
+/** 事情时刻的说法：今天/明天/后天用中文，再远就写日期 */
+function describeDue(ms: number, now: number): string {
+  const day = new Date(ms)
+  const offset = Math.round(
+    (new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime()
+      - new Date(new Date(now).getFullYear(), new Date(now).getMonth(), new Date(now).getDate()).getTime()) / DAY_MS
+  )
+  const clock = `${pad(day.getHours())}:${pad(day.getMinutes())}`
+  if (offset === 0) return `今天 ${clock}`
+  if (offset === 1) return `明天 ${clock}`
+  if (offset === 2) return `后天 ${clock}`
+  return `${day.getMonth() + 1}月${day.getDate()}日 ${clock}`
+}
+
+const GRADES = [
+  { value: 'P0', label: 'P0' },
+  { value: 'P1', label: 'P1' },
+  { value: 'P2', label: 'P2' }
+] as const
+
+const GRADE_HINT: Record<string, string> = {
+  P0: '重要：弹幕更醒目，并按全局规则联动系统通知',
+  P1: '普通：只飘弹幕',
+  P2: '不着急：只飘弹幕'
+}
+
+const LEADS = [
+  { value: '0', label: '到点' },
+  { value: '5', label: '5 分' },
+  { value: '15', label: '15 分' },
+  { value: '30', label: '30 分' },
+  { value: '60', label: '1 时' }
+] as const
+
+interface Props {
+  todos: TodoItem[]
+  keepHistory: boolean
+  onChange: (next: TodoItem[]) => void
+  onKeepHistoryChange: (next: boolean) => void
+}
+
+export default function TodosSection({ todos, keepHistory, onChange, onKeepHistoryChange }: Props): React.JSX.Element {
+  const [sort, setSort] = useState<'created' | 'priority'>('created')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const now = Date.now()
+
+  const open = useMemo(
+    () =>
+      todos
+        .filter((todo) => !todo.doneAt)
+        .sort((a, b) =>
+          sort === 'priority'
+            ? (a.priority ?? 'P1').localeCompare(b.priority ?? 'P1') || a.dueAt - b.dueAt
+            : b.createdAt - a.createdAt
+        ),
+    [todos, sort]
+  )
+  const done = useMemo(() => todos.filter((todo) => !!todo.doneAt), [todos])
+  const selected = todos.find((todo) => todo.id === selectedId)
+
+  function update(id: string, patch: Partial<TodoItem>): void {
+    onChange(todos.map((todo) => (todo.id === id ? { ...todo, ...patch } : todo)))
+  }
+
+  function add(): void {
+    // 新待办默认落在「下一个整点」，提前 15 分钟提醒：填名字就能用，不用先挑时间
+    const next = new Date()
+    next.setMinutes(0, 0, 0)
+    next.setHours(next.getHours() + 1)
+    const todo: TodoItem = {
+      id: newId(),
+      name: '新待办',
+      dueAt: next.getTime(),
+      leadMinutes: 15,
+      priority: 'P1',
+      createdAt: Date.now(),
+      notified: false
+    }
+    onChange([todo, ...todos])
+    setSelectedId(todo.id)
+  }
+
+  return (
+    <>
+      <div className="mb-3 flex items-center gap-2">
+        <Button size="sm" onClick={add}>
+          添加待办
+        </Button>
+        {todos.length > 1 && (
+          <Segmented
+            label="排序方式"
+            className="ml-auto w-40"
+            value={sort}
+            onChange={setSort}
+            options={[
+              { value: 'created', label: '创建时间' },
+              { value: 'priority', label: '优先级' }
+            ]}
+          />
+        )}
+      </div>
+
+      {todos.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-border px-5 py-10 text-center">
+          <ListChecks className="mx-auto size-5 text-muted-foreground" />
+          <p className="mt-2 text-sm font-medium">还没有待办</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            比如有个 12 点的会，设成提前 15 分钟提醒；勾掉就安静
+          </p>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+          {open.map((item, index) => (
+            <Disclosure key={item.id} open>
+              <TodoRow
+                item={item}
+                now={now}
+                divided={index > 0}
+                onChange={(patch) => update(item.id, patch)}
+                onEdit={() => setSelectedId(item.id)}
+              />
+            </Disclosure>
+          ))}
+          {done.map((item, index) => (
+            <Disclosure key={item.id} open>
+              <TodoRow
+                item={item}
+                now={now}
+                divided={open.length > 0 || index > 0}
+                onChange={(patch) => update(item.id, patch)}
+                onEdit={() => setSelectedId(item.id)}
+              />
+            </Disclosure>
+          ))}
+        </div>
+      )}
+
+      <section className="mt-3 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+        <SettingsRow
+          label="保留 30 天"
+          hint="勾掉的待办保留 30 天可以回看；关掉则当天结束就清掉。没勾掉的永远留着。"
+        >
+          <SettingsSwitch checked={keepHistory} onCheckedChange={onKeepHistoryChange} />
+        </SettingsRow>
+      </section>
+
+      {selected && (
+        <TodoEditor
+          key={selected.id}
+          item={selected}
+          onChange={(patch) => update(selected.id, patch)}
+          onClose={() => setSelectedId(null)}
+          onDelete={() => {
+            onChange(todos.filter((todo) => todo.id !== selected.id))
+            setSelectedId(null)
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+function TodoRow({ item, now, divided, onChange, onEdit }: {
+  item: TodoItem
+  now: number
+  divided: boolean
+  onChange: (patch: Partial<TodoItem>) => void
+  onEdit: () => void
+}): React.JSX.Element {
+  const finished = !!item.doneAt
+  const grade = item.priority ?? 'P1'
+  const overdue = !finished && item.dueAt < now
+  const minutesLeft = Math.round((item.dueAt - now) / 60_000)
+
+  return (
+    <div
+      data-done={finished}
+      className={cn(
+        'flex items-center gap-2.5 px-4 py-2.5 text-sm transition-colors',
+        divided && 'border-t border-border',
+        finished && 'opacity-70'
+      )}
+    >
+      <Checkbox
+        checked={finished}
+        aria-label={finished ? `取消完成「${item.name}」` : `完成「${item.name}」`}
+        onCheckedChange={(value) => onChange({ doneAt: value ? Date.now() : undefined })}
+      />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className={cn('todo-label truncate', finished ? 'text-muted-foreground' : 'font-medium')}>
+            {item.name}
+          </span>
+          {grade !== 'P1' && (
+            <span
+              className={cn(
+                'flex-none rounded-sm px-1 text-micro font-semibold',
+                grade === 'P0' ? 'bg-warning/15 text-warning' : 'bg-muted text-muted-foreground'
+              )}
+            >
+              {grade}
+            </span>
+          )}
+        </span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">
+          {finished
+            ? `已于 ${describeDue(item.doneAt ?? now, now)} 勾掉`
+            : `${describeDue(item.dueAt, now)} · 提前 ${item.leadMinutes || '0'} 分`}
+          {!finished && overdue && <span className="ml-1.5 text-warning">已过期</span>}
+          {!finished && !overdue && minutesLeft <= 60 && (
+            <span className="ml-1.5">{minutesLeft <= 0 ? '到点了' : `还剩 ${minutesLeft} 分`}</span>
+          )}
+        </span>
+      </span>
+      {!finished && item.notified && <BellOff className="size-3.5 flex-none text-muted-foreground" aria-label="已提醒过" />}
+      <Button variant="ghost" size="icon" aria-label={`编辑「${item.name}」`} onClick={onEdit}>
+        <Pencil />
+      </Button>
+    </div>
+  )
+}
+
+function TodoEditor({ item, onChange, onClose, onDelete }: {
+  item: TodoItem
+  onChange: (patch: Partial<TodoItem>) => void
+  onClose: () => void
+  onDelete: () => void
+}): React.JSX.Element {
+  const [name, setName] = useState(item.name)
+  const [customLead, setCustomLead] = useState(!LEADS.some((lead) => Number(lead.value) === item.leadMinutes))
+  const [armed, setArmed] = useState(false)
+
+  // 时刻一改就回写（与轮盘「滚动即保存」同一节奏），不留在草稿里等失焦
+  const { date, time } = partsOf(item.dueAt)
+  const commitDue = (next: { date?: string; time?: string }): void =>
+    onChange({ dueAt: mergeParts(next.date ?? date, next.time ?? time), notified: false })
+  const grade = item.priority ?? 'P1'
+
+  return (
+    <EditorSheet
+      open
+      title={item.name || '待办'}
+      description="一件事、它几点发生、提前多久提醒"
+      onClose={onClose}
+      deletion={{
+        label: '删除这条待办',
+        confirmText: '删除后不再提醒，这条记录也会消失。',
+        armed,
+        onArm: setArmed,
+        onConfirm: onDelete
+      }}
+    >
+      <EditorSection title="事情">
+        <Field label="名称" hint="最多 20 字">
+          <Input
+            value={name}
+            maxLength={20}
+            placeholder="例如：接孩子"
+            onChange={(event) => setName(event.target.value)}
+            onBlur={() => onChange({ name: name.trim() || '待办' })}
+          />
+        </Field>
+        <Field label="发生时刻" hint="事情本身几点开始">
+          <div className="flex flex-wrap items-center gap-2">
+            <DatePicker value={date} onChange={(next) => commitDue({ date: next })} label="发生日期" />
+            <TimeField value={time} onChange={(next) => commitDue({ time: next })} />
+          </div>
+        </Field>
+      </EditorSection>
+
+      <EditorSection title="提醒" hint="弹幕文案按这两项自动算，例如「接孩子」还有 15 分钟">
+        <EditorRow label="提前提醒">
+          <Segmented
+            label="提前提醒"
+            value={customLead ? 'custom' : String(item.leadMinutes)}
+            onChange={(value) => {
+              if (value === 'custom') {
+                setCustomLead(true)
+                return
+              }
+              setCustomLead(false)
+              onChange({ leadMinutes: Number(value), notified: false })
+            }}
+            options={[...LEADS.map((lead) => ({ value: lead.value, label: lead.label })), { value: 'custom', label: '自定义' }]}
+          />
+        </EditorRow>
+        {customLead && (
+          <Field label="提前多少分钟" hint="0 到 1440 分钟，按住 −/＋ 横扫可快速改">
+            <DragStepper
+              label="提前分钟"
+              allowEmpty={false}
+              value={item.leadMinutes}
+              min={0}
+              max={1440}
+              onChange={(value) => onChange({ leadMinutes: value ?? 0, notified: false })}
+            />
+          </Field>
+        )}
+        <EditorRow label="优先级" hint={GRADE_HINT[grade]}>
+          <Segmented
+            label="优先级"
+            value={grade}
+            onChange={(value) => onChange({ priority: value as typeof grade })}
+            options={GRADES}
+          />
+        </EditorRow>
+      </EditorSection>
+
+      <EditorSection title="状态">
+        <EditorRow label="已完成" hint="勾掉后按「保留 30 天」的设置决定留多久">
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">
+              {item.doneAt ? `已勾掉 · ${describeDue(item.doneAt, Date.now())}` : '还没完成'}
+            </span>
+            <Button
+              variant={item.doneAt ? 'secondary' : 'default'}
+              size="sm"
+              onClick={() => onChange({ doneAt: item.doneAt ? undefined : Date.now() })}
+            >
+              {item.doneAt ? '取消完成' : '标记完成'}
+            </Button>
+          </div>
+        </EditorRow>
+        {item.notified && (
+          <EditorRow label="已提醒" hint="想再听一次，把提前提醒改一下就会重新排">
+            <span className="text-xs text-muted-foreground">这条已经响过一次了</span>
+          </EditorRow>
+        )}
+      </EditorSection>
+    </EditorSheet>
+  )
+}

@@ -91,7 +91,27 @@ pub fn remind_next(state: State<AppState>, item_id: String) -> Option<i64> {
     mirror
         .get(&format!("r:{item_id}"))
         .or_else(|| mirror.get(&format!("s:{item_id}")))
+        .or_else(|| mirror.get(&format!("t:{item_id}")))
         .copied()
+}
+
+/// 勾掉 / 取消勾掉一条待办。走配置变更那条统一收尾：调度器会把它摘下来，
+/// 托盘与「下一个」也会一起重算。
+#[tauri::command]
+pub fn todo_done(app: AppHandle, state: State<AppState>, id: String, done: bool) {
+    {
+        let mut store = state.store.lock().unwrap();
+        if let Some(t) = store.config.todos.iter_mut().find(|t| t.id == id) {
+            t.done_at = if done {
+                Some(chrono::Local::now().timestamp_millis())
+            } else {
+                None
+            };
+            store.save();
+        }
+    }
+    drop(state);
+    crate::apply_config_change(&app);
 }
 
 #[tauri::command]

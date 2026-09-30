@@ -6,18 +6,20 @@ use std::time::Duration;
 use chrono::Local;
 use tauri::AppHandle;
 
-use crate::config::{ReminderItem, ScheduleItem};
+use crate::config::{ReminderItem, ScheduleItem, TodoItem};
 use crate::schedule::{apply_jitter, compute_anchored_next, compute_schedule_at};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Source {
     Reminder,
     Schedule,
+    Todo,
 }
 
 pub struct SyncData {
     pub reminders: Vec<ReminderItem>,
     pub schedules: Vec<ScheduleItem>,
+    pub todos: Vec<TodoItem>,
 }
 
 pub enum Cmd {
@@ -125,6 +127,17 @@ impl State {
             }
         }
 
+        for t in &data.todos {
+            // 勾掉的、已经响过的都不排；触发点 = 事情时刻 - 提前量
+            if t.done_at.is_some() || t.notified {
+                continue;
+            }
+            desired.insert(
+                format!("t:{}", t.id),
+                format!("{}|{}", t.due_at, t.lead_minutes),
+            );
+        }
+
         self.next_at
             .retain(|k, _| desired.get(k) == self.sigs.get(k));
         self.sigs = desired.clone();
@@ -172,6 +185,20 @@ impl State {
                 self.next_at.insert(key, at);
             }
         }
+        for t in &data.todos {
+            if t.done_at.is_some() || t.notified {
+                continue;
+            }
+            let key = format!("t:{}", t.id);
+            if self.next_at.contains_key(&key) {
+                continue;
+            }
+            let at = t.due_at - t.lead_minutes as i64 * 60_000;
+            // 已经过去的待办不再补响：那是界面该标「已过期」，不是该吵一次
+            if at > now {
+                self.next_at.insert(key, at);
+            }
+        }
     }
 
     fn earliest(&self) -> Option<i64> {
@@ -213,6 +240,11 @@ impl State {
                 }
             }
             Some((Source::Schedule, id.to_string(), fired_at - prev_planned))
+        } else if let Some(id) = key.strip_prefix("t:") {
+            let prev_planned = self.next_at.get(key).copied().unwrap_or(fired_at);
+            // 一次性：排过就摘掉，重复触发交给「追提醒」那条规则，不靠调度器
+            self.next_at.remove(key);
+            Some((Source::Todo, id.to_string(), fired_at - prev_planned))
         } else {
             None
         }

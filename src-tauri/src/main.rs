@@ -29,12 +29,13 @@ use state::AppState;
 /// 因为定时切换是软件自己按表做的，广播出去会让主窗口以为别的窗口改过设置。
 pub fn resync_reminders(app: &tauri::AppHandle) {
     let state: State<AppState> = app.state();
-    let (cfg, reminders, schedules) = {
+    let (cfg, reminders, schedules, todos) = {
         let st = state.store.lock().unwrap();
         (
             st.config.clone(),
             st.config.reminders.clone(),
             st.config.schedules.clone(),
+            st.config.todos.clone(),
         )
     };
     let now = chrono::Local::now();
@@ -48,7 +49,7 @@ pub fn resync_reminders(app: &tauri::AppHandle) {
             .into_iter()
             .filter(|s| cfg.item_in_effect(&format!("s:{}", s.id), s.enabled, now))
             .collect();
-        s.sync(scheduler::SyncData { reminders, schedules });
+        s.sync(scheduler::SyncData { reminders, schedules, todos });
         s.set_missed_policy(&cfg.missed_policy);
     }
     drop(state);
@@ -202,6 +203,7 @@ fn main() {
             commands::audio_missing,
             commands::history_get,
             commands::checkin,
+            commands::todo_done,
             commands::snooze,
             commands::stats_get,
             commands::tray_panel_state,
@@ -287,6 +289,19 @@ fn main() {
                 state.next_mirror.clone(),
                 move |source, id| {
                     remind::remind_by_id(&fire_app, id, false);
+                    // 待办响过一次就记账：重启时不该对着过期的事再响一遍
+                    if source == Source::Todo {
+                        let st: State<AppState> = fire_app.state();
+                        {
+                            let mut store = st.store.lock().unwrap();
+                            if let Some(t) = store.config.todos.iter_mut().find(|t| t.id == id) {
+                                t.notified = true;
+                            }
+                            store.save();
+                        }
+                        drop(st);
+                        crate::apply_config_change(&fire_app);
+                    }
                     // 一次性日程触发后自动停用
                     if source == Source::Schedule {
                         let st: State<AppState> = fire_app.state();

@@ -127,12 +127,17 @@ pub fn remind(
     let (ignore_quiet, high, strict, voice_choice, per_item_notify) = match cfg.find_item(item_id) {
         Some(item) => {
             let (texts, night_texts, priority, preset, voice_clip, strict) = item.texts();
-            payload.text = pick_text(texts, night_texts, now);
+            // 待办的文案是算出来的一句人话，其余来源从文本池里随机挑
+            payload.text = item
+                .danmaku_text(now.timestamp_millis())
+                .unwrap_or_else(|| pick_text(texts, night_texts, now));
             payload.name = Some(item.name().to_string());
             payload.priority = priority.map(|s| s.to_string());
             payload.sound_preset = preset.map(|s| s.to_string());
             payload.daily_goal = item.daily_goal().filter(|goal| *goal > 0);
-            payload.today_count = Some(state.stats.today_count_for(item_id));
+            if !item.is_todo() {
+                payload.today_count = Some(state.stats.today_count_for(item_id));
+            }
             (
                 item.ignore_quiet(),
                 priority == Some("high"),
@@ -303,23 +308,23 @@ mod tests {
 /// 按 id 提醒（托盘「立即提醒」），自动识别来源
 pub fn remind_by_id(app: &AppHandle, item_id: &str, manual: bool) -> usize {
     let state: State<AppState> = app.state();
-    let is_reminder = state
-        .store
-        .lock()
-        .unwrap()
-        .config
-        .reminders
-        .iter()
-        .any(|r| r.id == item_id);
-    remind(
-        app,
-        if is_reminder {
-            Source::Reminder
-        } else {
-            Source::Schedule
-        },
-        item_id,
-        manual,
-        0,
-    )
+    let source = match state.store.lock().unwrap().config.find_item(item_id) {
+        Some(item) if item.is_todo() => Source::Todo,
+        _ => {
+            let is_reminder = state
+                .store
+                .lock()
+                .unwrap()
+                .config
+                .reminders
+                .iter()
+                .any(|r| r.id == item_id);
+            if is_reminder {
+                Source::Reminder
+            } else {
+                Source::Schedule
+            }
+        }
+    };
+    remind(app, source, item_id, manual, 0)
 }
