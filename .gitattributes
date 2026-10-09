@@ -1,0 +1,4 @@
+# 仓库内容统一用 LF，且显式声明而不是依赖各机的 core.autocrlf。
+# 之前没有本文件，Windows 上 autocrlf=true 会把工作区铺成 CRLF，而索引里是 LF，
+# 于是 gen-settings-index 之类按字节比较生成物的检查在 Windows 上必然误报"已过期"。
+* text=auto eol=lf
