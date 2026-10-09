@@ -13,7 +13,7 @@ export default defineConfig({
     }
   },
   server: {
-    port: 5174,
+    port: 5173,
     strictPort: true,
     // cargo 编译时锁定的文件会让 chokidar 报 EBUSY
     watch: { ignored: ['**/src-tauri/**', '**/node_modules/**'] }
