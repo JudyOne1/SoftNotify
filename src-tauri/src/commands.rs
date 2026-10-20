@@ -312,6 +312,103 @@ pub fn open_main_window(app: AppHandle, section: String) {
     });
 }
 
+/// 导出完整配置（提醒、日程、待办、模式、偏好）；统计/历史不包含在内
+#[tauri::command]
+pub fn config_export(app: AppHandle, state: State<AppState>) -> Value {
+    use tauri_plugin_dialog::DialogExt;
+    let cfg = state.store.lock().unwrap().config.clone();
+    let payload = json!({
+        "kind": "softnotify-config",
+        "version": 1,
+        "config": cfg
+    });
+    let data = serde_json::to_string_pretty(&payload).unwrap_or_default();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let default = format!("softnotify-config-{}.json", chrono::Local::now().format("%Y-%m-%d"));
+    app.dialog()
+        .file()
+        .set_title("导出配置")
+        .set_file_name(default)
+        .add_filter("JSON", &["json"])
+        .save_file(move |path| {
+            let outcome: &'static str = match path {
+                Some(p) => match p.into_path() {
+                    Ok(fp) => {
+                        if std::fs::write(fp, data).is_ok() { "ok" } else { "failed" }
+                    }
+                    Err(_) => "failed",
+                },
+                None => "canceled",
+            };
+            let _ = tx.send(outcome);
+        });
+    match rx.recv_timeout(std::time::Duration::from_secs(60)) {
+        Ok("ok") => json!({ "canceled": false }),
+        Ok("failed") => json!({ "canceled": false, "failed": true }),
+        _ => json!({ "canceled": true }),
+    }
+}
+
+/// 导入完整配置。文件内容可以是导出的包装对象，也可以是裸 Config。
+/// 先反序列化+清洗，成功后才替换，避免坏文件把当前配置冲掉。
+#[tauri::command]
+pub fn config_import(app: AppHandle, state: State<AppState>) -> Value {
+    use tauri_plugin_dialog::DialogExt;
+    enum Picked {
+        Canceled,
+        Io,
+        Invalid,
+        Value(Value),
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.dialog()
+        .file()
+        .set_title("导入配置")
+        .add_filter("JSON", &["json"])
+        .pick_file(move |path| {
+            let picked = match path {
+                Some(p) => match p.into_path() {
+                    Ok(fp) => {
+                        let too_large = std::fs::metadata(&fp).map(|m| m.len() > 2 * 1024 * 1024).unwrap_or(true);
+                        if too_large {
+                            Picked::Invalid
+                        } else {
+                            match std::fs::read_to_string(&fp) {
+                                Ok(text) => match serde_json::from_str::<Value>(&text) {
+                                    Ok(value) => Picked::Value(value),
+                                    Err(_) => Picked::Invalid,
+                                },
+                                Err(_) => Picked::Io,
+                            }
+                        }
+                    }
+                    Err(_) => Picked::Io,
+                },
+                None => Picked::Canceled,
+            };
+            let _ = tx.send(picked);
+        });
+    let picked = match rx.recv_timeout(std::time::Duration::from_secs(60)) {
+        Ok(p) => p,
+        _ => Picked::Canceled,
+    };
+    let value = match picked {
+        Picked::Canceled => return json!({ "canceled": true }),
+        Picked::Io => return json!({ "canceled": false, "ok": false, "reason": "io" }),
+        Picked::Invalid => return json!({ "canceled": false, "ok": false, "reason": "invalid" }),
+        Picked::Value(v) => v,
+    };
+    let config_value = value.get("config").cloned().unwrap_or(value);
+    let imported: crate::config::Config = match serde_json::from_value(config_value) {
+        Ok(c) => c,
+        Err(_) => return json!({ "canceled": false, "ok": false, "reason": "invalid" }),
+    };
+    state.store.lock().unwrap().replace(imported);
+    drop(state);
+    crate::apply_config_change(&app);
+    json!({ "canceled": false, "ok": true })
+}
+
 #[tauri::command]
 pub fn stats_export(app: AppHandle, state: State<AppState>) -> Value {
     use tauri_plugin_dialog::DialogExt;
@@ -481,6 +578,36 @@ pub fn profile_update_items(app: AppHandle, state: State<AppState>, id: String, 
             })
             .collect();
         drop(store);
+        state.store.lock().unwrap().apply_patch(json!({ "profiles": profiles }));
+    }
+    drop(state);
+    crate::apply_config_change(&app);
+    let state: State<AppState> = app.state();
+    current_config_value(&state)
+}
+
+#[tauri::command]
+pub fn profile_rename(app: AppHandle, state: State<AppState>, id: String, name: String) -> Value {
+    let clean: String = name.trim().chars().take(20).collect();
+    if clean.is_empty() {
+        return current_config_value(&state);
+    }
+    {
+        let profiles: Vec<Value> = state
+            .store
+            .lock()
+            .unwrap()
+            .config
+            .profiles
+            .iter()
+            .map(|p| {
+                let mut v = serde_json::to_value(p).unwrap();
+                if p.id == id {
+                    v["name"] = json!(clean.clone());
+                }
+                v
+            })
+            .collect();
         state.store.lock().unwrap().apply_patch(json!({ "profiles": profiles }));
     }
     drop(state);

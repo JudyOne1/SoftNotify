@@ -919,6 +919,15 @@ impl Store {
         }
     }
 
+    /// 整体替换（配置导入）：先清洗再落盘，不让外部 JSON 绕过现有约束
+    pub fn replace(&mut self, mut config: Config) {
+        config.normalize();
+        self.config = config;
+        self.fresh = false;
+        self.corrupted = false;
+        self.save();
+    }
+
     /// 顶层键浅合并 + 清洗 + 落盘（与 Electron updateConfig 对齐）
     pub fn apply_patch(&mut self, patch: Value) {
         let mut current =

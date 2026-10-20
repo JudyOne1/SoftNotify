@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Layers3, Pencil, Plus, Trash2 } from 'lucide-react'
 import type { Profile, ProfileAuto, ProfileAutoRule, ReminderItem, ScheduleItem } from '@shared/types'
 import { profileInEffect } from '@shared/profile-core'
-import { EditorSection, EditorSheet } from '@/components/editor-sheet'
+import { EditorSection, EditorSheet, Field } from '@/components/editor-sheet'
 import { PageMenu } from '@/components/page-menu'
 import { SettingsRow } from '@/settings/SettingsGroup'
 import { Button } from '@/components/ui/button'
@@ -35,6 +35,7 @@ interface Props {
   onClear: () => void
   onEnableAll: () => void
   onSave: (name: string) => Promise<void>
+  onRename: (id: string, name: string) => Promise<void>
   onDelete: (id: string) => void
   onUpdateItems: (id: string, itemIds: string[]) => void
   onAutoChange: (next: ProfileAuto) => void
@@ -51,6 +52,7 @@ export default function ProfilesSection({
   onClear,
   onEnableAll,
   onSave,
+  onRename,
   onDelete,
   onUpdateItems,
   onAutoChange
@@ -317,6 +319,7 @@ export default function ProfilesSection({
           reminders={reminderRefs}
           schedules={scheduleRefs}
           onUpdateItems={(itemIds) => onUpdateItems(selected.id, itemIds)}
+          onRename={(name) => onRename(selected.id, name)}
           onClose={() => setSelectedId(null)}
           onDelete={() => {
             setSelectedId(null)
@@ -328,18 +331,41 @@ export default function ProfilesSection({
   )
 }
 
-function ProfileEditor({ profile, active, reminders, schedules, onUpdateItems, onClose, onDelete }: {
+function ProfileEditor({ profile, active, reminders, schedules, onUpdateItems, onRename, onClose, onDelete }: {
   profile: Profile
   active: boolean
   reminders: ItemRef[]
   schedules: ItemRef[]
   onUpdateItems: (itemIds: string[]) => void
+  onRename: (name: string) => Promise<void>
   onClose: () => void
   onDelete: () => void
 }): React.JSX.Element {
   const [deleteArmed, setDeleteArmed] = useState(false)
+  const [name, setName] = useState(profile.name)
+  const [renameError, setRenameError] = useState('')
   const knownKeys = new Set([...reminders, ...schedules].map((item) => item.key))
   const ghostIds = profile.itemIds.filter((id) => !knownKeys.has(id))
+
+  function commitName(): void {
+    const next = name.trim()
+    if (!next) {
+      setRenameError('模式名称不能为空')
+      setName(profile.name)
+      return
+    }
+    if (next === profile.name) return
+    setRenameError('')
+    void onRename(next).catch(() => {
+      setRenameError('重命名失败，请重试')
+      setName(profile.name)
+    })
+  }
+
+  function close(): void {
+    commitName()
+    onClose()
+  }
 
   function toggleItem(key: string): void {
     const selected = new Set(profile.itemIds)
@@ -352,10 +378,10 @@ function ProfileEditor({ profile, active, reminders, schedules, onUpdateItems, o
     <EditorSheet
       open
       title={profile.name}
+      onClose={close}
       description={active
         ? '当前使用的模式'
         : `包含 ${memberCount([...reminders, ...schedules], profile.itemIds)} 项提醒`}
-      onClose={onClose}
       deletion={{
         label: '删除模式',
         confirmText: (
@@ -374,6 +400,23 @@ function ProfileEditor({ profile, active, reminders, schedules, onUpdateItems, o
           当前模式正在使用，这里的勾选变化会立刻决定哪些提醒会响。
         </div>
       )}
+
+      <EditorSection title="名称">
+        <Field label="模式名称" hint="最多 20 字" error={renameError || undefined}>
+          <Input
+            value={name}
+            maxLength={20}
+            onChange={(event) => {
+              setName(event.target.value)
+              setRenameError('')
+            }}
+            onBlur={commitName}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur()
+            }}
+          />
+        </Field>
+      </EditorSection>
 
       <EditorSection title="间隔提醒" hint="勾选 = 这个模式下参与响；不勾的切过来会停响">
         <ItemList items={reminders} selectedIds={profile.itemIds} onToggle={toggleItem} empty="还没有可选的间隔提醒" />

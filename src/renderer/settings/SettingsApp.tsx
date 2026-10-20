@@ -383,6 +383,14 @@ export default function SettingsApp(): React.JSX.Element {
                 throw error
               }
             }}
+            onRename={async (id, name) => {
+              try {
+                setConfig(await write(() => window.notifyAPI.renameProfile(id, name)))
+              } catch (error) {
+                show('重命名模式失败，请重试', 'error')
+                throw error
+              }
+            }}
             onDelete={(id) => void actions.deleteProfile(id)}
             onUpdateItems={(id, itemIds) => void write(() => window.notifyAPI.updateProfileItems(id, itemIds)).then(setConfig).catch(() => show('更新模式失败，请重试', 'error'))}
             onAutoChange={(next) => void actions.patch({ profileAuto: next })}

@@ -49,6 +49,8 @@ export const api = {
   saveProfile: (name: string): Promise<Config> => invoke('profile_save', { name }),
   updateProfileItems: (id: string, itemIds: string[]): Promise<Config> =>
     invoke('profile_update_items', { id, itemIds }),
+  renameProfile: (id: string, name: string): Promise<Config> =>
+    invoke('profile_rename', { id, name }),
   getAppVersion: (): Promise<string> => invoke('app_version'),
   getLimits: (): Promise<AppLimits> => invoke('app_limits'),
   openExternal: (url: string): Promise<void> => invoke('open_external', { url }),
@@ -82,6 +84,8 @@ export const api = {
   openMain: (section = 'today'): Promise<void> => invoke('open_main_window', { section }),
   onTrayRefresh: (callback: () => void): (() => void) => listenEvent<null>('tray:refresh', callback),
   exportStats: (): Promise<{ canceled: boolean; failed?: boolean }> => invoke('stats_export'),
+  exportConfig: (): Promise<{ canceled: boolean; failed?: boolean }> => invoke('config_export'),
+  importConfig: (): Promise<{ canceled: boolean; ok?: boolean; reason?: string }> => invoke('config_import'),
   onReminder: (callback: (payload: ReminderPayload) => void, onReady?: () => void): (() => void) =>
     listenEvent<ReminderPayload>(
       'notify:reminder',

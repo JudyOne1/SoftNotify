@@ -63,6 +63,7 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '系统通知', leaf: 'app', keywords: '通知 权限 授权 上次验证' },
   { label: '弹幕浮层', leaf: 'app', keywords: '权限 辅助功能 屏幕' },
   { label: '使用数据', leaf: 'app', keywords: '统计 历史 导出' },
+  { label: '配置备份', leaf: 'app', keywords: '导出 导入 备份 恢复 迁移' },
   { label: '启用提醒', leaf: 'reminders', inEditor: true, keywords: '开关 停用' },
   { label: '提醒间隔', leaf: 'reminders', inEditor: true, keywords: '间隔 多久' },
   { label: '每日目标', leaf: 'reminders', inEditor: true, keywords: '目标 打卡次数' },

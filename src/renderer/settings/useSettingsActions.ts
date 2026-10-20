@@ -127,6 +127,28 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
     }
   }
 
+  async function exportConfig(): Promise<void> {
+    try {
+      const res = await window.notifyAPI.exportConfig()
+      if (res.failed) show('配置导出失败，请检查目标位置', 'error')
+      else if (!res.canceled) show('配置已导出')
+    } catch {
+      show('配置导出失败，请重试', 'error')
+    }
+  }
+
+  async function importConfig(): Promise<void> {
+    try {
+      const res = await write(() => window.notifyAPI.importConfig())
+      if (res.canceled) return
+      if (res.ok) show('配置已导入')
+      else if (res.reason === 'io') show('读取配置文件失败，请重试', 'error')
+      else show('配置文件格式不正确，未做任何改动', 'error')
+    } catch {
+      show('配置导入失败，请重试', 'error')
+    }
+  }
+
   async function chooseAudioFile(): Promise<void> {
     const res = await window.notifyAPI.chooseAudio()
     if (!res.canceled && res.fileName) {
@@ -160,7 +182,9 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
     testingVoice,
     chooseAudioFile,
     deleteProfile,
-    todoDone
+    todoDone,
+    exportConfig,
+    importConfig
   }
 }
 

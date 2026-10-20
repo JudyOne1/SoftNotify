@@ -188,6 +188,14 @@ const mock = {
     }
     return config
   },
+  renameProfile: async (id: string, name: string): Promise<Config> => {
+    config = {
+      ...config,
+      profiles: config.profiles.map((p) => (p.id === id ? { ...p, name: name.trim().slice(0, 20) } : p))
+    }
+    configListeners.forEach((cb) => cb(config))
+    return config
+  },
   getAppVersion: async (): Promise<string> => '0.7.1',
   getLimits: async () => ({ reminders: 20, schedules: 20, todos: 60, profiles: 10 }),
   openExternal: async (): Promise<void> => undefined,
@@ -257,6 +265,8 @@ const mock = {
     return () => trayRefreshListeners.delete(cb)
   },
   exportStats: async () => (q.get('fail') === 'export' ? { canceled: false, failed: true } : { canceled: false }),
+  exportConfig: async () => ({ canceled: false }),
+  importConfig: async () => ({ canceled: false, ok: true }),
   onReminder: (callback: (payload: ReminderPayload) => void, onReady?: () => void) => {
     reminderListeners.add(callback)
     onReady?.()

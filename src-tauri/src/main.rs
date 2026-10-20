@@ -225,6 +225,9 @@ fn main() {
             commands::profile_enable_all,
             commands::profile_save,
             commands::profile_update_items,
+            commands::profile_rename,
+            commands::config_export,
+            commands::config_import,
             commands::update_check
         ])
         .setup(|app| {

@@ -3,8 +3,8 @@ import { Download, GitFork, RefreshCw } from 'lucide-react'
 import type { Config, UpdateEvent, UpdateStatus } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Tooltip } from '@/components/ui/tooltip'
 import { formatClock } from '@/lib/format'
+import { PageMenu } from '@/components/page-menu'
 import { SettingsGroup, SettingsRow } from './SettingsGroup'
 import { SettingsSwitch } from '@/components/settings-switch'
 import type { SettingsActions } from './useSettingsActions'
@@ -45,6 +45,7 @@ export default function AppSection({
   /** 开机自启以系统回读为准：enable() 在被拒或被企业管控时既不报错也不生效 */
   const [realAutostart, setRealAutostart] = useState<boolean | null>(null)
   const [verifiedAt, setVerifiedAt] = useState<number | null>(null)
+  const [importArmed, setImportArmed] = useState(false)
   useEffect(() => {
     let alive = true
     void window.notifyAPI.autostartStatus().then((value) => {
@@ -58,7 +59,31 @@ export default function AppSection({
   const lastVerified = verifiedAt ?? config.notificationVerifiedAt
   return (
     <>
-      <SettingsGroup title="应用">
+      <div className="mb-3 flex justify-end">
+        <PageMenu label="关于与更新">
+          <div className="flex flex-col gap-2.5 px-1 pb-1">
+            <div>
+              <p className="text-ui font-medium">SoftNotify {appVersion ? `v${appVersion}` : ''}</p>
+              <p className="mt-0.5 text-note leading-relaxed text-muted-foreground">{updateHint}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" size="sm" disabled={checking} onClick={onCheckUpdate}>
+                <RefreshCw className={checking ? 'animate-spin' : undefined} />
+                {checking ? '检查中' : '检查更新'}
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => void window.notifyAPI.openExternal(`${REPO_URL}/releases/latest`)}>
+                <Download />
+                下载页
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => void window.notifyAPI.openExternal(REPO_URL)}>
+                <GitFork />
+                GitHub
+              </Button>
+            </div>
+          </div>
+        </PageMenu>
+      </div>
+      <SettingsGroup title="应用与权限" hint="明暗主题、开机自启与通知权限；其余都在应用内完成">
         <SettingsRow label="明暗主题">
           <Select value={config.themeMode} onValueChange={(v) => void actions.patch({ themeMode: v as Config['themeMode'] })}>
             <SelectTrigger className="min-w-32">
@@ -71,9 +96,6 @@ export default function AppSection({
             </SelectContent>
           </Select>
         </SettingsRow>
-      </SettingsGroup>
-
-      <SettingsGroup title="系统权限" hint="只有这两项用到系统能力，其余都在应用内完成">
         <SettingsRow
           label="开机自启"
           hint={drift
@@ -113,38 +135,39 @@ export default function AppSection({
             查看历史
           </Button>
         </SettingsRow>
-      </SettingsGroup>
-
-      <SettingsGroup title="关于">
-        <SettingsRow label={`SoftNotify ${appVersion ? `v${appVersion}` : ''}`} hint={updateHint}>
-          <Button variant="secondary" size="sm" disabled={checking} onClick={onCheckUpdate}>
-            <RefreshCw className={checking ? 'animate-spin' : undefined} />
-            {checking ? '检查中' : '检查更新'}
+        <SettingsRow
+          label="配置备份"
+          hint={importArmed
+            ? '再次确认会覆盖当前提醒、模式与偏好；统计和历史不受影响'
+            : '导出或导入提醒、日程、待办、模式与偏好；统计和历史不在此文件里'}
+        >
+          <Button variant="secondary" size="sm" onClick={() => void actions.exportConfig()}>
+            导出配置
           </Button>
-          <Tooltip label="打开下载页">
-            <Button
-              variant="ghost"
-              size="icon"
-              title="打开下载页"
-              aria-label="打开下载页"
-              onClick={() => void window.notifyAPI.openExternal(`${REPO_URL}/releases/latest`)}
-            >
-              <Download />
+          {importArmed ? (
+            <>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => {
+                  setImportArmed(false)
+                  void actions.importConfig()
+                }}
+              >
+                确认导入
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setImportArmed(false)}>
+                取消
+              </Button>
+            </>
+          ) : (
+            <Button variant="secondary" size="sm" onClick={() => setImportArmed(true)}>
+              导入配置
             </Button>
-          </Tooltip>
-          <Tooltip label="打开 GitHub 仓库">
-            <Button
-              variant="ghost"
-              size="icon"
-              title="打开 GitHub 仓库"
-              aria-label="打开 GitHub 仓库"
-              onClick={() => void window.notifyAPI.openExternal(REPO_URL)}
-            >
-              <GitFork />
-            </Button>
-          </Tooltip>
+          )}
         </SettingsRow>
       </SettingsGroup>
+
     </>
   )
 }
