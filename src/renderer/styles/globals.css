@@ -108,7 +108,7 @@
   --foreground: #1c2230;
   --card: #ffffff;
   --card-foreground: #1c2230;
-  --popover: #ffffff;
+  --popover: #fbfcfe;
   --popover-foreground: #1c2230;
   --primary: #275ad6;
   --primary-foreground: #ffffff;
@@ -123,7 +123,7 @@
   --success: #0e7047;
   --warning: #a44c08;
   --border: rgba(15, 23, 42, 0.14);
-  --input: #ffffff;
+  --input: #f8fafc;
   --ring: #275ad6;
 
   --neu-light: rgba(255, 255, 255, 0.8);
@@ -152,7 +152,7 @@
     --foreground: #1c2230;
     --card: #ffffff;
     --card-foreground: #1c2230;
-    --popover: #ffffff;
+    --popover: #fbfcfe;
     --popover-foreground: #1c2230;
     --primary: #275ad6;
     --primary-foreground: #ffffff;
@@ -167,7 +167,7 @@
     --success: #0e7047;
     --warning: #a44c08;
     --border: rgba(15, 23, 42, 0.14);
-    --input: #ffffff;
+    --input: #f8fafc;
     --ring: #275ad6;
 
     --neu-light: rgba(255, 255, 255, 0.8);

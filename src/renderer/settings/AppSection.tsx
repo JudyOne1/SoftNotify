@@ -66,7 +66,7 @@ export default function AppSection({
             <p className="text-note leading-relaxed text-muted-foreground">只删除本机记录，不影响提醒配置。</p>
             {clearArmed === 'history' ? (
               <div className="rounded-md border border-destructive/40 bg-destructive/5 p-2">
-                <p className="text-note leading-relaxed text-destructive">确认清空全部提醒历史？无法恢复。</p>
+                <p role="alert" className="text-note leading-relaxed text-destructive">确认清空全部提醒历史？无法恢复。</p>
                 <div className="mt-2 flex justify-end gap-2">
                   <Button variant="ghost" size="sm" onClick={() => setClearArmed(null)}>取消</Button>
                   <Button
@@ -88,7 +88,7 @@ export default function AppSection({
             )}
             {clearArmed === 'stats' ? (
               <div className="rounded-md border border-destructive/40 bg-destructive/5 p-2">
-                <p className="text-note leading-relaxed text-destructive">确认清空全部打卡、活跃与专注统计？无法恢复。</p>
+                <p role="alert" className="text-note leading-relaxed text-destructive">确认清空全部打卡、活跃与专注统计？无法恢复。</p>
                 <div className="mt-2 flex justify-end gap-2">
                   <Button variant="ghost" size="sm" onClick={() => setClearArmed(null)}>取消</Button>
                   <Button
