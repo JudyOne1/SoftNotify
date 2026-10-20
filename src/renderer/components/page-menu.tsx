@@ -1,6 +1,6 @@
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import type { ReactNode } from 'react'
-import { Settings } from 'lucide-react'
+import { Settings, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 /**
@@ -8,12 +8,16 @@ import { Button } from '@/components/ui/button'
  * 给「只有一两条、摊在列表下面反而跟列表抢位置」的项用。
  * 行仍用 SettingsRow —— 设置搜索的索引是从它的 label 抽的，换成别的控件这条就搜不到了。
  */
-function PageMenu({ label, children }: { label: string; children: ReactNode }): React.JSX.Element {
+function PageMenu({ label, children, icon: Icon = Settings }: {
+  label: string
+  children: ReactNode
+  icon?: LucideIcon
+}): React.JSX.Element {
   return (
     <PopoverPrimitive.Root>
       <PopoverPrimitive.Trigger asChild>
         <Button variant="ghost" size="icon" aria-label={label} title={label}>
-          <Settings />
+          <Icon />
         </Button>
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>

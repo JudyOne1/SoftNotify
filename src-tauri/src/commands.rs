@@ -312,6 +312,20 @@ pub fn open_main_window(app: AppHandle, section: String) {
     });
 }
 
+#[tauri::command]
+pub fn history_clear(state: State<AppState>) -> Value {
+    state.history.clear();
+    json!({ "ok": true })
+}
+
+#[tauri::command]
+pub fn stats_clear(app: AppHandle, state: State<AppState>) -> Value {
+    state.stats.clear();
+    drop(state);
+    crate::tray::refresh_tray(&app);
+    json!({ "ok": true })
+}
+
 /// 导出完整配置（提醒、日程、待办、模式、偏好）；统计/历史不包含在内
 #[tauri::command]
 pub fn config_export(app: AppHandle, state: State<AppState>) -> Value {

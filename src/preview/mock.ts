@@ -267,6 +267,8 @@ const mock = {
   exportStats: async () => (q.get('fail') === 'export' ? { canceled: false, failed: true } : { canceled: false }),
   exportConfig: async () => ({ canceled: false }),
   importConfig: async () => ({ canceled: false, ok: true }),
+  clearHistory: async () => ({ ok: true }),
+  clearStats: async () => ({ ok: true }),
   onReminder: (callback: (payload: ReminderPayload) => void, onReady?: () => void) => {
     reminderListeners.add(callback)
     onReady?.()

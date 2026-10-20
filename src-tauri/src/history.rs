@@ -60,6 +60,12 @@ impl History {
         self.save();
     }
 
+    /// 清空本机提醒历史；调用方负责二次确认
+    pub fn clear(&self) {
+        self.entries.lock().unwrap().clear();
+        self.save();
+    }
+
     fn save(&self) {
         let list = self.entries.lock().unwrap();
         if let Some(parent) = self.path.parent() {

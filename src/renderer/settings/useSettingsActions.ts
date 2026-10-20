@@ -149,6 +149,24 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
     }
   }
 
+  async function clearHistory(): Promise<void> {
+    try {
+      await window.notifyAPI.clearHistory()
+      show('提醒历史已清空')
+    } catch {
+      show('清空提醒历史失败，请重试', 'error')
+    }
+  }
+
+  async function clearStats(): Promise<void> {
+    try {
+      await window.notifyAPI.clearStats()
+      show('统计数据已清空')
+    } catch {
+      show('清空统计数据失败，请重试', 'error')
+    }
+  }
+
   async function chooseAudioFile(): Promise<void> {
     const res = await window.notifyAPI.chooseAudio()
     if (!res.canceled && res.fileName) {
@@ -184,7 +202,9 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
     deleteProfile,
     todoDone,
     exportConfig,
-    importConfig
+    importConfig,
+    clearHistory,
+    clearStats
   }
 }
 

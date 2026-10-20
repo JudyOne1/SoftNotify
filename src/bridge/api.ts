@@ -86,6 +86,8 @@ export const api = {
   exportStats: (): Promise<{ canceled: boolean; failed?: boolean }> => invoke('stats_export'),
   exportConfig: (): Promise<{ canceled: boolean; failed?: boolean }> => invoke('config_export'),
   importConfig: (): Promise<{ canceled: boolean; ok?: boolean; reason?: string }> => invoke('config_import'),
+  clearHistory: (): Promise<{ ok: boolean }> => invoke('history_clear'),
+  clearStats: (): Promise<{ ok: boolean }> => invoke('stats_clear'),
   onReminder: (callback: (payload: ReminderPayload) => void, onReady?: () => void): (() => void) =>
     listenEvent<ReminderPayload>(
       'notify:reminder',

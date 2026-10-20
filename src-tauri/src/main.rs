@@ -228,6 +228,8 @@ fn main() {
             commands::profile_rename,
             commands::config_export,
             commands::config_import,
+            commands::history_clear,
+            commands::stats_clear,
             commands::update_check
         ])
         .setup(|app| {

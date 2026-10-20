@@ -109,6 +109,12 @@ impl Stats {
         );
     }
 
+    /// 清空打卡、活跃时长、里程碑与专注计数；调用方负责二次确认
+    pub fn clear(&self) {
+        *self.data.lock().unwrap() = StatsFile::default();
+        self.save();
+    }
+
     pub fn add_checkin(&self, item_id: &str) {
         let at = chrono::Local::now().timestamp_millis();
         {

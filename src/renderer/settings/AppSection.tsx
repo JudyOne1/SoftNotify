@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, GitFork, RefreshCw } from 'lucide-react'
+import { Download, GitFork, RefreshCw, Trash2 } from 'lucide-react'
 import type { Config, UpdateEvent, UpdateStatus } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -46,6 +46,7 @@ export default function AppSection({
   const [realAutostart, setRealAutostart] = useState<boolean | null>(null)
   const [verifiedAt, setVerifiedAt] = useState<number | null>(null)
   const [importArmed, setImportArmed] = useState(false)
+  const [clearArmed, setClearArmed] = useState<'history' | 'stats' | null>(null)
   useEffect(() => {
     let alive = true
     void window.notifyAPI.autostartStatus().then((value) => {
@@ -59,7 +60,56 @@ export default function AppSection({
   const lastVerified = verifiedAt ?? config.notificationVerifiedAt
   return (
     <>
-      <div className="mb-3 flex justify-end">
+      <div className="mb-3 flex justify-end gap-1">
+        <PageMenu label="数据清理" icon={Trash2}>
+          <div className="flex flex-col gap-2 px-1 pb-1">
+            <p className="text-note leading-relaxed text-muted-foreground">只删除本机记录，不影响提醒配置。</p>
+            {clearArmed === 'history' ? (
+              <div className="rounded-md border border-destructive/40 bg-destructive/5 p-2">
+                <p className="text-note leading-relaxed text-destructive">确认清空全部提醒历史？无法恢复。</p>
+                <div className="mt-2 flex justify-end gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => setClearArmed(null)}>取消</Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => {
+                      setClearArmed(null)
+                      void actions.clearHistory()
+                    }}
+                  >
+                    确认清空
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button variant="secondary" size="sm" onClick={() => setClearArmed('history')}>
+                清空提醒历史
+              </Button>
+            )}
+            {clearArmed === 'stats' ? (
+              <div className="rounded-md border border-destructive/40 bg-destructive/5 p-2">
+                <p className="text-note leading-relaxed text-destructive">确认清空全部打卡、活跃与专注统计？无法恢复。</p>
+                <div className="mt-2 flex justify-end gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => setClearArmed(null)}>取消</Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => {
+                      setClearArmed(null)
+                      void actions.clearStats()
+                    }}
+                  >
+                    确认清空
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button variant="secondary" size="sm" onClick={() => setClearArmed('stats')}>
+                清空统计数据
+              </Button>
+            )}
+          </div>
+        </PageMenu>
         <PageMenu label="关于与更新">
           <div className="flex flex-col gap-2.5 px-1 pb-1">
             <div>
