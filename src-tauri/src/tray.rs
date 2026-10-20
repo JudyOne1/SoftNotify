@@ -394,7 +394,12 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
         || cfg
             .schedules
             .iter()
-            .any(|item| cfg.item_in_effect(&format!("s:{}", item.id), item.enabled, now));
+            .any(|item| cfg.item_in_effect(&format!("s:{}", item.id), item.enabled, now))
+        // 只有待办时也不能显示「暂无启用提醒」：待办同样会触发弹幕
+        || cfg
+            .todos
+            .iter()
+            .any(|item| item.done_at.is_none() && !item.notified);
     let (kind, label, detail, resume_at) = if cfg.paused {
         ("paused", "已暂停", "所有自动提醒暂时停止".to_string(), None)
     } else if let Some(until) = cfg

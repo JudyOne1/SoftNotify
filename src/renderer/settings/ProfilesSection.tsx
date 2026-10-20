@@ -3,6 +3,7 @@ import { Check, Layers3, Pencil, Plus, Trash2 } from 'lucide-react'
 import type { Profile, ProfileAuto, ProfileAutoRule, ReminderItem, ScheduleItem } from '@shared/types'
 import { profileInEffect } from '@shared/profile-core'
 import { EditorSection, EditorSheet } from '@/components/editor-sheet'
+import { PageMenu } from '@/components/page-menu'
 import { SettingsRow } from '@/settings/SettingsGroup'
 import { Button } from '@/components/ui/button'
 import { Disclosure } from '@/components/disclosure'
@@ -24,6 +25,8 @@ interface ItemRef {
 
 interface Props {
   profiles: Profile[]
+  /** 后端上限；到顶时禁用创建，避免 pending 状态永远等不到新模式 */
+  limit: number
   activeProfile: string | null
   profileAuto: ProfileAuto
   reminders: ReminderItem[]
@@ -31,7 +34,7 @@ interface Props {
   onApply: (id: string) => void
   onClear: () => void
   onEnableAll: () => void
-  onSave: (name: string) => void
+  onSave: (name: string) => Promise<void>
   onDelete: (id: string) => void
   onUpdateItems: (id: string, itemIds: string[]) => void
   onAutoChange: (next: ProfileAuto) => void
@@ -39,6 +42,7 @@ interface Props {
 
 export default function ProfilesSection({
   profiles,
+  limit,
   activeProfile,
   profileAuto,
   reminders,
@@ -54,6 +58,7 @@ export default function ProfilesSection({
   const [name, setName] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [awaitingCreate, setAwaitingCreate] = useState(false)
+  const [createError, setCreateError] = useState('')
   const [previewId, setPreviewId] = useState<string | null>(null)
   /** 「现在生效的是哪个」会随时间自己变，30 秒重新看一次表 */
   const [now, setNow] = useState(() => new Date())
@@ -89,12 +94,23 @@ export default function ProfilesSection({
     patchAuto({ rules: profileAuto.rules.filter((rule) => rule.id !== id) })
   }
 
-  function save(): void {
+  async function save(): Promise<void> {
     const nextName = name.trim()
     if (!nextName) return
+    if (profiles.length >= limit) {
+      setCreateError(`最多保存 ${limit} 个模式`)
+      return
+    }
     setAwaitingCreate(true)
-    onSave(nextName)
-    setName('')
+    setCreateError('')
+    try {
+      await onSave(nextName)
+      setName('')
+    } catch {
+      // 失败后必须把等待态放掉，否则创建按钮会一直灰着
+      setAwaitingCreate(false)
+      setCreateError('创建模式失败，请重试')
+    }
   }
 
   useEffect(() => {
@@ -125,10 +141,30 @@ export default function ProfilesSection({
             if (event.key === 'Enter') save()
           }}
         />
-        <Button variant="default" size="sm" disabled={!name.trim() || awaitingCreate} onClick={save}>
+        <Button
+          variant="default"
+          size="sm"
+          disabled={!name.trim() || awaitingCreate || profiles.length >= limit}
+          title={profiles.length >= limit ? `最多 ${limit} 个模式` : undefined}
+          onClick={() => void save()}
+        >
           <Plus />创建模式
         </Button>
+        <PageMenu label="模式设置">
+          <SettingsRow
+            label="什么时候自动切换"
+            hint="到点自己换模式，开着时手动切换只维持到下一个时间点"
+          >
+            <SettingsSwitch checked={profileAuto.enabled} onCheckedChange={(v) => patchAuto({ enabled: v })} />
+          </SettingsRow>
+        </PageMenu>
       </div>
+
+      {(createError || profiles.length >= limit) && (
+        <p role={createError ? 'alert' : undefined} className="mb-3 text-note leading-relaxed text-destructive">
+          {createError || `已达上限 ${limit} 个模式`}
+        </p>
+      )}
 
       <p className="mb-3 text-note leading-relaxed text-muted-foreground">
         模式是一组参与提醒的清单，切换它不会改动任何提醒自己的开关。待办提醒不在清单里，它按你定的时刻走。
@@ -231,47 +267,47 @@ export default function ProfilesSection({
         </div>
       )}
 
-      <section className="mt-4 rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
-        <SettingsRow label="什么时候自动切换" hint="到点自己换模式，不需要人动手。开着时手动切换只维持到下一个时间点。">
-          <SettingsSwitch checked={profileAuto.enabled} onCheckedChange={(v) => patchAuto({ enabled: v })} />
-        </SettingsRow>
-        <Disclosure open={profileAuto.enabled} className="border-t border-border">
-          <div className="px-4 py-1">
-            {profileAuto.rules.length === 0 ? (
-              <p className="py-2.5 text-note leading-normal text-muted-foreground">
-                还没有时间规则。加一条，比如「工作日 08:00–18:00 用工作模式」。
-              </p>
-            ) : (
-              profileAuto.rules.map((rule) => (
-                <RuleRow
-                  key={rule.id}
-                  rule={rule}
-                  profiles={profiles}
-                  onChange={(patch) => updateRule(rule.id, patch)}
-                  onDelete={() => removeRule(rule.id)}
-                />
-              ))
-            )}
-            <div className="flex items-center justify-between gap-3 border-t border-border py-2.5">
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={profiles.length === 0 || profileAuto.rules.length >= 8}
-                onClick={addRule}
-              >
-                <Plus />
-                添加时间规则
-              </Button>
-              <span className="text-note text-muted-foreground">
-                现在：
-                {inEffect.profile
-                  ? `${inEffect.profile.name} · ${inEffect.source === 'auto' ? '定时' : '手动'}`
-                  : '无模式 · 各自独立'}
-              </span>
-            </div>
+      {/* 开关收进齿轮后，这块要自己说清楚是什么；卡片表面与上面的模式列表同一套。
+          关掉时 Disclosure 会 display:none，不会留下空档。 */}
+      <Disclosure open={profileAuto.enabled} className="mt-4">
+        <p className="mb-2 text-note leading-relaxed text-muted-foreground">
+          自动切换按下面的顺序取第一条命中的规则，最多 8 条。
+        </p>
+        <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+          {profileAuto.rules.length === 0 ? (
+            <p className="px-4 py-2.5 text-note leading-normal text-muted-foreground">
+              还没有时间规则。加一条，比如「工作日 08:00–18:00 用工作模式」。
+            </p>
+          ) : (
+            profileAuto.rules.map((rule) => (
+              <RuleRow
+                key={rule.id}
+                rule={rule}
+                profiles={profiles}
+                onChange={(patch) => updateRule(rule.id, patch)}
+                onDelete={() => removeRule(rule.id)}
+              />
+            ))
+          )}
+          <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={profiles.length === 0 || profileAuto.rules.length >= 8}
+              onClick={addRule}
+            >
+              <Plus />
+              添加时间规则
+            </Button>
+            <span className="text-note text-muted-foreground">
+              现在：
+              {inEffect.profile
+                ? `${inEffect.profile.name} · ${inEffect.source === 'auto' ? '定时' : '手动'}`
+                : '无模式 · 各自独立'}
+            </span>
           </div>
-        </Disclosure>
-      </section>
+        </div>
+      </Disclosure>
 
       {selected && (
         <ProfileEditor
@@ -421,7 +457,7 @@ function RuleRow({ rule, profiles, onChange, onDelete }: {
   }
 
   return (
-    <article className="border-t border-border py-3 first:border-t-0">
+    <article className="border-t border-border px-4 py-3 first:border-t-0">
       <div className="flex flex-wrap items-center gap-2">
         <Select value={rule.profileId} onValueChange={(v) => onChange({ profileId: v })}>
           <SelectTrigger className="h-8 min-w-28 text-ui" aria-label="要切换到的模式">
@@ -431,9 +467,9 @@ function RuleRow({ rule, profiles, onChange, onDelete }: {
             {profiles.map((profile) => <SelectItem key={profile.id} value={profile.id}>{profile.name}</SelectItem>)}
           </SelectContent>
         </Select>
-        <TimeField value={rule.start} onChange={(v) => onChange({ start: v })} />
+        <TimeField label="规则开始时间" value={rule.start} onChange={(v) => onChange({ start: v })} />
         <span className="text-note text-muted-foreground">{crosses ? '至次日' : '至'}</span>
-        <TimeField value={rule.end} onChange={(v) => onChange({ end: v })} />
+        <TimeField label="规则结束时间" value={rule.end} onChange={(v) => onChange({ end: v })} />
         <Button
           variant="ghost"
           size="icon"

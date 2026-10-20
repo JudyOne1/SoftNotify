@@ -1,7 +1,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { emit } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import type { AudioChoiceResult, Config, ReminderPayload, StatsSummary, TrayPanelSnapshot, UpdateEvent } from '@shared/types'
+import type { AppLimits, AudioChoiceResult, Config, ReminderPayload, StatsSummary, TrayPanelSnapshot, UpdateEvent } from '@shared/types'
 
 /**
  * 窗口级监听：只收发给本窗口（或全体）的事件。
@@ -38,6 +38,11 @@ export const api = {
   nextFireFor: (itemId: string): Promise<number | null> => invoke('remind_next', { itemId }),
   chooseAudio: (): Promise<AudioChoiceResult> => invoke('audio_choose'),
   audioMissing: (fileName: string): Promise<boolean> => invoke('audio_missing', { fileName }),
+  /** 自定义音频的绝对路径，转成当前 WebView 可播放的 asset URL */
+  audioUrl: async (fileName: string): Promise<string | null> => {
+    const path = await invoke<string | null>('audio_url', { fileName })
+    return path ? convertFileSrc(path) : null
+  },
   applyProfile: (id: string): Promise<Config> => invoke('profile_apply', { id }),
   clearProfile: (): Promise<Config> => invoke('profile_clear'),
   enableAllReminders: (): Promise<Config> => invoke('profile_enable_all'),
@@ -45,6 +50,7 @@ export const api = {
   updateProfileItems: (id: string, itemIds: string[]): Promise<Config> =>
     invoke('profile_update_items', { id, itemIds }),
   getAppVersion: (): Promise<string> => invoke('app_version'),
+  getLimits: (): Promise<AppLimits> => invoke('app_limits'),
   openExternal: (url: string): Promise<void> => invoke('open_external', { url }),
   checkUpdate: (): Promise<UpdateEvent> => invoke('update_check'),
   onUpdateStatus: (callback: (event: UpdateEvent) => void): (() => void) =>

@@ -89,3 +89,15 @@ export function playReminderSequence(job: VoiceJob): void {
 export function previewVoiceClip(pack = DEFAULT_PACK, clipId = 'generic', volume = DEFAULT_VOLUME): Promise<void> {
   return playVoice(clipUrl(pack, clipId), volume)
 }
+
+/** 语音包入口是否真的可用：素材未入库时不要把它显示成现成可试听 */
+export async function isVoicePackAvailable(pack = DEFAULT_PACK): Promise<boolean> {
+  try {
+    const res = await fetch(clipUrl(pack, 'generic'), { method: 'HEAD', cache: 'no-store' })
+    const type = res.headers.get('content-type') ?? ''
+    // Vite/SPA 静态服务对不存在的资源可能回退 index.html（200 text/html），不能只看 ok
+    return res.ok && !type.includes('text/html')
+  } catch {
+    return false
+  }
+}

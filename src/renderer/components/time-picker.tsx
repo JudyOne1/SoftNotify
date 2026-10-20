@@ -1,4 +1,6 @@
 import * as Popover from '@radix-ui/react-popover'
+import { Clock3 } from 'lucide-react'
+import { useRowLabelId } from '@/components/row-label'
 import { Wheel } from '@/components/ui/wheel'
 import { pickerPanelClass, pickerTriggerClass } from '@/components/picker'
 import { TimeScrubber, scrubLabel } from '@/components/time-scrubber'
@@ -18,20 +20,26 @@ function parseTime(value: string): { h: number; m: number } {
 function Trigger({
   text,
   disabled,
-  className
+  className,
+  label
 }: {
   text: string
   disabled?: boolean
   className?: string
+  /** 显式名称优先；没传时继承所在设置行的标签 */
+  label?: string
 }): React.JSX.Element {
+  const rowLabelId = useRowLabelId()
   return (
     <Popover.Trigger asChild>
       <button
         type="button"
         disabled={disabled}
+        aria-label={label ?? (rowLabelId ? undefined : '时间')}
+        aria-labelledby={label ? undefined : rowLabelId}
         className={cn(pickerTriggerClass, className)}
       >
-        <span aria-hidden className="text-muted-foreground">🕘</span>
+        <Clock3 aria-hidden className="size-3.5 flex-none text-muted-foreground" />
         {text}
       </button>
     </Popover.Trigger>
@@ -43,17 +51,19 @@ export function TimeField({
   value,
   onChange,
   disabled,
-  className
+  className,
+  label
 }: {
   value: string
   onChange: (v: string) => void
   disabled?: boolean
   className?: string
+  label?: string
 }): React.JSX.Element {
   const { h, m } = parseTime(value)
   return (
     <Popover.Root>
-      <Trigger text={`${pad(h)}:${pad(m)}`} disabled={disabled} className={className} />
+      <Trigger text={`${pad(h)}:${pad(m)}`} disabled={disabled} className={className} label={label} />
       <Popover.Portal>
         <Popover.Content sideOffset={6} className={pickerPanelClass}>
           <div className="grid w-36 grid-cols-2 gap-2">

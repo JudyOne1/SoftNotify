@@ -9,6 +9,8 @@ export interface SettingEntry {
   leaf: string
   /** 该设置位于某条提醒/日程的编辑面板内，只能导航到列表 */
   inEditor?: boolean
+  /** 该设置收在页面右上角的齿轮菜单里，只能导航到页面 */
+  inMenu?: boolean
   keywords: string
 }
 
@@ -79,12 +81,12 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '语音内容', leaf: 'schedules', inEditor: true, keywords: '语音 播报 TTS' },
   { label: '忽略安静时段', leaf: 'schedules', inEditor: true, keywords: '免打扰 睡前' },
   { label: '系统通知', leaf: 'schedules', inEditor: true, keywords: '系统通知 弹窗 权限' },
-  { label: '保留 30 天', leaf: 'todos', inEditor: true, keywords: '历史 记录 保留期 清理' },
+  { label: '已完成保留 30 天', leaf: 'todos', inMenu: true, keywords: '历史 记录 保留期 清理 勾掉 已完成' },
   { label: '提前提醒', leaf: 'todos', inEditor: true, keywords: '提前多久 几分钟 到点' },
   { label: '优先级', leaf: 'todos', inEditor: true, keywords: 'P0 P1 P2 重要' },
   { label: '已完成', leaf: 'todos', inEditor: true, keywords: '勾掉 完成 做完' },
   { label: '已提醒', leaf: 'todos', inEditor: true, keywords: '响过 重复提醒' },
-  { label: '什么时候自动切换', leaf: 'profiles', inEditor: true, keywords: '定时 自动 按时 时间规则 工作日' },
+  { label: '什么时候自动切换', leaf: 'profiles', inMenu: true, keywords: '定时 自动 按时 时间规则 工作日' },
 ]
 
 /** leaf → 所属页面标题，搜索结果里标出「在哪个页面」 */

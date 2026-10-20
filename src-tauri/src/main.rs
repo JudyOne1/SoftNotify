@@ -184,6 +184,10 @@ fn main() {
     #[cfg(target_os = "macos")]
     let builder = builder.plugin(tauri_nspanel::init());
     builder
+        // 第二个进程只聚焦已有设置窗，避免两套托盘/overlay 同时跑
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            crate::settings::open_settings(app);
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -197,11 +201,13 @@ fn main() {
             commands::open_notification_settings,
             commands::remind_next,
             commands::app_version,
+            commands::app_limits,
             commands::ui_env,
             commands::displays_list,
             commands::open_external,
             commands::audio_choose,
             commands::audio_missing,
+            commands::audio_url,
             commands::history_get,
             commands::checkin,
             commands::nag_dismiss,

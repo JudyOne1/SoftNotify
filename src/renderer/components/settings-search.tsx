@@ -21,6 +21,9 @@ function score(entry: SettingEntry, needle: string): number {
   return 3
 }
 
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
+const SEARCH_SHORTCUT = IS_MAC ? '⌘F' : 'Ctrl F'
+
 /** 设置项搜索：输入关键词直接跳到对应页面并标出那一行 */
 export function SettingsSearch({ onJump }: Props): React.JSX.Element {
   const [query, setQuery] = useState('')
@@ -28,6 +31,7 @@ export function SettingsSearch({ onJump }: Props): React.JSX.Element {
   const [panelH, setPanelH] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const innerRef = useRef<HTMLDivElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
   const uid = useId()
   const listId = `${uid}-list`
   const optionId = (index: number): string => `${uid}-opt-${index}`
@@ -71,6 +75,16 @@ export function SettingsSearch({ onJump }: Props): React.JSX.Element {
     return () => observer.disconnect()
   }, [])
 
+  // 搜索是浮层，点页面其他位置就收掉；只靠 Escape 会留下一个挡住导航的面板
+  useEffect(() => {
+    if (!open) return
+    const closeOutside = (event: PointerEvent): void => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setQuery('')
+    }
+    window.addEventListener('pointerdown', closeOutside)
+    return () => window.removeEventListener('pointerdown', closeOutside)
+  }, [open])
+
   useEffect(() => {
     const focus = (event: KeyboardEvent): void => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
@@ -91,7 +105,7 @@ export function SettingsSearch({ onJump }: Props): React.JSX.Element {
   }
 
   return (
-    <div className="relative">
+    <div ref={rootRef} className="relative">
       <label className="relative block">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <input
@@ -99,7 +113,7 @@ export function SettingsSearch({ onJump }: Props): React.JSX.Element {
           type="search"
           role="combobox"
           value={query}
-          placeholder="搜索设置  ⌘F"
+          placeholder={`搜索设置  ${SEARCH_SHORTCUT}`}
           aria-label="搜索设置项"
           aria-autocomplete="list"
           aria-expanded={open}
@@ -153,6 +167,9 @@ export function SettingsSearch({ onJump }: Props): React.JSX.Element {
                     <span className="truncate text-ui">{row.entry.label}</span>
                     {row.entry.inEditor && (
                       <span className="text-note text-muted-foreground">在条目的编辑面板里</span>
+                    )}
+                    {row.entry.inMenu && (
+                      <span className="text-note text-muted-foreground">在页面的齿轮菜单里</span>
                     )}
                   </button>
                 )

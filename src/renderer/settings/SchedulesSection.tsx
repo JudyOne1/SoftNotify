@@ -35,12 +35,14 @@ const CREATE_OPTIONS: Array<CreateMenuOption<'countdown' | 'blank' | number>> = 
 interface Props {
   /** 今日各项打卡数 */
   todayByItem?: Record<string, number>
+  /** 后端上限；到顶时禁用新增，避免静默截断 */
+  limit: number
   schedules: ScheduleItem[]
   onChange: (next: ScheduleItem[]) => void
   onTest: (id: string) => void
 }
 
-export default function SchedulesSection({ todayByItem = {}, schedules, onChange, onTest }: Props): React.JSX.Element {
+export default function SchedulesSection({ todayByItem = {}, limit, schedules, onChange, onTest }: Props): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const arrived = useArrivedIds(schedules.map((item) => item.id))
   const selected = schedules.find((item) => item.id === selectedId) ?? null
@@ -50,6 +52,7 @@ export default function SchedulesSection({ todayByItem = {}, schedules, onChange
   }
 
   function add(presetIndex: 'blank' | 'countdown' | number): void {
+    if (schedules.length >= limit) return
     const id = newId()
     let item: ScheduleItem
     if (presetIndex === 'countdown') {
@@ -87,8 +90,17 @@ export default function SchedulesSection({ todayByItem = {}, schedules, onChange
 
   return (
     <>
-      <div className="mb-3 flex justify-end">
-        <CreateMenu label="添加日程" options={CREATE_OPTIONS} onSelect={add} />
+      <div className="mb-3 flex items-center justify-end gap-2.5">
+        {schedules.length >= limit && (
+          <span className="text-note text-muted-foreground">已达上限 {limit} 条</span>
+        )}
+        <CreateMenu
+          label="添加日程"
+          options={CREATE_OPTIONS}
+          disabled={schedules.length >= limit}
+          title={schedules.length >= limit ? `最多 ${limit} 条日程` : undefined}
+          onSelect={add}
+        />
       </div>
 
       {schedules.length > 0 ? (
@@ -203,6 +215,8 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
   const [deleteArmed, setDeleteArmed] = useState(false)
   const lastCommitted = useRef({ name: item.name, texts: item.texts.join('\n'), nightTexts: (item.nightTexts ?? []).join('\n') })
   const isOnce = !!item.date
+  const onceAt = isOnce ? new Date(`${item.date}T${item.time}:00`).getTime() : 0
+  const onceInPast = isOnce && Number.isFinite(onceAt) && onceAt <= Date.now()
 
   function commitDrafts(): void {
     const previous = lastCommitted.current
@@ -257,8 +271,11 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
         <EditorRow label="启用日程">
           <SettingsSwitch checked={item.enabled} onCheckedChange={(value) => onChange({ enabled: value })} />
         </EditorRow>
-        <EditorRow label="触发时间">
-          <TimeField value={item.time} onChange={(value) => onChange({ time: value })} />
+        <EditorRow
+          label="触发时间"
+          error={onceInPast ? '这个时刻已经过去，单次日程不会触发；请改时间或关闭单次' : undefined}
+        >
+          <TimeField value={item.time} onChange={(value) => onChange({ time: value })} label="触发时间" />
         </EditorRow>
         <EditorRow label="单次日程" hint="触发后自动停用；关闭则按星期重复">
           <SettingsSwitch checked={isOnce} onCheckedChange={(value) => onChange(value ? { date: item.date ?? todayIso() } : { date: undefined })} />

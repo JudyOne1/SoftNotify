@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { AlarmClock, BellRing, House, Settings2, type LucideIcon } from 'lucide-react'
-import type { Config, TrayPanelSnapshot, UpdateEvent } from '@shared/types'
+import type { AppLimits, Config, TrayPanelSnapshot, UpdateEvent } from '@shared/types'
 import RemindersSection from './RemindersSection'
 import SchedulesSection from './SchedulesSection'
 import TodosSection from './TodosSection'
@@ -101,6 +101,8 @@ export default function SettingsApp(): React.JSX.Element {
   const [statusSnapshot, setStatusSnapshot] = useState<TrayPanelSnapshot | null>(null)
   const [update, setUpdate] = useState<UpdateEvent>({ status: 'idle' })
   const [appVersion, setAppVersion] = useState('')
+  /** 后端上限；先给同值默认，读到后覆盖，避免首帧允许越界新增 */
+  const [limits, setLimits] = useState<AppLimits>({ reminders: 20, schedules: 20, todos: 60, profiles: 10 })
   /** 今日各项打卡数，供提醒列表显示进度 */
   const [todayByItem, setTodayByItem] = useState<Record<string, number>>({})
   /** 生效主题（themeMode=system 时随系统切换），传给需要配色适配的分区 */
@@ -111,6 +113,8 @@ export default function SettingsApp(): React.JSX.Element {
   const pomodoro = usePomodoroState()
   const mainRef = useRef<HTMLElement>(null)
   const [externalChange, setExternalChange] = useState(false)
+  /** 内容还有一截在下面时，给内容区底部一道渐隐，避免卡片像被硬切断 */
+  const [canScroll, setCanScroll] = useState(false)
   /** 子菜单的错开进场要等第一次换组才解锁：闸门若挂在"过一帧之后"，
       解锁本身就会让当下展开的那一组补播一次进场 */
   const [navAnim, setNavAnim] = useState(false)
@@ -182,6 +186,7 @@ export default function SettingsApp(): React.JSX.Element {
   useEffect(() => {
     loadConfig()
     void window.notifyAPI.getAppVersion().then(setAppVersion).catch(() => undefined)
+    void window.notifyAPI.getLimits().then(setLimits).catch(() => undefined)
     void window.notifyAPI.getDisplays().then(
       (next) => { setDisplays(next); setDisplaysFailed(false) },
       () => setDisplaysFailed(true)
@@ -234,6 +239,24 @@ export default function SettingsApp(): React.JSX.Element {
     mainRef.current?.scrollTo({ top: 0 })
     mainRef.current?.focus({ preventScroll: true })
   }, [leaf, pendingSetting])
+
+  useEffect(() => {
+    const el = mainRef.current
+    if (!el) return
+    const sync = (): void => {
+      setCanScroll(el.scrollHeight > el.clientHeight + 4 && el.scrollTop + el.clientHeight < el.scrollHeight - 8)
+    }
+    sync()
+    el.addEventListener('scroll', sync, { passive: true })
+    const observer = new ResizeObserver(sync)
+    observer.observe(el)
+    const content = el.querySelector('[data-testid="settings-content"]')
+    if (content) observer.observe(content)
+    return () => {
+      el.removeEventListener('scroll', sync)
+      observer.disconnect()
+    }
+  }, [leaf])
 
   useEffect(() => {
     if (!pendingSetting) return
@@ -294,6 +317,8 @@ export default function SettingsApp(): React.JSX.Element {
             focusUnreachable={pomodoro.unreachable}
             onRetryFocusRead={pomodoro.refresh}
             onManageReminders={() => setLeaf('reminders')}
+            onManageTodos={() => setLeaf('todos')}
+            onTodoDone={(id, done) => void actions.todoDone(id, done)}
             onApplyProfile={(id) => {
               const profile = cfg.profiles.find((item) => item.id === id)
               if (profile) {
@@ -312,6 +337,7 @@ export default function SettingsApp(): React.JSX.Element {
         return (
           <RemindersSection
             todayByItem={todayByItem}
+            limit={limits.reminders}
             reminders={cfg.reminders}
             onChange={(reminders) => void actions.patch({ reminders })}
             onTest={(id) => void actions.testReminder(id)}
@@ -321,6 +347,7 @@ export default function SettingsApp(): React.JSX.Element {
         return (
           <SchedulesSection
             todayByItem={todayByItem}
+            limit={limits.schedules}
             schedules={cfg.schedules}
             onChange={(schedules) => void actions.patch({ schedules })}
             onTest={(id) => void actions.testReminder(id)}
@@ -330,6 +357,7 @@ export default function SettingsApp(): React.JSX.Element {
         return (
           <TodosSection
             todos={cfg.todos}
+            limit={limits.todos}
             keepHistory={cfg.todoKeepHistory}
             onChange={(todos) => void actions.patch({ todos })}
             onKeepHistoryChange={(todoKeepHistory) => void actions.patch({ todoKeepHistory })}
@@ -339,25 +367,33 @@ export default function SettingsApp(): React.JSX.Element {
         return (
           <ProfilesSection
             profiles={cfg.profiles}
+            limit={limits.profiles}
             activeProfile={cfg.activeProfile}
             profileAuto={cfg.profileAuto}
             reminders={cfg.reminders}
             schedules={cfg.schedules}
-            onApply={(id) => void write(() => window.notifyAPI.applyProfile(id)).then(setConfig)}
-            onClear={() => void write(() => window.notifyAPI.clearProfile()).then(setConfig)}
-            onEnableAll={() => void write(() => window.notifyAPI.enableAllReminders()).then(setConfig)}
-            onSave={(name) => void write(() => window.notifyAPI.saveProfile(name)).then(setConfig)}
+            onApply={(id) => void write(() => window.notifyAPI.applyProfile(id)).then(setConfig).catch(() => show('切换模式失败，请重试', 'error'))}
+            onClear={() => void write(() => window.notifyAPI.clearProfile()).then(setConfig).catch(() => show('解除模式失败，请重试', 'error'))}
+            onEnableAll={() => void write(() => window.notifyAPI.enableAllReminders()).then(setConfig).catch(() => show('启用全部提醒失败，请重试', 'error'))}
+            onSave={async (name) => {
+              try {
+                setConfig(await write(() => window.notifyAPI.saveProfile(name)))
+              } catch (error) {
+                show('创建模式失败，请重试', 'error')
+                throw error
+              }
+            }}
             onDelete={(id) => void actions.deleteProfile(id)}
-            onUpdateItems={(id, itemIds) => void write(() => window.notifyAPI.updateProfileItems(id, itemIds)).then(setConfig)}
+            onUpdateItems={(id, itemIds) => void write(() => window.notifyAPI.updateProfileItems(id, itemIds)).then(setConfig).catch(() => show('更新模式失败，请重试', 'error'))}
             onAutoChange={(next) => void actions.patch({ profileAuto: next })}
           />
         )
       case 'sound':
-        return <SoundSection config={cfg} actions={actions} />
+        return <SoundSection config={cfg} actions={actions} focusSetting={pendingSetting} />
       case 'quiet':
         return <QuietSection config={cfg} actions={actions} />
       case 'danmaku':
-        return <DanmakuSection config={cfg} displays={displays} displaysFailed={displaysFailed} onRetryDisplays={() => void window.notifyAPI.getDisplays().then(setDisplays, () => setDisplaysFailed(true))} actions={actions} />
+        return <DanmakuSection config={cfg} displays={displays} displaysFailed={displaysFailed} onRetryDisplays={() => void window.notifyAPI.getDisplays().then(setDisplays, () => setDisplaysFailed(true))} actions={actions} focusSetting={pendingSetting} />
       default:
         return (
           <AppSection
@@ -406,7 +442,6 @@ export default function SettingsApp(): React.JSX.Element {
               <button
                 type="button"
                 onClick={() => setLeaf(item.leaves[0].key)}
-                aria-current={expanded ? 'page' : undefined}
                 aria-expanded={expanded}
                 className={cn(
                   'nav-item flex h-9 w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-md px-2.5 text-left text-ui transition-[background-color,color,scale] active:scale-[0.98]',
@@ -473,7 +508,7 @@ export default function SettingsApp(): React.JSX.Element {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col">
         <Disclosure open={!!pomodoro.state?.active} className="shrink-0">
           {pomodoro.state && <FocusStatusBar state={pomodoro.state} onStop={() => void pomodoro.stop()} />}
         </Disclosure>
@@ -491,13 +526,19 @@ export default function SettingsApp(): React.JSX.Element {
           </div>
         </Disclosure>
         <main ref={mainRef} id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto outline-none">
-          <div data-testid="settings-content" className="w-full px-6 pt-5 pb-6 lg:px-8">
+          <div data-testid="settings-content" className="mx-auto w-full max-w-[760px] px-6 pt-5 pb-6 lg:px-8">
             <div key={leaf} className="settings-section-enter">
               <SectionTitle title={current.title} hint={current.hint} />
               {renderLeaf()}
             </div>
           </div>
         </main>
+        {canScroll && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-background to-transparent"
+          />
+        )}
       </div>
 
       <Toast toast={toast} />

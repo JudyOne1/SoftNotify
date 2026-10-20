@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { useRowLabelId } from '@/components/row-label'
 import { Slider } from '@/components/ui/slider'
 import { cn } from '@/lib/utils'
 
@@ -31,6 +32,7 @@ export function DebouncedSlider({
   trackClassName
 }: Props): React.JSX.Element {
   const [draft, setDraft] = useState<number | null>(null)
+  const rowLabelId = useRowLabelId()
   const shown = draft ?? value
 
   return (
@@ -39,6 +41,7 @@ export function DebouncedSlider({
       <div className={cn('flex-1', trackClassName)}>
         <Slider
           value={[shown]}
+          ariaLabelledBy={rowLabelId}
           min={min}
           max={max}
           step={step}

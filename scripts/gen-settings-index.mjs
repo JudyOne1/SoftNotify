@@ -3,6 +3,8 @@
  * 从各设置分区源码抽取 SettingsRow / EditorRow 的 label，生成 src/renderer/lib/settings-index.ts。
  * 新增设置行后跑 `npm run gen:settings-index`（也已挂进 build/typecheck 之前的 prebuild 钩子）。
  * keywords 是手写的搜索别名：源码里出现但别名表没有的行会打印警告，避免新行静默变成搜不到。
+ * 注意：下面的 LABEL_RE 只认 label 是第一个属性的写法（全站既有行都这样写），
+ * 把 className 排在 label 前面会让这一行静默地从索引里消失。
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
@@ -40,7 +42,7 @@ const PAGES = [
 
 const KEYWORDS = {
   'sound:重要提醒追到点': '重复提醒 追 不停 直到点击 重要',
-  'todos:保留 30 天': '历史 记录 保留期 清理',
+  'todos:已完成保留 30 天': '历史 记录 保留期 清理 勾掉 已完成',
   'todos:提前提醒': '提前多久 几分钟 到点',
   'todos:优先级': 'P0 P1 P2 重要',
   'todos:已完成': '勾掉 完成 做完',
@@ -105,6 +107,8 @@ const KEYWORDS = {
 }
 
 const LABEL_RE = /<(SettingsRow|EditorRow)\s+label="([^"{]+)"/g
+/** 收在页面齿轮菜单里的设置行：与「条目编辑面板」是两种藏法，搜索提示得分开说 */
+const MENU = new Set(['todos:已完成保留 30 天', 'profiles:什么时候自动切换'])
 const rows = []
 const missing = []
 
@@ -118,13 +122,14 @@ for (const [file, leaf, inEditor] of SOURCES) {
     seen.add(label)
     const keywords = KEYWORDS[key]
     if (keywords === undefined) missing.push(`${file} → ${key}`)
-    rows.push({ label, leaf, inEditor, keywords: keywords ?? '' })
+    const inMenu = MENU.has(key)
+    rows.push({ label, leaf, inEditor: inEditor && !inMenu, inMenu, keywords: keywords ?? '' })
   }
 }
 
 const q = (s) => `'${s.replace(/'/g, "\\'")}'`
-const entry = ({ label, leaf, inEditor, keywords }) =>
-  `  { label: ${q(label)}, leaf: ${q(leaf)}${inEditor ? ', inEditor: true' : ''}, keywords: ${q(keywords)} },`
+const entry = ({ label, leaf, inEditor, inMenu, keywords }) =>
+  `  { label: ${q(label)}, leaf: ${q(leaf)}${inEditor ? ', inEditor: true' : ''}${inMenu ? ', inMenu: true' : ''}, keywords: ${q(keywords)} },`
 
 const leafToPage = {}
 for (const [label, leaf] of PAGES) leafToPage[leaf] = label
@@ -141,6 +146,8 @@ const body = [
   '  leaf: string',
   '  /** 该设置位于某条提醒/日程的编辑面板内，只能导航到列表 */',
   '  inEditor?: boolean',
+  '  /** 该设置收在页面右上角的齿轮菜单里，只能导航到页面 */',
+  '  inMenu?: boolean',
   '  keywords: string',
   '}',
   '',

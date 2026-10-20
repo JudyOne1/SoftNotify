@@ -11,6 +11,7 @@ import {
   useState,
   type ReactNode
 } from 'react'
+import { useRowLabelId } from '@/components/row-label'
 import { cn } from '@/lib/utils'
 
 /**
@@ -145,13 +146,23 @@ export function Select({ value, defaultValue, onValueChange, disabled = false, c
   )
 }
 
-export function SelectTrigger({ className, children, ...props }: React.ComponentProps<'button'>): React.JSX.Element {
+export function SelectTrigger({
+  className,
+  children,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
+  ...props
+}: React.ComponentProps<'button'>): React.JSX.Element {
   const ctx = useSelect('SelectTrigger')
+  const rowLabelId = useRowLabelId()
+  const labelledBy = ariaLabel ? undefined : (ariaLabelledBy ?? rowLabelId)
   return (
     <button
       type="button"
       id={ctx.triggerId}
       disabled={ctx.disabled}
+      aria-label={ariaLabel}
+      aria-labelledby={labelledBy}
       aria-haspopup="listbox"
       aria-expanded={ctx.open}
       aria-controls={ctx.listId}

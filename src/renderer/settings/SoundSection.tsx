@@ -4,22 +4,56 @@ import { BellRing, Play, Volume2, VolumeX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DebouncedSlider } from '@/components/debounced-slider'
+import { Segmented } from '@/components/ui/segmented'
 import { SOUND_PRESETS } from '../audio/chime'
+import { isVoicePackAvailable } from '../audio/voice'
 import { SettingsGroup, SettingsRow } from './SettingsGroup'
 import { SettingsSwitch } from '@/components/settings-switch'
 import type { SettingsActions } from './useSettingsActions'
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`
 
+type SoundTab = 'sound' | 'voice' | 'notice'
+
+const TAB_OPTIONS = [
+  { value: 'sound', label: '声音' },
+  { value: 'voice', label: '语音' },
+  { value: 'notice', label: '通知' }
+] as const
+
+const VOICE_LABELS = new Set(['启用语音提醒', '语音音量', '语音包'])
+const NOTICE_LABELS = new Set(['重要提醒系统通知', '重要提醒追到点', '系统通知权限', '试听提示音'])
+
 export default function SoundSection({
   config,
-  actions
+  actions,
+  focusSetting
 }: {
   config: Config
   actions: SettingsActions
+  /** 从设置搜索跳过来时，自动切到目标设置所在的分段 */
+  focusSetting?: string | null
 }): React.JSX.Element {
+  const [tab, setTab] = useState<SoundTab>('sound')
   const [audioMissing, setAudioMissing] = useState(false)
+  const [voiceAvailable, setVoiceAvailable] = useState<boolean | null>(null)
   const knownPack = config.voicePack === 'softnotify-zh-calm'
+  useEffect(() => {
+    if (!focusSetting) return
+    if (VOICE_LABELS.has(focusSetting)) setTab('voice')
+    else if (NOTICE_LABELS.has(focusSetting)) setTab('notice')
+    else setTab('sound')
+  }, [focusSetting])
+  useEffect(() => {
+    let alive = true
+    setVoiceAvailable(null)
+    void isVoicePackAvailable(config.voicePack).then((available) => {
+      if (alive) setVoiceAvailable(available)
+    })
+    return () => {
+      alive = false
+    }
+  }, [config.voicePack])
   useEffect(() => {
     if (config.audioMode !== 'file' || !config.audioFileName) {
       setAudioMissing(false)
@@ -37,6 +71,14 @@ export default function SoundSection({
 
   return (
     <>
+      <Segmented
+        label="声音与通知分类"
+        value={tab}
+        options={TAB_OPTIONS}
+        onChange={setTab}
+        className="mb-4"
+      />
+      {tab === 'sound' && (<>
       <SettingsGroup title="提醒声音" hint="关闭后所有提醒保持静音，弹幕仍会正常显示">
         <SettingsRow label="声音提醒">
           <SettingsSwitch checked={config.soundEnabled} onCheckedChange={(v) => void actions.patch({ soundEnabled: v })} />
@@ -107,6 +149,8 @@ export default function SoundSection({
         )}
       </SettingsGroup>
 
+      </>)}
+      {tab === 'voice' && (
       <SettingsGroup title="语音提醒" hint="提示音播放完成后，再播放预生成的语音片段；语音默认关闭">
         <SettingsRow label="启用语音提醒">
           <SettingsSwitch checked={config.voiceEnabled} onCheckedChange={(v) => void actions.patch({ voiceEnabled: v })} />
@@ -126,7 +170,13 @@ export default function SoundSection({
         </SettingsRow>
         <SettingsRow
           label="语音包"
-          hint={knownPack ? '首个内置包：轻柔播报·简短' : `配置里的语音包 ${config.voicePack} 未安装，提醒会只播提示音`}
+          hint={!knownPack
+            ? `配置里的语音包 ${config.voicePack} 未安装，提醒会只播提示音`
+            : voiceAvailable === null
+              ? '正在检查语音素材…'
+              : voiceAvailable
+                ? '首个内置包：轻柔播报·简短'
+                : '当前构建没有包含语音素材，语音不会播放；提示音仍正常'}
         >
           <Select value={config.voicePack} disabled={!config.voiceEnabled} onValueChange={(v) => void actions.patch({ voicePack: v })}>
             <SelectTrigger className="min-w-32">
@@ -141,7 +191,7 @@ export default function SoundSection({
           <Button
             variant="secondary"
             size="sm"
-            disabled={!config.voiceEnabled || actions.testingVoice}
+            disabled={!config.voiceEnabled || actions.testingVoice || voiceAvailable === false}
             onClick={() => void actions.previewVoice()}
           >
             <Play />
@@ -150,6 +200,8 @@ export default function SoundSection({
         </SettingsRow>
       </SettingsGroup>
 
+      )}
+      {tab === 'notice' && (
       <SettingsGroup title="通知行为">
         <SettingsRow
           label="重要提醒系统通知"
@@ -188,6 +240,7 @@ export default function SoundSection({
           </Button>
         </SettingsRow>
       </SettingsGroup>
+      )}
     </>
   )
 }

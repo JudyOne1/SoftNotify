@@ -12,16 +12,20 @@ interface CreateMenuOption<T extends string | number> {
 function CreateMenu<T extends string | number>({
   label,
   options,
-  onSelect
+  onSelect,
+  disabled = false,
+  title
 }: {
   label: string
   options: Array<CreateMenuOption<T>>
   onSelect: (value: T) => void
+  disabled?: boolean
+  title?: string
 }): JSX.Element {
   return (
     <PopoverPrimitive.Root>
       <PopoverPrimitive.Trigger asChild>
-        <Button variant="default" size="sm">
+        <Button variant="default" size="sm" disabled={disabled} title={title}>
           <Plus />
           {label}
           <ChevronDown className="opacity-70" />

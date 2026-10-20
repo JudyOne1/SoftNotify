@@ -48,12 +48,14 @@ const CREATE_OPTIONS: Array<CreateMenuOption<'blank' | number>> = [
 interface Props {
   /** 今日各项打卡数 */
   todayByItem?: Record<string, number>
+  /** 后端上限；到顶时禁用新增，避免静默截断 */
+  limit: number
   reminders: ReminderItem[]
   onChange: (next: ReminderItem[]) => void
   onTest: (id: string) => void
 }
 
-export default function RemindersSection({ todayByItem = {}, reminders, onChange, onTest }: Props): React.JSX.Element {
+export default function RemindersSection({ todayByItem = {}, limit, reminders, onChange, onTest }: Props): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const selected = reminders.find((item) => item.id === selectedId) ?? null
   const arrived = useArrivedIds(reminders.map((item) => item.id))
@@ -63,6 +65,7 @@ export default function RemindersSection({ todayByItem = {}, reminders, onChange
   }
 
   function add(presetIndex: number | null): void {
+    if (reminders.length >= limit) return
     const preset = presetIndex === null ? null : REMINDER_PRESETS[presetIndex]
     const id = newId()
     onChange([
@@ -85,10 +88,15 @@ export default function RemindersSection({ todayByItem = {}, reminders, onChange
 
   return (
     <>
-      <div className="mb-3 flex justify-end">
+      <div className="mb-3 flex items-center justify-end gap-2.5">
+        {reminders.length >= limit && (
+          <span className="text-note text-muted-foreground">已达上限 {limit} 条</span>
+        )}
         <CreateMenu
           label="添加提醒"
           options={CREATE_OPTIONS}
+          disabled={reminders.length >= limit}
+          title={reminders.length >= limit ? `最多 ${limit} 条提醒` : undefined}
           onSelect={(value) => add(value === 'blank' ? null : value)}
         />
       </div>

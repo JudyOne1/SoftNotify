@@ -808,12 +808,11 @@ body.native-material {
 }
 
 @keyframes welcome-danmaku {
-  0%,
-  8% {
+  /* 不设两端停留：旧版 62%-100% 停在轨道外，用户会看到一秒多的空框 */
+  from {
     transform: translate(0, -50%);
   }
-  62%,
-  100% {
+  to {
     transform: translate(calc(-100% - 376px), -50%);
   }
 }

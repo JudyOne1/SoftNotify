@@ -58,11 +58,20 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
     }
   }
 
+  /** 自定义音频必须走 Tauri asset URL；media:// 是 Electron 迁移遗留，WebView 不认 */
+  async function playAudioFile(fileName: string, volume?: number): Promise<void> {
+    const url = await window.notifyAPI.audioUrl(fileName)
+    if (!url) throw new Error('audio file missing')
+    const audio = new Audio(url)
+    if (volume !== undefined) audio.volume = Math.min(1, Math.max(0, volume))
+    await audio.play()
+  }
+
   async function previewAudioFile(): Promise<void> {
     if (!config?.audioFileName) return
     show('正在试听自定义提示音', 'info')
     try {
-      await new Audio(`media://localhost/${config.audioFileName}`).play()
+      await playAudioFile(config.audioFileName)
     } catch {
       show('自定义音频试听失败', 'error')
     }
@@ -73,9 +82,7 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
     if (volume <= 0) return
     try {
       if (config?.audioMode === 'file' && config.audioFileName) {
-        const audio = new Audio(`media://localhost/${config.audioFileName}`)
-        audio.volume = Math.min(1, volume)
-        await audio.play()
+        await playAudioFile(config.audioFileName, volume)
       } else {
         playPreset(config?.soundPreset ?? 'classic', volume)
       }
@@ -107,6 +114,16 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
       show('语音素材尚未安装或播放失败', 'error')
     } finally {
       setTestingVoice(false)
+    }
+  }
+
+  /** 勾掉/取消勾掉待办：动作本身不返回配置，靠主进程的 config:changed 广播回填 */
+  async function todoDone(id: string, done: boolean): Promise<void> {
+    try {
+      await write(() => window.notifyAPI.todoDone(id, done))
+      show(done ? '已完成' : '已恢复待办', 'info')
+    } catch {
+      show('更新待办失败，请重试', 'error')
     }
   }
 
@@ -142,7 +159,8 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
     previewVoiceAtVolume,
     testingVoice,
     chooseAudioFile,
-    deleteProfile
+    deleteProfile,
+    todoDone
   }
 }
 

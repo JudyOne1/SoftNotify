@@ -169,6 +169,25 @@ pub fn audio_missing(app: AppHandle, file_name: String) -> bool {
     crate::audio::is_missing(&app, &file_name)
 }
 
+#[tauri::command]
+pub fn app_limits() -> Value {
+    json!({
+        "reminders": crate::config::MAX_REMINDERS,
+        "schedules": crate::config::MAX_SCHEDULES,
+        "todos": crate::config::MAX_TODOS,
+        "profiles": crate::config::MAX_PROFILES
+    })
+}
+
+/// 设置页试听自定义音频用的绝对路径；bridge 层再转 asset URL。
+/// 返回 None 表示文件已不在应用目录，和 audio_missing 的口径一致。
+#[tauri::command]
+pub fn audio_url(app: AppHandle, file_name: String) -> Option<String> {
+    crate::audio::audio_path(&app, &file_name)
+        .filter(|path| path.is_file())
+        .map(|path| path.to_string_lossy().to_string())
+}
+
 /// 只用数字三段比较，避免为一次更新检查引入依赖；None 表示格式不认识
 fn version_newer(candidate: &str, current: &str) -> Option<bool> {
     let parse = |s: &str| -> Option<Vec<u64>> {

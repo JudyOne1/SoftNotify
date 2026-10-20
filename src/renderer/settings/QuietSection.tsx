@@ -25,9 +25,9 @@ export default function QuietSection({
           hint={crossesMidnight ? '跨零点：从当天开始到次日结束' : undefined}
           error={sameBounds ? '开始与结束相同不会静默任何时间' : undefined}
         >
-          <TimeField disabled={!config.quietEnabled} value={config.quietStart} onChange={(v) => void actions.patch({ quietStart: v })} />
+          <TimeField label="安静时段开始" disabled={!config.quietEnabled} value={config.quietStart} onChange={(v) => void actions.patch({ quietStart: v })} />
           <span className="text-muted-foreground">{crossesMidnight ? '至次日' : '至'}</span>
-          <TimeField disabled={!config.quietEnabled} value={config.quietEnd} onChange={(v) => void actions.patch({ quietEnd: v })} />
+          <TimeField label="安静时段结束" disabled={!config.quietEnabled} value={config.quietEnd} onChange={(v) => void actions.patch({ quietEnd: v })} />
         </SettingsRow>
       </SettingsGroup>
 

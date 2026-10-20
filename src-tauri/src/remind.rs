@@ -16,6 +16,9 @@ pub struct ReminderPayload {
     pub audio_url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub item_id: Option<String>,
+    /// 条目类型：reminder / schedule / todo；弹幕「完成了」据此决定是否勾掉待办
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -112,6 +115,7 @@ pub fn remind(
         volume: cfg.volume,
         audio_url: audio_url(app, &cfg),
         item_id: Some(item_id.to_string()),
+        source: cfg.find_item(item_id).map(|item| item.source().to_string()),
         name: None,
         priority: None,
         sound_preset: None,
@@ -256,6 +260,7 @@ pub fn send_direct(app: &AppHandle, text: &str, sound: bool, volume: f64) {
         volume,
         audio_url: audio_url(app, &cfg),
         item_id: None,
+        source: None,
         name: None,
         priority: None,
         sound_preset: Some(cfg.sound_preset.clone()),

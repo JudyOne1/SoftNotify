@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Config } from '@shared/types'
 import { cn } from '@/lib/utils'
 import { ErrorBlock } from '@/components/error-block'
@@ -23,6 +23,17 @@ const FORM_OPTIONS = [
   { value: 'card' as const, label: '角落卡片' }
 ]
 
+type DanmakuTab = 'style' | 'screen' | 'interaction'
+
+const TAB_OPTIONS = [
+  { value: 'style', label: '样式' },
+  { value: 'screen', label: '屏幕' },
+  { value: 'interaction', label: '交互' }
+] as const
+
+const SCREEN_LABELS = new Set(['输出屏幕', '显示区域'])
+const INTERACTION_LABELS = new Set(['悬停操作', '逐级升级', '节日祝福'])
+
 const SPEED_PRESETS = [
   { label: '慢速', sec: 17 },
   { label: '正常', sec: 11 },
@@ -46,7 +57,8 @@ export default function DanmakuSection({
   displays,
   displaysFailed,
   onRetryDisplays,
-  actions
+  actions,
+  focusSetting
 }: {
   config: Config
   displays: DisplayInfo[] | null
@@ -54,15 +66,33 @@ export default function DanmakuSection({
   displaysFailed: boolean
   onRetryDisplays: () => void
   actions: SettingsActions
+  /** 从设置搜索跳过来时，自动切到目标设置所在的分段 */
+  focusSetting?: string | null
 }): React.JSX.Element {
+  const [tab, setTab] = useState<DanmakuTab>('style')
   const [tuneOpen, setTuneOpen] = useState(false)
   const d = config.danmaku
   const isPresetSpeed = isPresetSpeedValue(config.speedSeconds)
   const showTune = tuneOpen || !isPresetSpeed
   const isCard = config.danmaku.form === 'card'
 
+  useEffect(() => {
+    if (!focusSetting) return
+    if (SCREEN_LABELS.has(focusSetting)) setTab('screen')
+    else if (INTERACTION_LABELS.has(focusSetting)) setTab('interaction')
+    else setTab('style')
+  }, [focusSetting])
+
   return (
     <>
+      <Segmented
+        label="弹幕设置分类"
+        value={tab}
+        options={TAB_OPTIONS}
+        onChange={setTab}
+        className="mb-4"
+      />
+      {tab === 'style' && (
       <SettingsGroup title="弹幕样式">
         <SettingsRow label="呈现形态" hint={isCard ? '固定在屏幕角落出现，读完自动消失' : '从屏幕一侧横飘到另一侧'}>
           <Segmented
@@ -187,6 +217,8 @@ export default function DanmakuSection({
         </SettingsRow>
       </SettingsGroup>
 
+      )}
+      {tab === 'screen' && (
       <SettingsGroup title="区域与屏幕" hint="控制弹幕出现在哪些屏幕和垂直区域">
         <SettingsRow label="输出屏幕">
           <Select value={config.displayMode} onValueChange={(v) => void actions.patch({ displayMode: v as Config['displayMode'] })}>
@@ -266,6 +298,8 @@ export default function DanmakuSection({
         )}
       </SettingsGroup>
 
+      )}
+      {tab === 'interaction' && (
       <SettingsGroup title="交互与提醒">
         <SettingsRow label="悬停操作" hint="鼠标移入时暂停飘动并显示打卡操作">
           <SettingsSwitch checked={config.hoverInteraction} onCheckedChange={(v) => void actions.patch({ hoverInteraction: v })} />
@@ -277,6 +311,7 @@ export default function DanmakuSection({
           <SettingsSwitch checked={config.festivalEnabled} onCheckedChange={(v) => void actions.patch({ festivalEnabled: v })} />
         </SettingsRow>
       </SettingsGroup>
+      )}
     </>
   )
 }

@@ -119,7 +119,8 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
             blockMargin={2}
             blockRadius={2}
             labels={{
-              totalCount: '{{year}} 年共 {{count}} 次打卡',
+              // 数据窗口固定是「最近 365 天」，跨年时 {{year}} 会写成首日年份（如 2025）
+              totalCount: metric === 'checkins' ? '最近一年共 {{count}} 次打卡' : '最近一年共 {{count}} 分钟活跃',
               months: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
               weekdays: ['日', '一', '二', '三', '四', '五', '六'],
               legend: { less: '少', more: '多' }

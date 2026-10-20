@@ -746,6 +746,15 @@ impl ItemRef<'_> {
     pub fn is_todo(&self) -> bool {
         matches!(self, ItemRef::Todo(_))
     }
+
+    /// 渲染层用它区分「完成了」对待办要做什么；调度来源与条目类型不是一回事
+    pub fn source(&self) -> &'static str {
+        match self {
+            ItemRef::Reminder(_) => "reminder",
+            ItemRef::Schedule(_) => "schedule",
+            ItemRef::Todo(_) => "todo",
+        }
+    }
 }
 
 pub(crate) fn start_of_today_ms() -> i64 {

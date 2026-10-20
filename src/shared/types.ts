@@ -219,6 +219,14 @@ export interface Config {
   voiceGapMs: number
 }
 
+/** 后端清洗上限；前端用它提前禁用新增，避免静默截断 */
+export interface AppLimits {
+  reminders: number
+  schedules: number
+  todos: number
+  profiles: number
+}
+
 export interface ReminderPayload {
   text: string
   sound: boolean
@@ -227,6 +235,8 @@ export interface ReminderPayload {
   audioUrl?: string
   /** 来源提醒项 id，用于打卡 */
   itemId?: string
+  /** 条目类型：弹幕「完成了」据此决定是否勾掉待办 */
+  source?: 'reminder' | 'schedule' | 'todo'
   /** 来源提醒项名称，用于弹幕语义图标与可读性增强 */
   name?: string
   /** 重要提醒：更大更慢展示 */

@@ -25,6 +25,7 @@ interface DanmakuItem {
   fontSize: number
   color: string
   itemId?: string
+  source?: 'reminder' | 'schedule' | 'todo'
   priority?: 'high'
   strict?: boolean
   escalate?: number
@@ -105,7 +106,8 @@ function randomItem(
   strict?: boolean,
   escalate?: number,
   name?: string,
-  progress?: { count: number; goal?: number }
+  progress?: { count: number; goal?: number },
+  source?: 'reminder' | 'schedule' | 'todo'
 ): DanmakuItem {
   const colors = THEMES[config?.theme ?? 'sky']
   const isCard = (config?.danmaku?.form ?? 'danmaku') === 'card'
@@ -133,6 +135,7 @@ function randomItem(
     ),
     color: colors[Math.floor(Math.random() * colors.length)],
     itemId,
+    source,
     progress,
     priority,
     strict,
@@ -215,7 +218,8 @@ export default function OverlayApp(): React.JSX.Element {
             payload.strict,
             payload.escalate,
             payload.name,
-            payload.todayCount === undefined ? undefined : { count: payload.todayCount, goal: payload.dailyGoal }
+            payload.todayCount === undefined ? undefined : { count: payload.todayCount, goal: payload.dailyGoal },
+            payload.source
           )
         ])
       }
@@ -299,6 +303,8 @@ export default function OverlayApp(): React.JSX.Element {
   const done = (item: DanmakuItem): void => {
     if (!item.itemId || item.completing) return
     setItems((prev) => prev.map((current) => (current.id === item.id ? { ...current, completing: true } : current)))
+    // 待办的「完成了」要真的勾掉；打卡记录保留，让今日统计仍然有落点。
+    if (item.source === 'todo') void window.notifyAPI.todoDone(item.itemId, true)
     void window.notifyAPI.checkin(item.itemId)
     window.setTimeout(() => remove(item.id), motionMs('--dur-complete', 280))
   }

@@ -9,6 +9,7 @@ import {
   Flag,
   Layers3,
   Play,
+  Repeat2,
   Settings2,
   Timer
 } from 'lucide-react'
@@ -17,11 +18,14 @@ import { computeScheduleAt } from '@shared/schedule-core'
 import { itemInEffect, profileInEffect, reminderKey, scheduleKey } from '@shared/profile-core'
 import { inQuietHours } from '@shared/quiet'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { DragStepper } from '@/components/drag-stepper'
+import { SettingsSwitch } from '@/components/settings-switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { statusTone } from '@/lib/status'
-import { formatClock, formatCountdown, formatDistance, formatResumeAt } from '@/lib/format'
+import { formatClock, formatCountdown, formatDistance, formatListTime, formatResumeAt } from '@/lib/format'
+import { nextTodo, overdueTodos, todosDueToday } from '@shared/todo-core'
 import { memberCount, toRefs } from '@/lib/profile'
 import HistorySection from './HistorySection'
 import StatsSection from './StatsSection'
@@ -33,7 +37,7 @@ interface NextItem {
   id: string
   name: string
   at: number
-  kind: 'interval' | 'schedule'
+  kind: 'interval' | 'schedule' | 'todo'
 }
 
 const FOCUS_PRESETS = [25, 45, 60]
@@ -54,6 +58,8 @@ interface Props {
   focusUnreachable?: boolean
   onRetryFocusRead?: () => void
   onManageReminders: () => void
+  onManageTodos: () => void
+  onTodoDone: (id: string, done: boolean) => void
   onApplyProfile: (id: string) => void
   onClearProfile: () => void
   onTestReminder: () => void
@@ -74,6 +80,8 @@ export default function TodaySection({
   focusUnreachable,
   onRetryFocusRead,
   onManageReminders,
+  onManageTodos,
+  onTodoDone,
   onApplyProfile,
   onClearProfile,
   onTestReminder
@@ -107,7 +115,11 @@ export default function TodaySection({
           const at = computeScheduleAt(item)
           return at > Date.now() ? { id: item.id, name: item.name, at, kind: 'schedule' } : null
         })
-      const closest = [...intervalItems, ...scheduleItems]
+      const nextPendingTodo = nextTodo(config.todos)
+      const todoItems: NextItem[] = nextPendingTodo
+        ? [{ id: nextPendingTodo.todo.id, name: nextPendingTodo.todo.name, at: nextPendingTodo.at, kind: 'todo' }]
+        : []
+      const closest = [...intervalItems, ...scheduleItems, ...todoItems]
         .filter((item): item is NextItem => item !== null)
         .sort((a, b) => a.at - b.at)[0] ?? null
       const summary = await window.notifyAPI.getStats()
@@ -124,7 +136,7 @@ export default function TodaySection({
       alive = false
       clearInterval(timer)
     }
-  }, [config.reminders, config.schedules, view])
+  }, [config.reminders, config.schedules, config.todos, view])
 
   const quietNow = inQuietHours(config.quietEnabled, config.quietStart, config.quietEnd)
   const pauseActive = config.paused || Boolean(config.pausedUntil && config.pausedUntil > Date.now())
@@ -146,6 +158,8 @@ export default function TodaySection({
     () => [...config.reminders, ...config.schedules].filter((item) => item.enabled && item.dailyGoal),
     [config.reminders, config.schedules]
   )
+  const todayTodos = useMemo(() => todosDueToday(config.todos, new Date(now)), [config.todos, now])
+  const overdueCount = useMemo(() => overdueTodos(config.todos, new Date(now)).length, [config.todos, now])
   const inEffect = profileInEffect(config)
   const activeProfile = inEffect.profile
   const memberTotal = activeProfile
@@ -367,7 +381,7 @@ export default function TodaySection({
                   if (value === 'custom') onClearProfile()
                   else onApplyProfile(value)
                 }}>
-                  <SelectTrigger className="h-8 w-40 text-ui leading-normal">
+                  <SelectTrigger className="h-8 w-40 text-ui leading-normal" aria-label="当前模式">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -383,7 +397,80 @@ export default function TodaySection({
                     : `${config.reminders.filter((item) => item.enabled).length + config.schedules.filter((item) => item.enabled).length} 项提醒各自独立`}
                 </span>
               </div>
+              <div className="flex items-center gap-3 border-t border-border px-4 py-2.5">
+                <span className="flex w-16 flex-none items-center gap-1.5 text-xs text-muted-foreground">
+                  <Repeat2 className="size-3.5" />
+                  循环
+                </span>
+                <span className="min-w-0 flex-1 text-ui">
+                  自动循环
+                  <span className="ml-2 text-xs text-muted-foreground">休息结束后自动开始下一轮</span>
+                </span>
+                <SettingsSwitch
+                  aria-label="自动循环"
+                  checked={config.pomodoroAutoLoop}
+                  onCheckedChange={(value) => onPatch({ pomodoroAutoLoop: value })}
+                />
+              </div>
 </section>
+
+{(todayTodos.length > 0 || overdueCount > 0) && (
+              <section className="mb-3 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+                <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+                  <h2 className="text-ui font-semibold">{todayTodos.length > 0 ? '今日待办' : '过期待办'}</h2>
+                  <button
+                    type="button"
+                    className="flex min-h-6 cursor-pointer items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
+                    onClick={onManageTodos}
+                  >
+                    查看全部 <ChevronRight className="size-3.5" />
+                  </button>
+                </div>
+                <div className="px-4">
+                  {todayTodos.slice(0, 3).map((todo) => {
+                    const done = Boolean(todo.doneAt)
+                    const overdue = !done && todo.dueAt < now
+                    return (
+                      <div key={todo.id} className="flex items-center gap-2.5 border-b border-border py-2 last:border-b-0">
+                        <Checkbox
+                          checked={done}
+                          aria-label={done ? `取消完成「${todo.name}」` : `完成「${todo.name}」`}
+                          onCheckedChange={(value) => onTodoDone(todo.id, Boolean(value))}
+                        />
+                        <span className={cn('min-w-0 flex-1 truncate text-ui', done && 'text-muted-foreground line-through')} title={todo.name}>
+                          {todo.name}
+                        </span>
+                        {todo.priority === 'P0' && <Flag className="size-3 flex-none text-warning" aria-label="重要待办" />}
+                        <span className={cn('flex-none text-note tabular-nums', overdue ? 'text-warning' : 'text-muted-foreground')} title={formatClock(todo.dueAt, new Date(now))}>
+                          {done ? '已完成' : overdue ? '已过期' : formatListTime(todo.dueAt, new Date(now))}
+                        </span>
+                      </div>
+                    )
+                  })}
+                  {todayTodos.length > 3 && (
+                    <button
+                      type="button"
+                      className="flex cursor-pointer items-center gap-0.5 py-2 text-left text-note text-muted-foreground transition-colors hover:text-foreground"
+                      onClick={onManageTodos}
+                    >
+                      另有 {todayTodos.length - 3} 条今日待办 <ChevronRight className="size-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                  {overdueCount > 0 && (
+                    <button
+                      type="button"
+                      className="flex cursor-pointer items-center gap-0.5 py-2 text-left text-note text-warning transition-colors hover:opacity-80"
+                      onClick={onManageTodos}
+                    >
+                      另有 {overdueCount} 条过期待办 <ChevronRight className="size-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                  {todayTodos.length === 0 && (
+                    <p className="py-2 text-ui text-muted-foreground">今天没有待办</p>
+                  )}
+                </div>
+              </section>
+)}
 
 {goalItems.length > 0 && (
               <section className="mb-3 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">

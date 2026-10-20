@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { BellOff, Pencil, ListChecks } from 'lucide-react'
 import type { TodoItem } from '@shared/types'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Disclosure } from '@/components/disclosure'
+import { PageMenu } from '@/components/page-menu'
 import { DragStepper } from '@/components/drag-stepper'
 import { EditorRow, EditorSection, EditorSheet, Field } from '@/components/editor-sheet'
 import { DatePicker } from '@/components/date-picker'
@@ -71,16 +72,23 @@ const LEADS = [
 
 interface Props {
   todos: TodoItem[]
+  /** 后端上限；到顶时禁用新增，避免新行被静默截掉 */
+  limit: number
   keepHistory: boolean
   onChange: (next: TodoItem[]) => void
   onKeepHistoryChange: (next: boolean) => void
 }
 
-export default function TodosSection({ todos, keepHistory, onChange, onKeepHistoryChange }: Props): React.JSX.Element {
+export default function TodosSection({ todos, limit, keepHistory, onChange, onKeepHistoryChange }: Props): React.JSX.Element {
   const [sort, setSort] = useState<'created' | 'priority'>('created')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const arrived = useArrivedIds(todos.map((todo) => todo.id))
-  const now = Date.now()
+  /* 页面可能开着一整天：倒计时/过期状态要自己走，不能停在首次 render 的时刻 */
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   /* 一张平铺的列表：勾掉不把它挪到别的分组里。
      之前分「未完成 / 已完成」两段各自 map，勾一下元素就从数组 A 跑到数组 B，
@@ -99,6 +107,7 @@ export default function TodosSection({ todos, keepHistory, onChange, onKeepHisto
   }
 
   function add(): void {
+    if (todos.length >= limit) return
     // 新待办默认落在「下一个整点」，提前 15 分钟提醒：填名字就能用，不用先挑时间
     const next = new Date()
     next.setMinutes(0, 0, 0)
@@ -119,21 +128,39 @@ export default function TodosSection({ todos, keepHistory, onChange, onKeepHisto
   return (
     <>
       <div className="mb-3 flex items-center gap-2">
-        <Button size="sm" onClick={add}>
+        <Button
+          size="sm"
+          disabled={todos.length >= limit}
+          title={todos.length >= limit ? `最多 ${limit} 条待办` : undefined}
+          onClick={add}
+        >
           添加待办
         </Button>
-        {todos.length > 1 && (
-          <Segmented
-            label="排序方式"
-            className="ml-auto w-40"
-            value={sort}
-            onChange={setSort}
-            options={[
-              { value: 'created', label: '创建时间' },
-              { value: 'priority', label: '优先级' }
-            ]}
-          />
+        {todos.length >= limit && (
+          <span className="text-note text-muted-foreground">已达上限 {limit} 条</span>
         )}
+        <div className="ml-auto flex items-center gap-2">
+          {todos.length > 1 && (
+            <Segmented
+              label="排序方式"
+              className="w-40"
+              value={sort}
+              onChange={setSort}
+              options={[
+                { value: 'created', label: '创建时间' },
+                { value: 'priority', label: '优先级' }
+              ]}
+            />
+          )}
+          <PageMenu label="待办设置">
+            <SettingsRow
+              label="已完成保留 30 天"
+              hint="勾掉的待办保留 30 天可回看，关掉则当天结束就清掉，未完成的始终保留"
+            >
+              <SettingsSwitch checked={keepHistory} onCheckedChange={onKeepHistoryChange} />
+            </SettingsRow>
+          </PageMenu>
+        </div>
       </div>
 
       <p className="mb-3 text-note leading-relaxed text-muted-foreground">
@@ -163,15 +190,6 @@ export default function TodosSection({ todos, keepHistory, onChange, onKeepHisto
           ))}
         </div>
       )}
-
-      <section className="mt-3 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
-        <SettingsRow
-          label="保留 30 天"
-          hint="勾掉的待办保留 30 天可以回看；关掉则当天结束就清掉。没勾掉的永远留着。"
-        >
-          <SettingsSwitch checked={keepHistory} onCheckedChange={onKeepHistoryChange} />
-        </SettingsRow>
-      </section>
 
       {selected && (
         <TodoEditor
@@ -265,6 +283,17 @@ function TodoEditor({ item, onChange, onClose, onDelete }: {
   const [customLead, setCustomLead] = useState(!LEADS.some((lead) => Number(lead.value) === item.leadMinutes))
   const [armed, setArmed] = useState(false)
 
+  const commitName = (): void => {
+    const next = name.trim() || '待办'
+    if (next !== item.name) onChange({ name: next })
+  }
+
+  // 其他编辑面板都是「关闭即保存」；这里也把名称草稿收一下，Escape 才不会白改
+  const close = (): void => {
+    commitName()
+    onClose()
+  }
+
   // 时刻一改就回写（与轮盘「滚动即保存」同一节奏），不留在草稿里等失焦
   const { date, time } = partsOf(item.dueAt)
   const commitDue = (next: { date?: string; time?: string }): void =>
@@ -276,7 +305,7 @@ function TodoEditor({ item, onChange, onClose, onDelete }: {
       open
       title={item.name || '待办'}
       description="一件事、它几点发生、提前多久提醒"
-      onClose={onClose}
+      onClose={close}
       deletion={{
         label: '删除这条待办',
         confirmText: '删除后不再提醒，这条记录也会消失。',
@@ -292,7 +321,7 @@ function TodoEditor({ item, onChange, onClose, onDelete }: {
             maxLength={20}
             placeholder="例如：接孩子"
             onChange={(event) => setName(event.target.value)}
-            onBlur={() => onChange({ name: name.trim() || '待办' })}
+            onBlur={commitName}
           />
         </Field>
         <Field label="发生时刻" hint="事情本身几点开始">
@@ -342,7 +371,7 @@ function TodoEditor({ item, onChange, onClose, onDelete }: {
       </EditorSection>
 
       <EditorSection title="状态">
-        <EditorRow label="已完成" hint="勾掉后按「保留 30 天」的设置决定留多久">
+        <EditorRow label="已完成" hint="留多久看页角齿轮里的「已完成保留 30 天」">
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">
               {item.doneAt ? `已勾掉 · ${describeDue(item.doneAt, Date.now())}` : '还没完成'}
