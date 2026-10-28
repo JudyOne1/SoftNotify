@@ -46,7 +46,7 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '呈现形态', leaf: 'danmaku', keywords: '卡片 角落 飘 样式 不飘' },
   { label: '停靠角落', leaf: 'danmaku', keywords: '位置 左下 右下 左上 右上' },
   { label: '悬浮时长', leaf: 'danmaku', keywords: '停留 多久 时间 秒' },
-  { label: '弹幕配色', leaf: 'danmaku', keywords: '颜色主题 弹幕颜色 壁纸' },
+  { label: '弹幕配色', leaf: 'danmaku', keywords: '颜色主题 弹幕颜色 壁纸 默认 白色 自定义 取色 调色 色板' },
   { label: '飘过速度', leaf: 'danmaku', keywords: '速度 快慢' },
   { label: '速度精调', leaf: 'danmaku', keywords: '秒数 快慢' },
   { label: '不透明度', leaf: 'danmaku', keywords: '透明' },

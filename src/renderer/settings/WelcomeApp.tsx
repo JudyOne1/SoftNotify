@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Bell, Coffee, Droplet, HardDrive, Moon, Power, Waves, type LucideIcon } from 'lucide-react'
 import type { Config, ScheduleItem } from '@shared/types'
-import { THEME_ACCENTS } from '@shared/theme-accents'
 import { REMINDER_PRESETS } from '@shared/templates'
 import { BouncyAccordion, type AccordionEntry } from '@/components/bouncy-accordion'
 import { Button } from '@/components/ui/button'
@@ -215,7 +214,7 @@ export default function WelcomeApp(): React.JSX.Element {
         <div className="welcome-demo-track relative mb-1.5 h-[54px] overflow-hidden rounded-lg border border-dashed border-border bg-muted/40">
           {/* 演示胶囊永远是深底，所以图标取弹幕配色的主色而不是界面色板 */}
           <span className="welcome-demo-capsule">
-            <Droplet className="size-[15px]" style={{ color: THEME_ACCENTS.sky }} aria-hidden />
+            <Droplet className="size-[15px]" style={{ color: '#79a7ff' }} aria-hidden />
             起来喝口水吧
           </span>
         </div>

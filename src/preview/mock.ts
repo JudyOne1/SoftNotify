@@ -40,7 +40,8 @@ const baseConfig: Config = {
   fullscreenDetect: true,
   pomodoroAutoLoop: false,
   missedPolicy: 'skip',
-  theme: 'sky',
+  theme: 'default',
+  danmakuColor: '#7dd3fc',
   speedSeconds: 11,
   danmaku: { opacity: 0.95, fontScale: 1.1, stroke: true, capsule: true, form: 'danmaku', cardCorner: 'bottom-right', cardSeconds: 12 },
   festivalEnabled: true,
@@ -99,14 +100,23 @@ const emitTrayRefresh = (): void => {
 
 function stats(): StatsSummary {
   const perDay: Array<{ date: string; count: number }> = []
+  /* 同一批打卡同时喂给按天和按时段，两个视图的总数才对得上 */
+  const checkinsByHour = Array.from({ length: 7 }, () => new Array<number>(24).fill(0))
   for (let i = 0; i < 365; i++) {
     const d = new Date()
     d.setDate(d.getDate() - i)
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    perDay.push({ date: key, count: Math.max(0, Math.round(8 * Math.abs(Math.sin(i * 1.7)))) })
+    const count = Math.max(0, Math.round(8 * Math.abs(Math.sin(i * 1.7))))
+    perDay.push({ date: key, count })
+    const wd = d.getDay()
+    for (let k = 0; k < count; k++) {
+      const hour = wd >= 1 && wd <= 5 ? 9 + ((i * 7 + k * 5) % 11) : 8 + ((i * 3 + k * 5) % 14)
+      checkinsByHour[wd][hour] += 1
+    }
   }
   return {
     checkinsPerDay: perDay,
+    checkinsByHour,
     activeMinutes: {},
     todayByItem: q.get('edge') === '1'
       ? { r1: 1234, r2: 999, r3: 7, s1: 0, s2: 3, 'r:r1': 1234, 'r:r2': 999, 'r:r3': 7, 's:s1': 0 }
@@ -140,6 +150,8 @@ const mock = {
     config = { ...config, ...patch }
     // 模拟系统拒绝自启：请求写进去了，回读时又变回 false
     if (q.get('fail') === 'autostart' && patch.autostart) config = { ...config, autostart: false }
+    // 真后端写盘后会广播 config:changed；预览桩也要发，浮层才能跟上配色等改动
+    configListeners.forEach((cb) => cb(config))
     return config
   },
   testReminder: async (): Promise<{ overlayDelivered: boolean }> => ({ overlayDelivered: true }),

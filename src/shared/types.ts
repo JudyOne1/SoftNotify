@@ -175,8 +175,10 @@ export interface Config {
   pomodoroAutoLoop: boolean
   /** 休眠错过提醒的策略：补发 / 丢弃 */
   missedPolicy: 'fire' | 'skip'
-  /** 弹幕颜色主题 */
-  theme: 'sky' | 'candy' | 'mono'
+  /** 弹幕颜色主题；default 是白/灰，custom 使用 danmakuColor */
+  theme: 'default' | 'custom'
+  /** 自定义弹幕颜色（#rrggbb），theme 为 custom 时生效 */
+  danmakuColor: string
   /** 弹幕速度：遍历屏幕基准秒数（3-30，越小越快） */
   speedSeconds: number
   /** 弹幕外观 */
@@ -280,6 +282,8 @@ export interface UpdateEvent {
 export interface StatsSummary {
   /** 近一年每日打卡次数 */
   checkinsPerDay: Array<{ date: string; count: number }>
+  /** 近一年「星期 × 小时」打卡分布，行 0 = 周日，共 7×24 */
+  checkinsByHour: number[][]
   /** 每日活跃分钟数 */
   activeMinutes: Record<string, number>
   /** 今日各提醒项打卡次数 */

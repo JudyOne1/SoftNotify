@@ -47,7 +47,10 @@ fn default_quiet_end() -> String {
     "08:00".into()
 }
 fn default_theme() -> String {
-    "sky".into()
+    "default".into()
+}
+fn default_danmaku_color() -> String {
+    "#7dd3fc".into()
 }
 fn default_speed_seconds() -> f64 {
     11.0
@@ -339,6 +342,9 @@ pub struct Config {
     pub missed_policy: String,
     #[serde(default = "default_theme")]
     pub theme: String,
+    /// 自定义弹幕颜色（#rrggbb）；theme = "custom" 时生效
+    #[serde(default = "default_danmaku_color")]
+    pub danmaku_color: String,
     #[serde(default = "default_speed_seconds")]
     pub speed_seconds: f64,
     /// 旧版速度档位，仅用于迁移旧配置；迁移后清除且不序列化
@@ -466,6 +472,10 @@ impl Config {
     pub fn normalize(&mut self) {
         if !self.autostart_confirmed {
             self.autostart = false;
+        }
+        // 旧版的三套预设（sky/candy/mono）已收成默认白/灰；只有 custom 保留
+        if self.theme != "custom" {
+            self.theme = "default".into();
         }
         self.reminders.truncate(MAX_REMINDERS);
         let mut seen = std::collections::HashSet::new();

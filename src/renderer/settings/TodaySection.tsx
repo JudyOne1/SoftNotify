@@ -47,7 +47,6 @@ interface Props {
   state: PomodoroState | null
   status: TrayPanelSnapshot['status'] | null
   today: TrayPanelSnapshot['today'] | null
-  theme: 'light' | 'dark'
   view: TodayView
   testingReminder: boolean
   onViewChange: (view: TodayView) => void
@@ -70,7 +69,6 @@ export default function TodaySection({
   state,
   status: statusSnapshot,
   today: todaySnapshot,
-  theme,
   view,
   testingReminder,
   onViewChange,
@@ -168,7 +166,7 @@ export default function TodaySection({
   const goalsCompleted = todaySnapshot?.goalsCompleted
     ?? goalItems.filter((item) => (stats?.todayByItem[item.id] ?? 0) >= (item.dailyGoal ?? 1)).length
 
-  if (view === 'stats') return <StatsSection theme={theme} />
+  if (view === 'stats') return <StatsSection />
   if (view === 'history') return <HistorySection />
 
   return (

@@ -33,6 +33,7 @@ function SectionRow({
   hint,
   error,
   children,
+  wide,
   className
 }: {
   label: string
@@ -40,6 +41,8 @@ function SectionRow({
   /** 行内校验错误；会用 role=alert 播报并作为行内控件的 aria-describedby */
   error?: string
   children: ReactNode
+  /** 控件需要横向铺开时（如带刻度与气泡的滑杆）让出剩余整行宽度 */
+  wide?: boolean
   className?: string
 }): React.JSX.Element {
   const labelId = useId()
@@ -58,11 +61,13 @@ function SectionRow({
           </p>
         )}
       </div>
-      {/* 槽位按内容取宽，上限 14rem（224px）刚好够「选择器 + 试听」并排一行；
-          再宽就在槽内换行，标签不会被挤窄。 */}
+      {/* 默认槽位按内容取宽，上限 14rem（224px）刚好够「选择器 + 试听」并排一行；
+          wide 行把剩余宽度全给控件，滑杆这类需要行程的控件才不会被挤窄。 */}
       <RowLabelId.Provider value={labelId}>
         <RowErrorId.Provider value={error ? errorId : null}>
-          <div className="flex max-w-56 shrink-0 flex-wrap items-center justify-end gap-2">{children}</div>
+          <div className={cn('flex flex-wrap items-center justify-end gap-2', wide ? 'min-w-0 flex-1' : 'max-w-56 shrink-0')}>
+            {children}
+          </div>
         </RowErrorId.Provider>
       </RowLabelId.Provider>
     </div>

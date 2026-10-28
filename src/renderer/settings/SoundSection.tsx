@@ -4,6 +4,7 @@ import { BellRing, Play, Volume2, VolumeX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DebouncedSlider } from '@/components/debounced-slider'
+import { VolumeSlider } from '@/components/volume-slider'
 import { Segmented } from '@/components/ui/segmented'
 import { SOUND_PRESETS } from '../audio/chime'
 import { isVoicePackAvailable } from '../audio/voice'
@@ -83,16 +84,10 @@ export default function SoundSection({
         <SettingsRow label="声音提醒">
           <SettingsSwitch checked={config.soundEnabled} onCheckedChange={(v) => void actions.patch({ soundEnabled: v })} />
         </SettingsRow>
-        <SettingsRow label="音量">
-          <DebouncedSlider
-            className="w-[208px]"
+        <SettingsRow label="音量" wide>
+          <VolumeSlider
             value={config.volume}
-            min={0}
-            max={1}
-            step={0.05}
             disabled={!config.soundEnabled}
-            format={percent}
-            icon={config.volume === 0 ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
             onCommit={(v) => void actions.patch({ volume: v }).then(() => actions.previewAtVolume(v))}
           />
         </SettingsRow>

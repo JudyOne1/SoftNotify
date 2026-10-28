@@ -1,28 +1,28 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Flame, Timer } from 'lucide-react'
-import { ActivityCalendar } from 'react-activity-calendar'
 import type { Config, StatsSummary } from '@shared/types'
 import { computeStreak } from '@shared/streak-core'
+import { ActivityHeatmap } from '@/components/ui/activity-heatmap'
 import { Button } from '@/components/ui/button'
 import { ErrorBlock } from '@/components/error-block'
 import { Disclosure } from '@/components/disclosure'
 import { cn } from '@/lib/utils'
 import { Segmented } from '@/components/ui/segmented'
 
-const METRIC_OPTIONS = [
-  { value: 'checkins' as const, label: '打卡次数' },
-  { value: 'usage' as const, label: '活跃时长' }
+const VIEW_OPTIONS = [
+  { value: 'calendar' as const, label: '按天' },
+  { value: 'hours' as const, label: '按时段' }
 ]
 
-type Metric = 'checkins' | 'usage'
+type HeatView = 'calendar' | 'hours'
 
-/** 回顾视图：活跃图 + 今日进度 + 导出。theme 为主窗口当前生效主题。 */
-export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): React.JSX.Element {
+/** 回顾视图：活跃图 + 今日进度 + 导出。 */
+export default function StatsSection(): React.JSX.Element {
   const [stats, setStats] = useState<StatsSummary | null>(null)
   const [config, setConfig] = useState<Config | null>(null)
   const [statsFailed, setStatsFailed] = useState(false)
   const [configFailed, setConfigFailed] = useState(false)
-  const [metric, setMetric] = useState<Metric>('checkins')
+  const [view, setView] = useState<HeatView>('calendar')
   const [exported, setExported] = useState(false)
   const [exportFailed, setExportFailed] = useState(false)
 
@@ -47,29 +47,15 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
     if (!stats) return []
     const today = new Date()
     const byDate = new Map(stats.checkinsPerDay.map((d) => [d.date, d.count]))
-    const out: Array<{ date: string; count: number; level: number }> = []
+    const out: Array<{ date: string; value: number }> = []
     for (let i = 364; i >= 0; i--) {
       const d = new Date(today)
       d.setDate(d.getDate() - i)
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-      if (metric === 'checkins') {
-        const count = byDate.get(key) ?? 0
-        out.push({ date: key, count, level: count === 0 ? 0 : count < 3 ? 1 : count < 6 ? 2 : count < 10 ? 3 : 4 })
-      } else {
-        const minutes = stats.activeMinutes[key] ?? 0
-        out.push({ date: key, count: minutes, level: minutes === 0 ? 0 : minutes < 120 ? 1 : minutes < 240 ? 2 : minutes < 360 ? 3 : 4 })
-      }
+      out.push({ date: key, value: byDate.get(key) ?? 0 })
     }
     return out
-  }, [stats, metric])
-
-  /* 53 周网格约 440px 宽，最小窗里溢出的那 116px 全在最右边 —— 也就是最近三周和「今天」。
-     默认 scrollLeft=0 恰好把最该看的东西留在屏幕外，所以画出来就先滚到头。 */
-  const calRef = useRef<HTMLDivElement | null>(null)
-  useLayoutEffect(() => {
-    const el = calRef.current
-    if (el && el.scrollWidth > el.clientWidth) el.scrollLeft = el.scrollWidth
-  }, [calendar])
+  }, [stats])
 
   const allItems = [...(config?.reminders ?? []), ...(config?.schedules ?? [])]
   const goalItems = allItems.filter((item) => item.enabled && item.dailyGoal)
@@ -91,42 +77,38 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-end gap-2">
-        <Segmented label="统计口径" value={metric} options={METRIC_OPTIONS} onChange={setMetric} className="w-44" />
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Segmented label="活跃图视角" value={view} options={VIEW_OPTIONS} onChange={setView} className="w-40" />
         <Button variant="secondary" size="sm" onClick={() => void exportStats()}>
           导出 JSON
         </Button>
-        {exported && <span className="text-xs text-success">已导出</span>}
+        <span role="status" aria-live="polite" className="text-xs text-success">
+          {exported ? '已导出' : ''}
+        </span>
         {exportFailed && (
           <span className="text-xs text-destructive">没能写入该位置，换一个文件夹再试</span>
         )}
       </div>
 
-      <div ref={calRef} className="overflow-x-auto rounded-lg bg-card p-4 shadow-[var(--neu-raised)]">
+      <div className="rounded-lg bg-card p-4 shadow-[var(--neu-raised)]">
         {stats ? (
-          /* 53 周网格固定约 440px：不给 min-width 的话窄窗口下 SVG 直接被容器裁掉，
-             容器又因为子元素宽度 100% 而报不出 overflow，后几个月既看不见也滚不到 */
-          <div className="min-w-[440px]">
-            <ActivityCalendar
-            data={calendar}
-            theme={{
-              light: ['#e3e6ec', '#c6e9fb', '#7dd3fc', '#38bdf8', '#0284c7'],
-              dark: ['#1e2430', '#164e63', '#0e7490', '#22d3ee', '#67e8f9']
-            }}
-            colorScheme={theme}
-            fontSize={11}
-            blockSize={6}
-            blockMargin={2}
-            blockRadius={2}
-            labels={{
-              // 数据窗口固定是「最近 365 天」，跨年时 {{year}} 会写成首日年份（如 2025）
-              totalCount: metric === 'checkins' ? '最近一年共 {{count}} 次打卡' : '最近一年共 {{count}} 分钟活跃',
-              months: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
-              weekdays: ['日', '一', '二', '三', '四', '五', '六'],
-              legend: { less: '少', more: '多' }
-            }}
+          <>
+            <ActivityHeatmap
+              mode={view}
+              data={calendar}
+              matrix={stats.checkinsByHour}
+              rowLabels={['日', '一', '二', '三', '四', '五', '六']}
+              weeks={53}
+              minCell={7}
+              weekStart={0}
+              unit="次"
+              rangeLabel="最近一年"
+              ariaLabel={view === 'calendar' ? '最近一年的打卡热力图' : '最近一年按星期与小时的打卡分布'}
             />
-          </div>
+            {calendar.every((d) => d.value === 0) && (
+              <p className="pt-2 text-center text-note text-muted-foreground">最近 365 天还没有打卡记录</p>
+            )}
+          </>
         ) : statsFailed ? (
           <Disclosure open animateOnMount>
             <ErrorBlock text="统计数据读取失败，重试即可恢复" onRetry={load} className="py-3" />
@@ -138,11 +120,6 @@ export default function StatsSection({ theme }: { theme: 'light' | 'dark' }): Re
             ))}
             <div className="pt-3 text-center text-xs text-muted-foreground">正在读取最近 365 天…</div>
           </div>
-        )}
-        {stats && calendar.every((d) => d.count === 0) && (
-          <p className="pt-2 text-center text-note text-muted-foreground">
-            {metric === 'checkins' ? '最近 365 天还没有打卡记录' : '最近 365 天还没有活跃时长记录'}
-          </p>
         )}
       </div>
 

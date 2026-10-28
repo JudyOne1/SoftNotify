@@ -7,16 +7,37 @@ import { DebouncedSlider } from '@/components/debounced-slider'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Segmented } from '@/components/ui/segmented'
 import { THEME_ACCENTS, THEME_LABELS } from '@shared/theme-accents'
+import {
+  ColorPicker,
+  ColorPickerArea,
+  ColorPickerHexInput,
+  ColorPickerHue,
+  ColorPickerPreset,
+  ColorPickerPresets,
+  ColorPickerSwatch,
+  useColorPicker
+} from '@/components/motion/color-picker'
 import ZonePicker from './ZonePicker'
 import { SettingsGroup, SettingsRow } from './SettingsGroup'
 import { SettingsSwitch } from '@/components/settings-switch'
 import type { SettingsActions } from './useSettingsActions'
 
-const THEME_OPTIONS = (Object.keys(THEME_ACCENTS) as Config['theme'][]).map((key) => ({
-  value: key,
-  label: THEME_LABELS[key],
-  accent: THEME_ACCENTS[key]
-}))
+const THEME_OPTIONS = [
+  { value: 'default' as const, label: THEME_LABELS.default, accent: THEME_ACCENTS.default },
+  { value: 'custom' as const, label: '自定义' }
+]
+
+/** 取色器预设：覆盖常见色相，先点一下就能用，想要别的再拖色板 */
+const COLOR_PRESETS = [
+  { value: '#3478f6', label: '蓝' },
+  { value: '#9270e8', label: '紫' },
+  { value: '#e66aa4', label: '粉' },
+  { value: '#e55656', label: '红' },
+  { value: '#ed9141', label: '橙' },
+  { value: '#e5b63c', label: '琥珀' },
+  { value: '#65a65a', label: '绿' },
+  { value: '#169d83', label: '青' }
+]
 
 const FORM_OPTIONS = [
   { value: 'danmaku' as const, label: '飘行弹幕' },
@@ -41,6 +62,17 @@ const SPEED_PRESETS = [
 ]
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`
+
+/** 取色面板的标题；放在 ColorPicker 里才能拿到拖动中的实时 hex */
+function CustomColorHeader(): React.JSX.Element {
+  const { hex } = useColorPicker()
+  return (
+    <div className="flex items-center justify-between">
+      <span className="text-sm">自定义颜色</span>
+      <span className="font-mono text-xs uppercase text-muted-foreground">{hex}</span>
+    </div>
+  )
+}
 const isPresetSpeedValue = (value: number): boolean => SPEED_PRESETS.some((item) => item.sec === value)
 /** 分段控件的值是字符串；精调出来的非预设值落不进任何一格 */
 const SPEED_OPTIONS = SPEED_PRESETS.map((item) => ({ value: String(item.sec), label: item.label }))
@@ -133,14 +165,43 @@ export default function DanmakuSection({
             </SettingsRow>
           </>
         )}
-        <SettingsRow label="弹幕配色" hint="滑块会染成这套配色的主色">
-          <Segmented
+        <div>
+          <SettingsRow
             label="弹幕配色"
-            value={config.theme}
-            options={THEME_OPTIONS}
-            onChange={(v) => void actions.patch({ theme: v })}
-          />
-        </SettingsRow>
+            hint={config.theme === 'custom' ? '在下方取色' : '白色文字与浅灰强调条'}
+          >
+            <Segmented
+              label="弹幕配色"
+              value={config.theme}
+              options={THEME_OPTIONS}
+              onChange={(v) => void actions.patch({ theme: v })}
+            />
+          </SettingsRow>
+          <Disclosure open={config.theme === 'custom'}>
+            <div className="border-t border-border py-3">
+              <ColorPicker
+                defaultValue={config.danmakuColor}
+                onValueCommit={(hex) => void actions.patch({ danmakuColor: hex })}
+                alpha={false}
+                aria-label="自定义弹幕颜色"
+                className="max-w-none"
+              >
+                <CustomColorHeader />
+                <ColorPickerArea label="饱和度与亮度" />
+                <ColorPickerHue label="色相" />
+                <div className="flex items-start gap-2">
+                  <ColorPickerHexInput aria-label="十六进制颜色" />
+                  <ColorPickerSwatch />
+                </div>
+                <ColorPickerPresets aria-label="预设颜色" className="justify-between px-0.5 pt-1">
+                  {COLOR_PRESETS.map((preset) => (
+                    <ColorPickerPreset key={preset.value} value={preset.value} label={preset.label} />
+                  ))}
+                </ColorPickerPresets>
+              </ColorPicker>
+            </div>
+          </Disclosure>
+        </div>
         {/* 飘行专属参数，卡片形态下没有意义 */}
         {!isCard && (
         <>

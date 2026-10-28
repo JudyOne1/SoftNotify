@@ -10,7 +10,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import type { Config, DanmakuStyle } from '@shared/types'
-import { THEME_ACCENTS } from '@shared/theme-accents'
+import { themeAccent } from '@shared/theme-accents'
 import { playReminderSequence } from '../audio/voice'
 import { formatNow } from '@/lib/format'
 import { unlockAudio } from '../audio/chime'
@@ -40,11 +40,8 @@ interface DanmakuItem {
   progress?: { count: number; goal?: number }
 }
 
-const THEMES: Record<Config['theme'], string[]> = {
-  sky: ['#7dd3fc', '#a5f3fc', '#fde68a', '#fca5a5', '#bef264', '#f0abfc'],
-  candy: ['#f9a8d4', '#f0abfc', '#c4b5fd', '#fda4af', '#fcd34d'],
-  mono: ['#f9fafb', '#e5e7eb', '#d1d5db']
-}
+/** 默认弹幕：白/灰三档，保留原来的随机层次 */
+const DEFAULT_DANMAKU_COLORS = ['#f9fafb', '#e5e7eb', '#d1d5db']
 
 const DEFAULT_STYLE: DanmakuStyle = {
   opacity: 1,
@@ -109,7 +106,9 @@ function randomItem(
   progress?: { count: number; goal?: number },
   source?: 'reminder' | 'schedule' | 'todo'
 ): DanmakuItem {
-  const colors = THEMES[config?.theme ?? 'sky']
+  const theme = config?.theme ?? 'default'
+  /* 自定义就只用用户选的那一支颜色；默认仍是原来的白/灰随机 */
+  const colors = theme === 'custom' ? [themeAccent('custom', config?.danmakuColor)] : DEFAULT_DANMAKU_COLORS
   const isCard = (config?.danmaku?.form ?? 'danmaku') === 'card'
   // speedSeconds 为遍历基准秒，实际区间在其 ±25% 内浮动
   const sec = config?.speedSeconds ?? 11
@@ -141,7 +140,7 @@ function randomItem(
     strict,
     escalate,
     lane,
-    accent: THEME_ACCENTS[config?.theme ?? 'sky'],
+    accent: themeAccent(config?.theme ?? 'default', config?.danmakuColor),
     time: formatNow(),
     name
   }

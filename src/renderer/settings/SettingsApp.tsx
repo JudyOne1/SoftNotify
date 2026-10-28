@@ -307,7 +307,6 @@ export default function SettingsApp(): React.JSX.Element {
             state={pomodoro.state}
             status={statusSnapshot?.status ?? null}
             today={statusSnapshot?.today ?? null}
-            theme={effectiveTheme}
             view={leaf}
             testingReminder={actions.testingReminder}
             onViewChange={setLeaf}

@@ -1,3 +1,4 @@
+use chrono::{Datelike, Timelike};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
@@ -258,8 +259,25 @@ impl Stats {
         for (k, v) in &d.active_minutes {
             active.insert(k.clone(), Value::from(*v));
         }
+        /* 星期 × 小时打卡分布（行 0 = 周日），窗口与 checkinsPerDay 一致。
+           打卡记录带时间戳，够画「我一般在几点完成提醒」，不必另存一份矩阵。 */
+        let span = days.max(1) as i64;
+        let cutoff = today_str(now - chrono::Duration::days(span - 1));
+        let mut checkins_by_hour = vec![vec![0u64; 24]; 7];
+        for c in &d.checkins {
+            if c.date.as_str() < cutoff.as_str() {
+                continue;
+            }
+            let Some(dt) = chrono::DateTime::from_timestamp_millis(c.at) else {
+                continue;
+            };
+            let local = dt.with_timezone(&chrono::Local);
+            let row = local.weekday().num_days_from_sunday() as usize;
+            checkins_by_hour[row][local.hour() as usize] += 1;
+        }
         json!({
             "checkinsPerDay": checkins_per_day,
+            "checkinsByHour": checkins_by_hour,
             "activeMinutes": active,
             "todayByItem": today_by_item,
             "todayTotal": today_total,
