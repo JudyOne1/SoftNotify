@@ -5,8 +5,7 @@ import { ErrorBlock } from '@/components/error-block'
 import { Disclosure } from '@/components/disclosure'
 import { DebouncedSlider } from '@/components/debounced-slider'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Segmented } from '@/components/ui/segmented'
-import { THEME_ACCENTS, THEME_LABELS } from '@shared/theme-accents'
+import SegmentedControl from '@/components/arc/segmented-control/segmented-control'
 import {
   ColorPicker,
   ColorPickerArea,
@@ -23,7 +22,7 @@ import { SettingsSwitch } from '@/components/settings-switch'
 import type { SettingsActions } from './useSettingsActions'
 
 const THEME_OPTIONS = [
-  { value: 'default' as const, label: THEME_LABELS.default, accent: THEME_ACCENTS.default },
+  { value: 'default' as const, label: '默认' },
   { value: 'custom' as const, label: '自定义' }
 ]
 
@@ -117,21 +116,23 @@ export default function DanmakuSection({
 
   return (
     <>
-      <Segmented
+      <SegmentedControl
         label="弹幕设置分类"
         value={tab}
         options={TAB_OPTIONS}
-        onChange={setTab}
+        onValueChange={(next) => setTab(next as DanmakuTab)}
         className="mb-4"
       />
       {tab === 'style' && (
       <SettingsGroup title="弹幕样式">
         <SettingsRow label="呈现形态" hint={isCard ? '固定在屏幕角落出现，读完自动消失' : '从屏幕一侧横飘到另一侧'}>
-          <Segmented
+          <SegmentedControl
             label="呈现形态"
             value={config.danmaku.form}
             options={FORM_OPTIONS}
-            onChange={(v) => void actions.patch({ danmaku: { ...config.danmaku, form: v } })}
+            onValueChange={(next) =>
+              void actions.patch({ danmaku: { ...config.danmaku, form: next as Config['danmaku']['form'] } })
+            }
           />
         </SettingsRow>
         {isCard && (
@@ -170,11 +171,11 @@ export default function DanmakuSection({
             label="弹幕配色"
             hint={config.theme === 'custom' ? '在下方取色' : '白色文字与浅灰强调条'}
           >
-            <Segmented
+            <SegmentedControl
               label="弹幕配色"
               value={config.theme}
               options={THEME_OPTIONS}
-              onChange={(v) => void actions.patch({ theme: v })}
+              onValueChange={(next) => void actions.patch({ theme: next as Config['theme'] })}
             />
           </SettingsRow>
           <Disclosure open={config.theme === 'custom'}>
@@ -209,12 +210,11 @@ export default function DanmakuSection({
           label="飘过速度"
           hint={`${config.speedSeconds.toFixed(1)} 秒穿过屏幕`}
         >
-          <Segmented
+          <SegmentedControl
             label="飘过速度"
-            variant="segment"
             value={String(config.speedSeconds)}
             options={SPEED_OPTIONS}
-            onChange={(v) => {
+            onValueChange={(v) => {
               setTuneOpen(false)
               void actions.patch({ speedSeconds: Number(v) })
             }}

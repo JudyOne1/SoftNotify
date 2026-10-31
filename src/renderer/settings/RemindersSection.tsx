@@ -365,7 +365,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
       </EditorSection>
 
       <EditorSection title="高级" hint="少用的排程与送达细节">
-        <EditorRow label="严格模式" hint="弹幕不可忽略，只能完成或贪睡">
+        <EditorRow label="严格模式" hint="强提醒：进右下角常驻栈，只能完成或贪睡">
           <SettingsSwitch checked={item.strict ?? false} onCheckedChange={(value) => onChange({ strict: value || undefined })} />
         </EditorRow>
         <EditorRow label="系统通知" hint="除弹幕外再发一条系统通知，弹幕被拦截时也能收到">

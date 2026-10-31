@@ -1,5 +1,5 @@
 /* 临时 UI 预览壳：在纯浏览器里渲染真实前端组件，用于设计走查。不参与打包与发布。 */
-import type { Config, ReminderPayload, StatsSummary, TrayPanelSnapshot } from '@shared/types'
+import type { Config, HeadphoneStatus, ReminderPayload, StatsSummary, TrayPanelSnapshot } from '@shared/types'
 import { itemInEffect, reminderKey, scheduleKey } from '@shared/profile-core'
 
 const now = Date.now()
@@ -38,6 +38,9 @@ const baseConfig: Config = {
   quietEnd: '07:00',
   meetingDetect: true,
   fullscreenDetect: true,
+  headphoneReminder: true,
+  headphoneIntervalMinutes: 60,
+  headphoneIgnoreDnd: false,
   pomodoroAutoLoop: false,
   missedPolicy: 'skip',
   theme: 'default',
@@ -90,6 +93,10 @@ function pomodoro(): TrayPanelSnapshot['pomodoro'] {
   }
 }
 const reminderListeners = new Set<(payload: ReminderPayload) => void>()
+/* 预览专用：手动投递一条提醒，用来测强提醒栈的合并与宿主逻辑 */
+;(window as typeof window & { __previewReminder?: (payload: ReminderPayload) => void }).__previewReminder = (payload) => {
+  reminderListeners.forEach((cb) => cb(payload))
+}
 const configListeners = new Set<(c: Config) => void>()
 /* 真 app 里 refresh_tray 会广播 tray:refresh；预览桩也要发这个事件，
    否则「点了专注状态标签立刻翻身」这条路径在预览里永远测不到 */
@@ -249,14 +256,55 @@ const mock = {
   ]),
   setOverlayUiRects: (): void => undefined,
   overlayReady: (): void => {
+    // ?strong=1 时把高优先级/严格模式样例标成强提醒，方便在预览里走查右下角常驻栈
+    const strongPreview = q.get('strong') === '1'
     const samples: ReminderPayload[] = [
       { text: '起来喝口水吧', sound: false, volume: 0, itemId: 'r1', name: '喝水', todayCount: 3, dailyGoal: 6 },
-      { text: '该睡觉啦：放下手机，早点休息', sound: false, volume: 0, itemId: 's2', name: '该睡觉啦', priority: 'high', todayCount: 0, dailyGoal: 1 },
-      { text: '活动一下肩颈，看看窗外', sound: false, volume: 0, itemId: 'r3', name: '拉伸', escalate: 2, todayCount: 2 }
+      {
+        text: '该睡觉啦：放下手机，早点休息',
+        sound: false,
+        volume: 0,
+        itemId: 's2',
+        name: '该睡觉啦',
+        priority: 'high',
+        todayCount: 0,
+        dailyGoal: 1,
+        strong: strongPreview,
+        strongHost: strongPreview
+      },
+      {
+        text: '活动一下肩颈，看看窗外',
+        sound: false,
+        volume: 0,
+        itemId: 'r3',
+        name: '拉伸',
+        escalate: 2,
+        todayCount: 2,
+        strong: strongPreview,
+        strongHost: strongPreview
+      },
+      ...(strongPreview
+        ? [{
+            text: '站起来走两步，肩颈也该松一松',
+            sound: false,
+            volume: 0,
+            itemId: 'r4',
+            name: '久坐提醒',
+            strict: true,
+            strong: true,
+            strongHost: true
+          }]
+        : [])
     ]
     samples.forEach((payload, index) => {
       setTimeout(() => reminderListeners.forEach((cb) => cb(payload)), 300 + index * 900)
     })
+    // ?expand=1：预览没有 Rust 命中轮询，等样例到齐后模拟指针落在强提醒栈上
+    if (q.get('expand') === '1') {
+      window.setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('preview:overlay-hover', { detail: -1_000_000 }))
+      }, 4500)
+    }
   },
   checkin: async (): Promise<void> => undefined,
   dismissReminder: async (): Promise<void> => undefined,
@@ -269,6 +317,17 @@ const mock = {
   },
   snoozeReminder: async (): Promise<void> => undefined,
   getStats: async (): Promise<StatsSummary> => (q.get('fail') === 'stats' ? Promise.reject(new Error('io')) : stats()),
+  getHeadphoneStatus: async (): Promise<HeadphoneStatus> => ({
+    supported: q.get('fail') !== 'headphone',
+    deviceName: 'AirPods Pro',
+    headphones: true,
+    playing: true,
+    accumulatedSeconds: 23 * 60,
+    intervalMinutes: config.headphoneIntervalMinutes,
+    pending: false,
+    suppressed: false,
+    lastError: q.get('fail') === 'headphone' ? '仅支持 Windows / macOS' : null
+  }),
   getTrayPanelState: async (): Promise<TrayPanelSnapshot> =>
     (q.get('fail') === 'tray' ? Promise.reject(new Error('io')) : snapshot()),
   openMain: async (): Promise<void> => undefined,
@@ -290,7 +349,13 @@ const mock = {
     configListeners.add(cb)
     return () => configListeners.delete(cb)
   },
-  onOverlayHover: (_cb: (id: number | null) => void) => () => undefined
+  onReminderHandled: (_cb: (itemId: string) => void) => () => undefined,
+  /** 预览里没有 Rust 命中轮询，用 window 事件模拟：dispatchEvent(new CustomEvent('preview:overlay-hover', { detail: -1000000 })) */
+  onOverlayHover: (cb: (id: number | null) => void) => {
+    const handler = (event: Event): void => cb((event as CustomEvent<number | null>).detail)
+    window.addEventListener('preview:overlay-hover', handler)
+    return () => window.removeEventListener('preview:overlay-hover', handler)
+  }
 }
 
 const LONG = '提醒名称顶到二十字上限的超长中文名字不够看'

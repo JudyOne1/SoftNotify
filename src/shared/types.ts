@@ -171,6 +171,12 @@ export interface Config {
   meetingDetect: boolean
   /** 前台应用全屏（观影/游戏）时自动免打扰 */
   fullscreenDetect: boolean
+  /** 戴耳机播放达到间隔后提醒休息（默认开） */
+  headphoneReminder: boolean
+  /** 听觉健康提醒间隔（分钟，10-180） */
+  headphoneIntervalMinutes: number
+  /** 安静时段/会议/专注/全屏时也提醒（默认关闭，跟随免打扰） */
+  headphoneIgnoreDnd: boolean
   /** 番茄钟：休息结束后自动开始下一轮专注 */
   pomodoroAutoLoop: boolean
   /** 休眠错过提醒的策略：补发 / 丢弃 */
@@ -259,6 +265,10 @@ export interface ReminderPayload {
   strict?: boolean
   /** 逐级升级等级（≥2 时弹幕加码） */
   escalate?: number
+  /** 强提醒：严格模式，或重要提醒开启了追到点；进右下角常驻栈 */
+  strong?: boolean
+  /** 强提醒只在一块浮层（发声的那块）里渲染，避免多屏重复 */
+  strongHost?: boolean
 }
 
 /** 选择自定义音频的结果 */
@@ -268,6 +278,24 @@ export interface AudioChoiceResult {
   fileName?: string
   /** 失败原因：超过大小限制 / 格式不支持 / 写不进应用目录 */
   reason?: 'size' | 'ext' | 'io'
+}
+
+/** 听觉健康探测器当前快照（设置页诊断用） */
+export interface HeadphoneStatus {
+  /** 当前平台是否支持探测（仅 Windows / macOS） */
+  supported: boolean
+  deviceName: string | null
+  /** 当前默认输出是否被识别为耳机 */
+  headphones: boolean
+  /** 设备是否正在播放音频 */
+  playing: boolean
+  /** 当前累计的耳机播放秒数 */
+  accumulatedSeconds: number
+  intervalMinutes: number
+  /** 已到提醒点，但因免打扰暂未发出 */
+  pending: boolean
+  suppressed: boolean
+  lastError?: string | null
 }
 
 /** 自动更新状态 */

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { AlarmClock, BellRing, House, Settings2, type LucideIcon } from 'lucide-react'
+import { AlarmClock, BellRing, House, Pause, Play, Settings2, Volume2, VolumeX, type LucideIcon } from 'lucide-react'
 import type { AppLimits, Config, TrayPanelSnapshot, UpdateEvent } from '@shared/types'
 import RemindersSection from './RemindersSection'
 import SchedulesSection from './SchedulesSection'
@@ -13,6 +13,8 @@ import DanmakuSection, { type DisplayInfo } from './DanmakuSection'
 import AppSection from './AppSection'
 import { SectionTitle } from './SettingsGroup'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { Tooltip } from '@/components/ui/tooltip'
+import { MorphingIcon } from '@/components/ui/morphing-icon'
 import { usePomodoroState } from './usePomodoroState'
 import { useSettingsActions } from './useSettingsActions'
 import { Toast, useToast } from '@/components/toast'
@@ -74,6 +76,9 @@ const NAV: NavGroup[] = [
     ]
   }
 ]
+
+const FOOTER_ICON_BUTTON =
+  'flex size-6 flex-none cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
 
 const LEAVES = NAV.flatMap((group) => group.leaves)
 const findLeaf = (key: LeafKey): { group: NavGroup; leaf: NavLeaf } => {
@@ -285,6 +290,15 @@ export default function SettingsApp(): React.JSX.Element {
 
   const sidebarStatus = statusSnapshot?.status
   const cfg = config
+  const paused = cfg.paused || Boolean(cfg.pausedUntil && cfg.pausedUntil > Date.now())
+
+  /** 侧栏快捷开关：静音只动全局声音开关，运行/暂停只动手动暂停与临时暂停 */
+  const toggleSound = (): void => {
+    void actions.patch({ soundEnabled: !cfg.soundEnabled })
+  }
+  const togglePaused = (): void => {
+    void actions.patch(paused ? { paused: false, pausedUntil: null } : { paused: true, pausedUntil: null })
+  }
 
   /** 唯一联网动作：命令立刻返回 checking/unsupported，真实结果稍后由 update:status 事件推回 */
   async function checkUpdate(): Promise<void> {
@@ -502,15 +516,49 @@ export default function SettingsApp(): React.JSX.Element {
         <div className="border-t border-border px-2.5 py-2.5 text-micro text-muted-foreground">
           <div className="flex items-center gap-1.5">
             <span className={cn('size-1.5 flex-none rounded-full', statusTone(sidebarStatus?.kind).dot)} />
-            {sidebarStatus?.label ?? (config.paused ? '提醒已暂停' : '提醒运行中')}
+            {sidebarStatus?.label ?? (paused ? '提醒已暂停' : '提醒运行中')}
           </div>
           <div className="mt-1 flex items-center justify-between gap-1">
-            <span className="tabular-nums opacity-70">SoftNotify v{appVersion}</span>
-            <ThemeToggle
-              theme={effectiveTheme}
-              onToggle={(next) => void actions.patch({ themeMode: next })}
-              iconClassName="size-3.5"
-            />
+            <span className="tabular-nums opacity-70" title={`SoftNotify v${appVersion}`}>v{appVersion}</span>
+            <div className="flex items-center gap-0.5">
+              <Tooltip label={cfg.soundEnabled ? '静音' : '开启声音'}>
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  aria-label={cfg.soundEnabled ? '静音' : '开启声音'}
+                  title={cfg.soundEnabled ? '静音' : '开启声音'}
+                  className={cn(FOOTER_ICON_BUTTON, !cfg.soundEnabled && 'text-destructive hover:text-destructive')}
+                >
+                  <MorphingIcon
+                    from={<Volume2 className="size-3.5" />}
+                    to={<VolumeX className="size-3.5" />}
+                    active={!cfg.soundEnabled}
+                    size={14}
+                  />
+                </button>
+              </Tooltip>
+              <Tooltip label={paused ? '恢复提醒' : '暂停提醒'}>
+                <button
+                  type="button"
+                  onClick={togglePaused}
+                  aria-label={paused ? '恢复提醒' : '暂停提醒'}
+                  title={paused ? '恢复提醒' : '暂停提醒'}
+                  className={FOOTER_ICON_BUTTON}
+                >
+                  <MorphingIcon
+                    from={<Play className="size-3.5" />}
+                    to={<Pause className="size-3.5" />}
+                    active={!paused}
+                    size={14}
+                  />
+                </button>
+              </Tooltip>
+              <ThemeToggle
+                theme={effectiveTheme}
+                onToggle={(next) => void actions.patch({ themeMode: next })}
+                iconClassName="size-3.5"
+              />
+            </div>
           </div>
         </div>
       </aside>

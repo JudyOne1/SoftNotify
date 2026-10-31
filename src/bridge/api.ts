@@ -1,7 +1,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { emit } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import type { AppLimits, AudioChoiceResult, Config, ReminderPayload, StatsSummary, TrayPanelSnapshot, UpdateEvent } from '@shared/types'
+import type { AppLimits, AudioChoiceResult, Config, HeadphoneStatus, ReminderPayload, StatsSummary, TrayPanelSnapshot, UpdateEvent } from '@shared/types'
 
 /**
  * 窗口级监听：只收发给本窗口（或全体）的事件。
@@ -61,6 +61,7 @@ export const api = {
     listenEvent<string>('ui:navigate', callback),
   getHistory: (): Promise<Array<{ text: string; name?: string; at: number; result?: 'overlay' | 'system' | 'overlay+system' | 'direct' }>> => invoke('history_get'),
   getUiEnv: (): Promise<{ nativeMaterial: boolean }> => invoke('ui_env'),
+  getHeadphoneStatus: (): Promise<HeadphoneStatus> => invoke('headphone_status'),
   startFocus: (minutes: number): Promise<void> => invoke('pomodoro_start', { minutes }),
   stopPomodoro: (): Promise<void> => invoke('pomodoro_stop'),
   getPomodoroState: (): Promise<{ active: boolean; phase: 'focus' | 'break' | null; remainingMs: number; todayFocus: number }> =>
@@ -96,6 +97,9 @@ export const api = {
     ),
   onConfigChanged: (callback: (config: Config) => void): (() => void) =>
     listenEvent<Config>('config:changed', callback),
+  /** 某条提醒已在任何窗口被完成/贪睡/忽略；常驻强提醒据此同步移除 */
+  onReminderHandled: (callback: (itemId: string) => void): (() => void) =>
+    listenEvent<string>('notify:handled', callback),
   onOverlayHover: (callback: (id: number | null) => void): (() => void) =>
     listenEvent<number | null>('overlay:hover', callback)
 }

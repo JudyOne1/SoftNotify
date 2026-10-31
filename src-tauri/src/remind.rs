@@ -35,6 +35,12 @@ pub struct ReminderPayload {
     pub strict: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub escalate: Option<u32>,
+    /// 强提醒：严格模式，或重要提醒开启了追到点。手动测试与待办不进来
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub strong: Option<bool>,
+    /// 强提醒只在发声的那块浮层里渲染，避免多屏各挂一份
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub strong_host: Option<bool>,
     /// 今天已打卡次数，让弹幕上的「完成了」有落点
     #[serde(skip_serializing_if = "Option::is_none")]
     pub today_count: Option<usize>,
@@ -90,6 +96,12 @@ fn audio_url(app: &AppHandle, cfg: &crate::config::Config) -> Option<String> {
     }
 }
 
+/// 强提醒只包括「不处理就会持续打扰」的两类：严格模式与开启追到点的重要提醒。
+/// 手动测试只响一次，待办另有提前量语义，都不进常驻栈。
+fn is_strong(strict: bool, high: bool, important_repeat: bool, manual: bool, is_todo: bool) -> bool {
+    !manual && !is_todo && (strict || (high && important_repeat))
+}
+
 /// 提醒触发统一入口（移植自 Electron 版 remind()）
 /// manual=true 绕过安静时段（手动「立即提醒」/测试）；会议/全屏/番茄专注优先级最高
 pub fn remind(
@@ -124,6 +136,8 @@ pub fn remind(
         voice_gap_ms: Some(cfg.voice_gap_ms),
         strict: None,
         escalate: None,
+        strong: None,
+        strong_host: None,
         today_count: None,
         daily_goal: None,
     };
@@ -159,6 +173,9 @@ pub fn remind(
     };
     if strict {
         payload.strict = Some(true);
+    }
+    if is_strong(strict, high, cfg.important_repeat, manual, is_todo) {
+        payload.strong = Some(true);
     }
 
     let suppressed = !manual
@@ -271,6 +288,8 @@ pub fn send_direct(app: &AppHandle, text: &str, sound: bool, volume: f64) {
         voice_gap_ms: Some(cfg.voice_gap_ms),
         strict: None,
         escalate: None,
+        strong: None,
+        strong_host: None,
         today_count: None,
         daily_goal: None,
     };
@@ -284,9 +303,69 @@ pub fn send_direct(app: &AppHandle, text: &str, sound: bool, volume: f64) {
     }
 }
 
+/// 听觉健康提醒：不出声、不朗读，弹幕优先，弹幕窗口不可用时回落到系统通知，并写入历史。
+pub fn send_health(app: &AppHandle, text: &str) {
+    let cfg = app
+        .state::<AppState>()
+        .store
+        .lock()
+        .unwrap()
+        .config
+        .clone();
+    let payload = ReminderPayload {
+        text: text.to_string(),
+        sound: false,
+        volume: 0.0,
+        audio_url: None,
+        item_id: None,
+        source: None,
+        name: Some("听觉健康".into()),
+        priority: None,
+        sound_preset: None,
+        voice_clip_id: None,
+        voice_volume: None,
+        voice_gap_ms: None,
+        strict: None,
+        escalate: None,
+        strong: None,
+        strong_host: None,
+        today_count: None,
+        daily_goal: None,
+    };
+    let delivered = crate::overlay::broadcast(app, &cfg, payload);
+    let result = if delivered > 0 {
+        "overlay"
+    } else {
+        let _ = app
+            .notification()
+            .builder()
+            .title("SoftNotify · 听觉健康")
+            .body(text)
+            .show();
+        "system"
+    };
+    app.state::<AppState>()
+        .history
+        .add(crate::history::HistoryEntry {
+            text: text.to_string(),
+            name: Some("听觉健康".into()),
+            at: chrono::Local::now().timestamp_millis(),
+            result: Some(result.into()),
+        });
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{resolve_voice_clip, voice_clip_id};
+    use super::{is_strong, resolve_voice_clip, voice_clip_id};
+
+    #[test]
+    fn strong_covers_strict_and_nagging_important() {
+        assert!(is_strong(true, false, false, false, false), "严格模式必须进常驻栈");
+        assert!(is_strong(false, true, true, false, false), "重要 + 追到点必须进常驻栈");
+        assert!(!is_strong(false, true, false, false, false), "重要但没开追到点只是普通提醒");
+        assert!(!is_strong(true, false, false, true, false), "手动试听不该留下常驻卡片");
+        assert!(!is_strong(true, false, false, false, true), "待办预警另有语义，不并进来");
+    }
 
     #[test]
     fn maps_common_voice_clips() {

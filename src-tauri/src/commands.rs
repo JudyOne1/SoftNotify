@@ -1,5 +1,5 @@
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::remind;
 use crate::scheduler::Source;
@@ -122,6 +122,11 @@ pub fn app_version(app: AppHandle) -> String {
 #[tauri::command]
 pub fn ui_env() -> Value {
     json!({ "nativeMaterial": false })
+}
+
+#[tauri::command]
+pub fn headphone_status() -> crate::hearing::HearingStatus {
+    crate::hearing::snapshot()
 }
 
 #[tauri::command]
@@ -250,6 +255,8 @@ pub fn checkin(app: AppHandle, state: State<AppState>, item_id: String) {
     state.stats.add_checkin(&item_id);
     crate::snooze::reset(&item_id);
     crate::nag::clear(&item_id);
+    // 常驻强提醒可能挂在某个浮层窗口里；在别处点完成也要让那边同步摘掉
+    let _ = app.emit("notify:handled", &item_id);
     // Streak 里程碑庆祝（3/7/14/30/50/100 天连续达标）
     let (name, goal) = match state.store.lock().unwrap().config.find_item(&item_id) {
         Some(i) => (i.name().to_string(), i.daily_goal()),
@@ -279,12 +286,14 @@ pub fn checkin(app: AppHandle, state: State<AppState>, item_id: String) {
 
 /// 弹幕上点「忽略」：前端本地就把卡片摘了，主进程这边也得知道，否则追提醒停不下来
 #[tauri::command]
-pub fn nag_dismiss(item_id: String) {
+pub fn nag_dismiss(app: AppHandle, item_id: String) {
     crate::nag::clear(&item_id);
+    let _ = app.emit("notify:handled", &item_id);
 }
 
 #[tauri::command]
 pub fn snooze(app: AppHandle, item_id: String) {
+    let _ = app.emit("notify:handled", &item_id);
     crate::snooze::snooze_item(&item_id, move |id, level| {
         crate::remind::remind(&app, Source::Reminder, &id, false, level);
     });

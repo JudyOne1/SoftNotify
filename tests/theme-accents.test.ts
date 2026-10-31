@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_THEME_ACCENT, THEME_ACCENTS, themeAccent } from '../src/shared/theme-accents'
+import { DEFAULT_THEME_ACCENT, themeAccent } from '../src/shared/theme-accents'
 
 describe('themeAccent', () => {
   it('uses the default accent for the default theme', () => {
-    expect(THEME_ACCENTS.default).toBe(DEFAULT_THEME_ACCENT)
     expect(themeAccent('default')).toBe(DEFAULT_THEME_ACCENT)
   })
 

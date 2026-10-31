@@ -11,7 +11,7 @@ import { TimeField } from '@/components/time-picker'
 import { SettingsSwitch } from '@/components/settings-switch'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Segmented } from '@/components/ui/segmented'
+import SegmentedControl from '@/components/arc/segmented-control/segmented-control'
 import { SettingsRow } from './SettingsGroup'
 import { useArrivedIds } from '@/lib/arrived'
 import { cn } from '@/lib/utils'
@@ -141,11 +141,10 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
         )}
         <div className="ml-auto flex items-center gap-2">
           {todos.length > 1 && (
-            <Segmented
+            <SegmentedControl
               label="排序方式"
-              className="w-40"
               value={sort}
-              onChange={setSort}
+              onValueChange={(next) => setSort(next as 'created' | 'priority')}
               options={[
                 { value: 'created', label: '创建时间' },
                 { value: 'priority', label: '优先级' }
@@ -334,10 +333,11 @@ function TodoEditor({ item, onChange, onClose, onDelete }: {
 
       <EditorSection title="提醒" hint="弹幕文案按这两项自动算，例如「接孩子」还有 15 分钟">
         <EditorRow label="提前提醒">
-          <Segmented
+          <SegmentedControl
             label="提前提醒"
+            wrap
             value={customLead ? 'custom' : String(item.leadMinutes)}
-            onChange={(value) => {
+            onValueChange={(value) => {
               if (value === 'custom') {
                 setCustomLead(true)
                 return
@@ -361,10 +361,10 @@ function TodoEditor({ item, onChange, onClose, onDelete }: {
           </Field>
         )}
         <EditorRow label="优先级" hint={GRADE_HINT[grade]}>
-          <Segmented
+          <SegmentedControl
             label="优先级"
             value={grade}
-            onChange={(value) => onChange({ priority: value as typeof grade })}
+            onValueChange={(value) => onChange({ priority: value as typeof grade })}
             options={GRADES}
           />
         </EditorRow>

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import type { Config } from '@shared/types'
+import type { Config, HeadphoneStatus } from '@shared/types'
 import { BellRing, Play, Volume2, VolumeX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DebouncedSlider } from '@/components/debounced-slider'
 import { VolumeSlider } from '@/components/volume-slider'
-import { Segmented } from '@/components/ui/segmented'
+import SegmentedControl from '@/components/arc/segmented-control/segmented-control'
 import { SOUND_PRESETS } from '../audio/chime'
 import { isVoicePackAvailable } from '../audio/voice'
 import { SettingsGroup, SettingsRow } from './SettingsGroup'
@@ -23,7 +23,18 @@ const TAB_OPTIONS = [
 ] as const
 
 const VOICE_LABELS = new Set(['启用语音提醒', '语音音量', '语音包'])
-const NOTICE_LABELS = new Set(['重要提醒系统通知', '重要提醒追到点', '系统通知权限', '试听提示音'])
+const NOTICE_LABELS = new Set([
+  '重要提醒系统通知',
+  '重要提醒追到点',
+  '系统通知权限',
+  '试听提示音',
+  '戴耳机提醒',
+  '提醒间隔',
+  '免打扰时也提醒',
+  '当前识别'
+])
+
+const HEADPHONE_INTERVALS = [30, 45, 60, 90, 120]
 
 export default function SoundSection({
   config,
@@ -72,11 +83,11 @@ export default function SoundSection({
 
   return (
     <>
-      <Segmented
+      <SegmentedControl
         label="声音与通知分类"
         value={tab}
         options={TAB_OPTIONS}
-        onChange={setTab}
+        onValueChange={(next) => setTab(next as SoundTab)}
         className="mb-4"
       />
       {tab === 'sound' && (<>
@@ -196,7 +207,7 @@ export default function SoundSection({
       </SettingsGroup>
 
       )}
-      {tab === 'notice' && (
+      {tab === 'notice' && (<>
       <SettingsGroup title="通知行为">
         <SettingsRow
           label="重要提醒系统通知"
@@ -209,7 +220,7 @@ export default function SoundSection({
         </SettingsRow>
         <SettingsRow
           label="重要提醒追到点"
-          hint="没被点掉的重要提醒每 2 分钟再弹一次，最多 3 次；点完成或忽略立刻停。默认关"
+          hint="开了后，重要提醒会进右下角常驻栈；没处理就每 2 分钟再提醒一次，最多 3 次，完成、贪睡或忽略才移除。默认关"
         >
           <SettingsSwitch
             checked={config.importantRepeat}
@@ -235,7 +246,91 @@ export default function SoundSection({
           </Button>
         </SettingsRow>
       </SettingsGroup>
-      )}
+      <SettingsGroup title="听觉健康" hint="默认开启；累计实际耳机播放时间，几分钟的停顿不清零">
+        <HearingRows config={config} actions={actions} />
+      </SettingsGroup>
+      </>)}
     </>
   )
+}
+
+function HearingRows({ config, actions }: { config: Config; actions: SettingsActions }): React.JSX.Element {
+  const [status, setStatus] = useState<HeadphoneStatus | null>(null)
+  const intervals = HEADPHONE_INTERVALS.includes(config.headphoneIntervalMinutes)
+    ? HEADPHONE_INTERVALS
+    : [...HEADPHONE_INTERVALS, config.headphoneIntervalMinutes].sort((a, b) => a - b)
+
+  useEffect(() => {
+    let alive = true
+    const load = (): void => {
+      void window.notifyAPI.getHeadphoneStatus().then(
+        (next) => {
+          if (alive) setStatus(next)
+        },
+        () => {
+          if (alive) setStatus(null)
+        }
+      )
+    }
+    load()
+    const timer = window.setInterval(load, 3000)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [])
+
+  return (
+    <>
+      <SettingsRow label="戴耳机提醒" hint="累计耳机播放达到间隔后提醒休息；不录音，只读取输出设备和播放状态">
+        <SettingsSwitch
+          checked={config.headphoneReminder}
+          onCheckedChange={(v) => void actions.patch({ headphoneReminder: v })}
+        />
+      </SettingsRow>
+      <SettingsRow label="提醒间隔" hint="达到后提醒一次，随后继续按这个间隔提醒">
+        <Select
+          value={String(config.headphoneIntervalMinutes)}
+          disabled={!config.headphoneReminder}
+          onValueChange={(v) => void actions.patch({ headphoneIntervalMinutes: Number(v) })}
+        >
+          <SelectTrigger className="min-w-28">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {intervals.map((minutes) => (
+              <SelectItem key={minutes} value={String(minutes)}>
+                {`${minutes} 分钟`}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
+      <SettingsRow label="免打扰时也提醒" hint="安静时段、会议、专注或全屏时仍然提醒；默认关闭">
+        <SettingsSwitch
+          checked={config.headphoneIgnoreDnd}
+          disabled={!config.headphoneReminder}
+          onCheckedChange={(v) => void actions.patch({ headphoneIgnoreDnd: v })}
+        />
+      </SettingsRow>
+      <SettingsRow label="当前识别" hint="切换扬声器、有线耳机或蓝牙耳机，可在这里确认判断结果">
+        <span className="max-w-64 text-right text-note leading-snug text-muted-foreground">{describeStatus(status)}</span>
+      </SettingsRow>
+    </>
+  )
+}
+
+function describeStatus(status: HeadphoneStatus | null): string {
+  if (!status) return '检测中…'
+  if (!status.supported) return status.lastError ?? '检测中…'
+  if (status.lastError) return status.lastError
+  const parts = [
+    status.deviceName ?? '未知输出设备',
+    status.headphones ? '耳机' : '扬声器',
+    status.playing ? '播放中' : '未播放',
+    `已累计 ${Math.floor(status.accumulatedSeconds / 60)} 分钟`
+  ]
+  if (status.pending) parts.push('已到提醒点，等待免打扰结束')
+  else if (status.suppressed) parts.push('免打扰中')
+  return parts.join(' · ')
 }

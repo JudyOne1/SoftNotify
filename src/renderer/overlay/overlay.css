@@ -20,6 +20,48 @@ html.overlay-document #root {
   user-select: none;
 }
 
+/* 右下角常驻强提醒栈：普通提醒仍按自己的形态走，这里只收严格模式/追到点。
+   命中区由 Rust 轮询上报，展开时整摞向上长，不会裁切窗口外。 */
+.strong-stack {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  z-index: 20;
+  width: min(360px, calc(100vw - 40px));
+  pointer-events: auto;
+  filter: drop-shadow(0 18px 48px rgba(0, 0, 0, 0.46));
+}
+
+.strong-stack .strong-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.strong-actions button {
+  flex: 1;
+  height: 26px;
+  border: 1px solid rgba(226, 232, 240, 0.14);
+  border-radius: 7px;
+  background: rgba(9, 12, 18, 0.94);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-signature), border-color 150ms var(--ease-signature), color 150ms var(--ease-signature);
+}
+
+.strong-actions button:hover {
+  background: rgba(30, 36, 48, 0.96);
+  color: #f8fafc;
+}
+
+.strong-actions .strong-done {
+  border-color: color-mix(in srgb, var(--primary) 42%, transparent);
+  background: color-mix(in srgb, var(--primary) 16%, rgba(9, 12, 18, 0.94));
+  color: color-mix(in srgb, var(--primary) 82%, white);
+}
+
 /* 角落卡片形态：不飘，贴在选定角落纵向堆叠 */
 .overlay-root.dm-form-card {
   display: flex;

@@ -31,6 +31,9 @@ const SOUND_PRESETS: &[&str] = &[
 fn default_true() -> bool {
     true
 }
+fn default_headphone_interval() -> u32 {
+    60
+}
 fn default_name() -> String {
     "提醒".into()
 }
@@ -336,6 +339,15 @@ pub struct Config {
     pub meeting_detect: bool,
     #[serde(default = "default_true")]
     pub fullscreen_detect: bool,
+    /// 戴耳机播放达到间隔后提醒休息（默认开）
+    #[serde(default = "default_true")]
+    pub headphone_reminder: bool,
+    /// 听觉健康提醒间隔（分钟，10-180）
+    #[serde(default = "default_headphone_interval")]
+    pub headphone_interval_minutes: u32,
+    /// 安静时段/会议/专注/全屏时也提醒（默认关闭，跟随免打扰）
+    #[serde(default)]
+    pub headphone_ignore_dnd: bool,
     #[serde(default)]
     pub pomodoro_auto_loop: bool,
     #[serde(default = "default_missed_policy")]
@@ -591,6 +603,7 @@ impl Config {
         }
         self.speed_seconds = self.speed_seconds.clamp(3.0, 30.0);
         self.volume = self.volume.clamp(0.0, 1.0);
+        self.headphone_interval_minutes = self.headphone_interval_minutes.clamp(10, 180);
         if self
             .paused_until
             .is_some_and(|until| until <= chrono::Local::now().timestamp_millis())

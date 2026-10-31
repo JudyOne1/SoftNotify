@@ -5,6 +5,8 @@ import { ErrorBlock } from '@/components/error-block'
 import { Disclosure } from '@/components/disclosure'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { DateRangePicker } from '@/components/date-picker'
+import type { DateRange } from '@/components/calendar'
 import { formatListTime } from '@/lib/format'
 
 interface Entry {
@@ -14,15 +16,16 @@ interface Entry {
   result?: 'overlay' | 'system' | 'overlay+system' | 'direct'
 }
 
-type Range = 'all' | 'today' | 'week'
 type ResultFilter = 'all' | 'overlay' | 'system' | 'direct'
+
+const EMPTY_RANGE: DateRange = { from: null, to: null }
 
 /** 回顾视图：最近 50 条提醒记录。 */
 export default function HistorySection(): React.JSX.Element {
   const [items, setItems] = useState<Entry[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [query, setQuery] = useState('')
-  const [range, setRange] = useState<Range>('all')
+  const [range, setRange] = useState<DateRange>(EMPTY_RANGE)
   const [resultFilter, setResultFilter] = useState<ResultFilter>('all')
 
   const load = useCallback((): void => {
@@ -40,15 +43,16 @@ export default function HistorySection(): React.JSX.Element {
 
   const filtered = useMemo(() => {
     if (!items) return null
-    const now = Date.now()
-    const start = range === 'today'
-      ? new Date(new Date().setHours(0, 0, 0, 0)).getTime()
-      : range === 'week'
-        ? now - 7 * 24 * 60 * 60 * 1000
-        : 0
+    const start = range.from
+      ? new Date(range.from.getFullYear(), range.from.getMonth(), range.from.getDate()).getTime()
+      : 0
+    /* 结束日按整天算：选到 30 号时，30 号 23:59 的记录也要留下 */
+    const end = range.to
+      ? new Date(range.to.getFullYear(), range.to.getMonth(), range.to.getDate() + 1).getTime()
+      : Number.POSITIVE_INFINITY
     const normalizedQuery = query.trim().toLowerCase()
     return items.filter((item) => {
-      if (item.at < start) return false
+      if (item.at < start || item.at >= end) return false
       if (
         resultFilter !== 'all'
         && item.result !== resultFilter
@@ -78,33 +82,34 @@ export default function HistorySection(): React.JSX.Element {
         <div className="rounded-lg p-4 text-center text-sm text-muted-foreground shadow-[var(--neu-inset-sm)]">加载中…</div>
       )}
       {items !== null && (
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <label className="relative min-w-48 flex-1">
+        <div className="mb-3 flex flex-col gap-2">
+          <label className="relative block">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索提醒内容或名称" aria-label="搜索历史记录" className="h-9 pl-8" />
           </label>
-          <Select value={range} onValueChange={(value) => setRange(value as Range)}>
-            <SelectTrigger className="h-9 w-28" aria-label="历史时间范围"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">全部时间</SelectItem>
-              <SelectItem value="today">今天</SelectItem>
-              <SelectItem value="week">最近 7 天</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={resultFilter} onValueChange={(value) => setResultFilter(value as ResultFilter)}>
-            <SelectTrigger className="h-9 w-32" aria-label="历史处理结果"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">全部结果</SelectItem>
-              <SelectItem value="overlay">弹幕显示</SelectItem>
-              <SelectItem value="system">系统通知</SelectItem>
-              <SelectItem value="direct">直接提醒</SelectItem>
-            </SelectContent>
-          </Select>
-          {(query || range !== 'all' || resultFilter !== 'all') && (
-            <Button variant="ghost" size="icon" title="清除筛选" aria-label="清除历史筛选" onClick={() => { setQuery(''); setRange('all'); setResultFilter('all') }}>
-              <FilterX />
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <DateRangePicker
+              value={range}
+              onChange={setRange}
+              label="历史时间范围"
+              placeholder="全部时间"
+              className="h-9 max-w-full"
+            />
+            <Select value={resultFilter} onValueChange={(value) => setResultFilter(value as ResultFilter)}>
+              <SelectTrigger className="h-9 w-32" aria-label="历史处理结果"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部结果</SelectItem>
+                <SelectItem value="overlay">弹幕显示</SelectItem>
+                <SelectItem value="system">系统通知</SelectItem>
+                <SelectItem value="direct">直接提醒</SelectItem>
+              </SelectContent>
+            </Select>
+            {(query || range.from || range.to || resultFilter !== 'all') && (
+              <Button variant="ghost" size="icon" title="清除筛选" aria-label="清除历史筛选" onClick={() => { setQuery(''); setRange(EMPTY_RANGE); setResultFilter('all') }}>
+                <FilterX />
+              </Button>
+            )}
+          </div>
         </div>
       )}
       {filtered !== null && filtered.length === 0 && (

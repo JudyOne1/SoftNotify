@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { ErrorBlock } from '@/components/error-block'
 import { Disclosure } from '@/components/disclosure'
 import { cn } from '@/lib/utils'
-import { Segmented } from '@/components/ui/segmented'
+import SegmentedControl from '@/components/arc/segmented-control/segmented-control'
 
 const VIEW_OPTIONS = [
   { value: 'calendar' as const, label: '按天' },
@@ -78,7 +78,12 @@ export default function StatsSection(): React.JSX.Element {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Segmented label="活跃图视角" value={view} options={VIEW_OPTIONS} onChange={setView} className="w-40" />
+        <SegmentedControl
+          label="活跃图视角"
+          value={view}
+          options={VIEW_OPTIONS}
+          onValueChange={(next) => setView(next as HeatView)}
+        />
         <Button variant="secondary" size="sm" onClick={() => void exportStats()}>
           导出 JSON
         </Button>

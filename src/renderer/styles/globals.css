@@ -562,20 +562,6 @@
   -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 16px), transparent);
 }
 
-/* 月历翻页：整块网格从翻的方向进 14px，和欢迎页翻页同一套入场语法 */
-@keyframes month-next {
-  from { opacity: 0; transform: translateX(14px); }
-  to { opacity: 1; transform: none; }
-}
-
-@keyframes month-prev {
-  from { opacity: 0; transform: translateX(-14px); }
-  to { opacity: 1; transform: none; }
-}
-
-.anim-month-next { animation: month-next var(--dur-standard) var(--ease-entrance) both; }
-.anim-month-prev { animation: month-prev var(--dur-standard) var(--ease-entrance) both; }
-
 /* ============ 滚动条（全窗口统一，替代系统默认的突兀白条） ============ */
 * {
   scrollbar-width: thin;
@@ -834,8 +820,6 @@ body.native-material {
   .anim-sheet-out,
   .anim-pop-in,
   .anim-toast-out,
-  .anim-month-next,
-  .anim-month-prev,
   .settings-section-enter,
   .toast-enter {
     transform: none !important;

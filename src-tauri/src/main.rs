@@ -5,6 +5,7 @@ mod commands;
 mod config;
 mod festivals;
 mod fullscreen;
+mod hearing;
 mod history;
 mod meeting;
 mod overlay;
@@ -203,6 +204,7 @@ fn main() {
             commands::app_version,
             commands::app_limits,
             commands::ui_env,
+            commands::headphone_status,
             commands::displays_list,
             commands::open_external,
             commands::audio_choose,
@@ -346,6 +348,7 @@ fn main() {
             meeting::start_polling(handle.clone(), move || tray::refresh_tray(&tray_app));
             let tray_app2 = handle.clone();
             fullscreen::start_polling(handle.clone(), move || tray::refresh_tray(&tray_app2));
+            hearing::start(handle.clone());
             start_temporary_pause_watcher(handle.clone());
             start_profile_auto_watcher(handle.clone());
 

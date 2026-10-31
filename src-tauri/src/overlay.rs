@@ -353,6 +353,10 @@ pub fn broadcast(app: &AppHandle, cfg: &Config, payload: ReminderPayload) -> usi
         if i != sound_idx {
             p.voice_clip_id = None;
         }
+        // 强提醒只在发声的那块浮层里挂常驻栈，别让多屏各出一份、点掉一份还剩另一份
+        if p.strong == Some(true) {
+            p.strong_host = Some(i == sound_idx);
+        }
         if app.emit_to(label, "notify:reminder", &p).is_ok() {
             delivered += 1;
         }
