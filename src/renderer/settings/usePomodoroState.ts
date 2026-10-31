@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { startVisiblePolling } from '@/lib/poll'
 
 export interface PomodoroState {
   active: boolean
@@ -43,10 +44,10 @@ export function usePomodoroState(): {
         })
     }
     load()
-    const timer = setInterval(load, 1000)
+    const stopPolling = startVisiblePolling(load, 1000)
     return () => {
       alive = false
-      clearInterval(timer)
+      stopPolling()
     }
   }, [])
 

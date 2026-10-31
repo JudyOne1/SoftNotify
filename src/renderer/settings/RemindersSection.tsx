@@ -118,10 +118,10 @@ export default function RemindersSection({ todayByItem = {}, limit, reminders, o
           <span className="text-note text-muted-foreground">已达上限 {limit} 条</span>
         )}
         <CreateMenu
-          label="添加提醒"
+          label="新建提醒"
           options={createOptions}
           disabled={reminders.length >= limit}
-          title={reminders.length >= limit ? `最多 ${limit} 条提醒` : undefined}
+          title={reminders.length >= limit ? `最多 ${limit} 条提醒` : '新建（N）'}
           onSelect={(value) => add(value === 'blank' ? null : value)}
         />
       </div>
@@ -191,7 +191,7 @@ function ReminderRow({ item, done, selected, divided, onChange, onEdit, onTest }
   }, [item.id, item.intervalSeconds, item.anchorAt, item.enabled])
 
   return (
-    <article className={cn(
+    <article data-item-id={item.id} className={cn(
       'flex min-h-[70px] items-center gap-3 px-3.5 py-2.5 transition-colors',
       divided && 'border-t border-border',
       selected && 'bg-accent/55',

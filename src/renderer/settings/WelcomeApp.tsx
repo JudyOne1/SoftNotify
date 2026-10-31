@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Bell, Coffee, Droplet, HardDrive, Moon, Power, Waves, type LucideIcon } from 'lucide-react'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { Config, ScheduleItem } from '@shared/types'
 import { REMINDER_PRESETS } from '@shared/templates'
 import { BouncyAccordion, type AccordionEntry } from '@/components/bouncy-accordion'
@@ -99,6 +100,9 @@ const BUNDLES: Array<{
 const PAGES = ['它怎么提醒你', '用到系统的哪些地方', '挑一个开始'] as const
 
 export default function WelcomeApp(): React.JSX.Element {
+  /** 设置里的「重新查看」以只读方式打开：不选预设、不覆盖现有条目 */
+  const tour = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tour') === '1'
+  const pages = tour ? [...PAGES.slice(0, 2), '托盘里也能操作'] : PAGES
   const [picked, setPicked] = useState('coder')
 
   const [busy, setBusy] = useState(false)
@@ -129,8 +133,7 @@ export default function WelcomeApp(): React.JSX.Element {
     setFailed('')
     try {
       await window.notifyAPI.setConfig(bundle.build())
-      window.location.hash = '#/settings'
-      window.location.reload()
+      finish()
     } catch {
       // 写入失败不能照样跳到设置页：用户会以为预设已经建好
       setFailed('没能写入配置，可能是磁盘或权限问题，可以再试一次')
@@ -138,16 +141,39 @@ export default function WelcomeApp(): React.JSX.Element {
     }
   }
 
+  /** 结束/跳过都走后端收口：落盘 + 关闭欢迎窗 + 打开唯一设置窗 */
+  function finish(): void {
+    void window.notifyAPI.finishWelcome().catch(() => {
+      window.location.hash = '#/settings'
+      window.location.reload()
+    })
+  }
+
   function skip(): void {
-    window.location.hash = '#/settings'
-    window.location.reload()
+    finish()
+  }
+
+  async function closeTour(): Promise<void> {
+    try {
+      await getCurrentWindow().close()
+    } catch {
+      window.location.hash = '#/settings'
+      window.location.reload()
+    }
   }
 
   const [page, setPage] = useState(0)
+  const headingRef = useRef<HTMLHeadingElement | null>(null)
   /** 翻页方向决定入场是从右边来还是从左边来 */
   const [dir, setDir] = useState(1)
   /** 折叠列表的状态提到外面：内容区每次翻页都会重挂载，不提起来的话翻回来又变回第一项 */
   const [accOpen, setAccOpen] = useState<string | null>('notify')
+
+  /** 翻页后把焦点移到新页标题：键盘/读屏用户才能知道正文换了 */
+  useEffect(() => {
+    if (page === 0) return
+    headingRef.current?.focus({ preventScroll: true })
+  }, [page])
 
   const permissions: AccordionEntry[] = [
     {
@@ -193,36 +219,38 @@ export default function WelcomeApp(): React.JSX.Element {
   ]
 
   function go(next: number): void {
-    if (next === page || next < 0 || next >= PAGES.length) return
+    if (next === page || next < 0 || next >= pages.length) return
     setDir(next > page ? 1 : -1)
     setPage(next)
   }
 
   return (
-    <div className="h-screen overflow-auto">
-      <div className="mx-auto flex min-h-full w-full max-w-[440px] flex-col px-8 py-6 text-foreground">
-        <h1 className="mb-2 text-xl font-bold">欢迎使用 SoftNotify</h1>
-        <p className="mb-4 text-ui leading-relaxed text-muted-foreground">
-          到点提醒你喝水、护眼、活动一下。普通提醒不弹窗、不抢焦点；强提醒只在屏幕右下角排队，也不会把你从当前事情里拽出来。
+    <div className="h-screen overflow-hidden">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-[440px] flex-col px-8 py-6 text-foreground">
+        <h1 className="mb-2 text-xl font-bold">{tour ? 'SoftNotify 使用引导' : '欢迎使用 SoftNotify'}</h1>
+        <p className="mb-3 text-ui leading-relaxed text-muted-foreground">
+          {tour
+            ? '再看一遍它怎么提醒你、用到系统哪些地方。这个窗口是只读的，不会改动现有设置。'
+            : '到点提醒你喝水、护眼、活动一下。普通提醒不弹窗、不抢焦点；强提醒只在屏幕右下角排队，也不会把你从当前事情里拽出来。'}
         </p>
 
         {/* 内容区吃掉页头和页脚之间的全部空间并从顶部起排，
             所以三页等高、标题和页脚都在同一个位置 */}
-        <div key={page} className={cn('flex flex-1 flex-col', dir > 0 ? 'welcome-page-fwd' : 'welcome-page-back')}>
-        <h2 className="mb-3 text-ui font-semibold">{PAGES[page]}</h2>
+        <div key={page} className={cn('min-h-0 flex-1 overflow-y-auto', dir > 0 ? 'welcome-page-fwd' : 'welcome-page-back')}>
+        <h2 ref={headingRef} tabIndex={-1} className="mb-3 text-ui font-semibold outline-none">{pages[page]}</h2>
         {page === 0 && (<>
-        <div className="welcome-demo-track relative mb-1.5 h-[54px] overflow-hidden rounded-lg border border-dashed border-border bg-muted/40">
+        <div className="welcome-demo-track relative mb-1 h-[54px] overflow-hidden rounded-lg border border-dashed border-border bg-muted/40">
           {/* 演示胶囊永远是深底，所以图标取弹幕配色的主色而不是界面色板 */}
           <span className="welcome-demo-capsule">
             <Droplet className="size-[15px]" style={{ color: '#79a7ff' }} aria-hidden />
             起来喝口水吧
           </span>
         </div>
-        <p className="mb-5 text-note leading-relaxed text-muted-foreground">
+        <p className="mb-4 text-note leading-relaxed text-muted-foreground">
           这就是弹幕：一段轻音效，加一条从屏幕一侧飘到另一侧的字。鼠标停在上面，它会等你。
         </p>
 
-        <dl className="flex flex-col gap-3.5">
+        <dl className="flex flex-col gap-3">
           {[
             { t: '什么时候响', d: '按你设的间隔（比如每 60 分钟），或者每天的固定时间（比如 23:00 该睡了）。' },
             { t: '什么时候不响', d: '安静时段（默认 22:00 到次日 08:00）、你手动暂停的时候。全屏应用里也可以选择安静。' },
@@ -244,7 +272,22 @@ export default function WelcomeApp(): React.JSX.Element {
         <BouncyAccordion entries={permissions} value={accOpen} onValueChange={setAccOpen} />
         </>)}
 
-        {page === 2 && (<>
+        {page === 2 && tour && (<>
+        <p className="mb-3 text-note leading-relaxed text-muted-foreground">
+          平时不用打开主窗口，托盘就能完成大部分操作：
+        </p>
+        <div className="rounded-lg border border-border bg-card/60 p-4">
+          <p className="text-ui font-semibold">左键托盘图标打开面板</p>
+          <ul className="mt-2 flex flex-col gap-1.5 text-note leading-relaxed text-muted-foreground">
+            <li>暂停 / 恢复提醒，或临时暂停一段时间</li>
+            <li>补打卡、开始专注，查看今日进度</li>
+            <li>最近提醒记录与模式切换</li>
+          </ul>
+          <p className="mt-2 text-note leading-relaxed text-muted-foreground">右键托盘图标是系统菜单，可以快速暂停或退出。</p>
+        </div>
+        </>)}
+
+        {page === 2 && !tour && (<>
         <p className="mb-3 text-note leading-relaxed text-muted-foreground">
           选完只是建几条提醒，名字、间隔、目标之后都能改。
         </p>
@@ -279,16 +322,22 @@ export default function WelcomeApp(): React.JSX.Element {
             )
           })}
         </div>
+        <div className="mt-4 rounded-lg border border-border bg-card/60 p-3">
+          <p className="text-ui font-semibold">托盘里也能操作</p>
+          <p className="mt-1 text-note leading-relaxed text-muted-foreground">
+            开始后不用打开主窗口：左键托盘图标可以暂停、补打卡、开始专注，或看最近记录。
+          </p>
+        </div>
         </>)}
         </div>
 
         <div className="mt-6 flex items-center justify-center">
-          {PAGES.map((label, index) => (
+          {pages.map((label, index) => (
             <button
               key={label}
               type="button"
               onClick={() => go(index)}
-              aria-label={`第 ${index + 1} 页，共 ${PAGES.length} 页：${label}`}
+              aria-label={`第 ${index + 1} 页，共 ${pages.length} 页：${label}`}
               aria-current={index === page ? 'true' : undefined}
               className="group flex size-6 cursor-pointer items-center justify-center"
             >
@@ -305,20 +354,28 @@ export default function WelcomeApp(): React.JSX.Element {
 
         {/* h-9：最后一页的主按钮比 sm 按钮高 4px，不给它钉住高度的话页脚会跟着跳 */}
         <div className="mt-2 flex h-9 items-center justify-between gap-3 pt-2">
-          <Button variant="ghost" size="sm" disabled={busy} onClick={skip}>
-            跳过，自己配置
-          </Button>
+          {tour ? (
+            <Button variant="ghost" size="sm" onClick={() => void closeTour()}>
+              关闭
+            </Button>
+          ) : (
+            <Button variant="ghost" size="sm" disabled={busy} onClick={skip}>
+              跳过，自己配置
+            </Button>
+          )}
           <div className="flex items-center gap-2">
             {page > 0 && (
               <Button variant="ghost" size="sm" disabled={busy} onClick={() => go(page - 1)}>
                 上一页
               </Button>
             )}
-            {page < PAGES.length - 1 ? (
+            {page < pages.length - 1 ? (
               <Button variant="secondary" size="sm" disabled={busy} onClick={() => go(page + 1)}>
                 下一页
                 <ArrowRight className="size-4" aria-hidden />
               </Button>
+            ) : tour ? (
+              <Button onClick={() => void closeTour()}>知道了</Button>
             ) : (
               <Button disabled={busy} onClick={() => void start()} className="group hover:ring-2 hover:ring-primary/45">
                 <span className="transition-transform duration-[280ms] ease-[var(--ease-signature)] group-hover:translate-x-0.5">

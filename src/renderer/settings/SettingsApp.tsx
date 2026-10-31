@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { AlarmClock, BellRing, House, Pause, Play, Settings2, Volume2, VolumeX, type LucideIcon } from 'lucide-react'
+import { AlarmClock, BarChart3, BellRing, ChevronDown, House, Pause, Play, Settings2, Volume2, VolumeX, type LucideIcon } from 'lucide-react'
 import type { AppLimits, Config, TrayPanelSnapshot, UpdateEvent } from '@shared/types'
 import RemindersSection from './RemindersSection'
 import SchedulesSection from './SchedulesSection'
@@ -26,6 +26,7 @@ import { statusTone } from '@/lib/status'
 import { describeProfile, toRefs } from '@/lib/profile'
 import { cn } from '@/lib/utils'
 import { motionMs } from '@/lib/motion'
+import { startVisiblePolling } from '@/lib/poll'
 
 type LeafKey = TodayView | 'reminders' | 'schedules' | 'todos' | 'profiles' | 'sound' | 'quiet' | 'danmaku' | 'app'
 
@@ -50,7 +51,13 @@ const NAV: NavGroup[] = [
     icon: House,
     label: '今天',
     leaves: [
-      { key: 'overview', label: '概览', title: '今天', hint: '当前状态与今天要做的事' },
+      { key: 'overview', label: '概览', title: '今天', hint: '当前状态与今天要做的事' }
+    ]
+  },
+  {
+    icon: BarChart3,
+    label: '回顾',
+    leaves: [
       { key: 'stats', label: '统计', title: '统计', hint: '回顾打卡、专注与本机活跃情况' },
       { key: 'history', label: '历史', title: '历史', hint: '最近 50 条提醒记录，仅保存在本机' }
     ]
@@ -114,7 +121,9 @@ export default function SettingsApp(): React.JSX.Element {
   const [effectiveTheme, setEffectiveTheme] = useState<'light' | 'dark'>('dark')
   /** 搜索跳转后需要定位并高亮的设置行 */
   const [pendingSetting, setPendingSetting] = useState<string | null>(null)
-  const { toast, show } = useToast()
+  /** 从历史记录跳回来源条目时，需要定位并高亮的列表行 */
+  const [pendingItem, setPendingItem] = useState<string | null>(null)
+  const { toast, show, dismiss } = useToast()
   const pomodoro = usePomodoroState()
   const mainRef = useRef<HTMLElement>(null)
   const [externalChange, setExternalChange] = useState(false)
@@ -123,6 +132,8 @@ export default function SettingsApp(): React.JSX.Element {
   /** 子菜单的错开进场要等第一次换组才解锁：闸门若挂在"过一帧之后"，
       解锁本身就会让当下展开的那一组补播一次进场 */
   const [navAnim, setNavAnim] = useState(false)
+  /** 各组独立展开：默认全部展开，用户不必先记住统计/历史属于哪个组再点开 */
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set(NAV.map((item) => item.label)))
   /** 选中行的高亮是一枚会滑动的指示层，不再是每行各自换底色 */
   const [pill, setPill] = useState<{ top: number; left: number; width: number; height: number } | null>(null)
   /** 本窗口自己发起的写请求数；用于区分 config:changed 是别人改的还是自己改的 */
@@ -135,6 +146,21 @@ export default function SettingsApp(): React.JSX.Element {
     lastGroup.current = groupLabel
     setNavAnim(true)
   }, [groupLabel])
+
+  /** 从搜索或托盘跳到一个被收起的组时，先把它的子项放出来 */
+  useEffect(() => {
+    if (!groupLabel) return
+    setOpenGroups((prev) => (prev.has(groupLabel) ? prev : new Set(prev).add(groupLabel)))
+  }, [groupLabel])
+
+  const toggleGroup = (label: string): void => {
+    setOpenGroups((prev) => {
+      const next = new Set(prev)
+      if (next.has(label)) next.delete(label)
+      else next.add(label)
+      return next
+    })
+  }
 
   /** 测量挂在回调 ref 上，不挂在 effect 依赖上：侧栏要等 config 到齐才挂载，
       而那时 leaf 没变，effect 不会再跑一次，指示层就永远量不到行 */
@@ -173,7 +199,47 @@ export default function SettingsApp(): React.JSX.Element {
 
   const actions = useSettingsActions({ config, setConfig, show, write })
 
-  const { group, leaf: current } = findLeaf(leaf)
+  /** 桌面效率工具的核心动作不该只能靠鼠标：N 新建、Space 暂停/恢复、Ctrl/⌘ F 搜索 */
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+      if (document.documentElement.dataset.editorOpen === 'true') return
+      const target = event.target instanceof HTMLElement ? event.target : null
+      if (target?.closest('input, textarea, select, button, a, [contenteditable="true"], [role="switch"], [role="slider"], [role="checkbox"], [role="combobox"]')) return
+      if (event.code === 'Space') {
+        if (!config) return
+        event.preventDefault()
+        const currentlyPaused = config.paused || Boolean(config.pausedUntil && config.pausedUntil > Date.now())
+        void window.notifyAPI.setConfig({ paused: !currentlyPaused, pausedUntil: null }).then(
+          () => show(currentlyPaused ? '已恢复提醒' : '已暂停提醒', 'info'),
+          () => show('暂停状态没有保存成功', 'error')
+        )
+        return
+      }
+      if (event.key === 'n' || event.key === 'N') {
+        const add = document.querySelector<HTMLElement>('[data-new-item]')
+        if (!add) {
+          show('在间隔提醒、定时日程、待办或模式页按 N 新建', 'info')
+          return
+        }
+        event.preventDefault()
+        if (add instanceof HTMLInputElement || add instanceof HTMLTextAreaElement) {
+          add.focus()
+          if (add instanceof HTMLInputElement) add.select()
+          return
+        }
+        if (add instanceof HTMLButtonElement && add.disabled) {
+          show('当前不能新建，可能已达数量上限', 'info')
+          return
+        }
+        add.click()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [config, show])
+
+  const { leaf: current } = findLeaf(leaf)
 
   const loadConfig = useCallback((): void => {
     setLoadError(false)
@@ -197,7 +263,7 @@ export default function SettingsApp(): React.JSX.Element {
       () => setDisplaysFailed(true)
     )
     refreshStatus()
-    const statusTimer = window.setInterval(refreshStatus, 3000)
+    const stopStatusPolling = startVisiblePolling(refreshStatus, 3000)
     const offUpdate = window.notifyAPI.onUpdateStatus(setUpdate)
     const offNavigate = window.notifyAPI.onUiNavigate((section) => {
       const next = resolveSection(section)
@@ -221,7 +287,7 @@ export default function SettingsApp(): React.JSX.Element {
       offNavigate()
       offConfig()
       offTrayRefresh()
-      clearInterval(statusTimer)
+      stopStatusPolling()
     }
   }, [loadConfig, refreshStatus])
 
@@ -240,9 +306,9 @@ export default function SettingsApp(): React.JSX.Element {
   }, [themeMode])
 
   useEffect(() => {
-    // 只在换页时回顶；搜索跳转完成后 pendingSetting 会清空，
-    // 若把它放进依赖，会在闪烁结束时把刚滚到的目标又拽回顶部。
-    if (pendingSetting) return
+    // 只在换页时回顶；搜索跳转或历史定位完成后 pending 会清空，
+    // 若把它们放进依赖，会在闪烁结束时把刚滚到的目标又拽回顶部。
+    if (pendingSetting || pendingItem) return
     mainRef.current?.scrollTo({ top: 0 })
     mainRef.current?.focus({ preventScroll: true })
   }, [leaf])
@@ -297,6 +363,35 @@ export default function SettingsApp(): React.JSX.Element {
     }
   }, [pendingSetting, leaf])
 
+  /** 历史记录 → 来源列表：切到对应分区后把那一行滚到中间并闪一下 */
+  useEffect(() => {
+    if (!pendingItem) return
+    const selector = `[data-item-id="${CSS.escape(pendingItem)}"]`
+    let canceled = false
+    let retry = 0
+    let flashTimer = 0
+    const attempt = (tries: number): void => {
+      if (canceled) return
+      const el = document.querySelector<HTMLElement>(selector)
+      if (!el) {
+        if (tries < 20) retry = window.setTimeout(() => attempt(tries + 1), 30)
+        return
+      }
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      el.classList.add('setting-flash')
+      flashTimer = window.setTimeout(() => {
+        el.classList.remove('setting-flash')
+        setPendingItem(null)
+      }, motionMs('--dur-flash', 1600) + 100)
+    }
+    attempt(0)
+    return () => {
+      canceled = true
+      window.clearTimeout(retry)
+      window.clearTimeout(flashTimer)
+    }
+  }, [pendingItem, leaf])
+
   if (loadError) {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-3 bg-background text-center">
@@ -320,6 +415,26 @@ export default function SettingsApp(): React.JSX.Element {
   }
   const togglePaused = (): void => {
     void actions.patch(paused ? { paused: false, pausedUntil: null } : { paused: true, pausedUntil: null })
+  }
+
+  /** 历史记录里的「定位来源」：按 id 找它是提醒、日程还是待办 */
+  function locateItem(itemId: string): void {
+    if (cfg.reminders.some((item) => item.id === itemId)) {
+      setPendingItem(itemId)
+      setLeaf('reminders')
+      return
+    }
+    if (cfg.schedules.some((item) => item.id === itemId)) {
+      setPendingItem(itemId)
+      setLeaf('schedules')
+      return
+    }
+    if (cfg.todos.some((item) => item.id === itemId)) {
+      setPendingItem(itemId)
+      setLeaf('todos')
+      return
+    }
+    show('这条记录对应的提醒已经删除，无法定位', 'info')
   }
 
   /** 唯一联网动作：命令立刻返回 checking/unsupported，真实结果稍后由 update:status 事件推回 */
@@ -366,6 +481,7 @@ export default function SettingsApp(): React.JSX.Element {
               void write(() => window.notifyAPI.clearProfile()).then(setConfig)
             }}
             onTestReminder={() => void actions.testReminder()}
+            onOpenSource={locateItem}
           />
         )
       case 'reminders':
@@ -476,18 +592,21 @@ export default function SettingsApp(): React.JSX.Element {
         </div>
         <nav aria-label="主导航" className="min-h-0 flex-1 overflow-y-auto px-2.5 pt-2">
 
-        {NAV.map((item) => {
+        {NAV.map((item, groupIndex) => {
           const Icon = item.icon
-          const expanded = item === group
+          const expanded = openGroups.has(item.label)
           const holdsActive = item.leaves.some((child) => child.key === leaf)
+          const subId = `nav-sub-${groupIndex}`
           return (
             <div key={item.label} className="mb-1">
               <button
                 type="button"
-                onClick={() => setLeaf(item.leaves[0].key)}
+                onClick={() => toggleGroup(item.label)}
+                aria-expanded={expanded}
+                aria-controls={subId}
                 className={cn(
                   'nav-item flex h-9 w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-md px-2.5 text-left text-ui transition-[background-color,color,scale] active:scale-[0.98]',
-                  expanded
+                  holdsActive
                     ? 'font-medium text-primary'
                     : 'text-muted-foreground hover:bg-accent hover:text-foreground'
                 )}
@@ -495,15 +614,19 @@ export default function SettingsApp(): React.JSX.Element {
                 <span
                   className={cn(
                     'flex size-[22px] flex-none items-center justify-center rounded-md transition-colors',
-                    expanded ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
+                    holdsActive ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
                   )}
                 >
                   <Icon className="size-3.5" />
                 </span>
-                <span className="min-w-0 truncate">{item.label}</span>
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={cn('size-3 flex-none opacity-60 transition-transform duration-200', !expanded && '-rotate-90')}
+                />
               </button>
               <Disclosure open={expanded} className="pl-2.5">
-                <div className="nav-sub relative flex flex-col gap-px py-0.5" data-open={expanded} data-anim={navAnim}>
+                <div id={subId} className="nav-sub relative flex flex-col gap-px py-0.5" data-open={expanded} data-anim={navAnim}>
                   {pill && holdsActive && (
                     <span
                       aria-hidden
@@ -601,6 +724,22 @@ export default function SettingsApp(): React.JSX.Element {
             </Button>
           </div>
         </Disclosure>
+        <Disclosure open={Boolean(actions.saveError)} className="shrink-0">
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-destructive/10 px-6 py-2 text-note text-destructive"
+          >
+            <span className="min-w-0 flex-1">
+              「{actions.saveError?.field ?? '设置'}」没有保存成功。改动还留在界面上，可以直接重试；反复失败时检查磁盘空间或文件权限。
+            </span>
+            <Button variant="ghost" size="sm" onClick={() => actions.saveError?.retry()}>
+              重试
+            </Button>
+            <Button variant="ghost" size="sm" onClick={actions.clearSaveError}>
+              知道了
+            </Button>
+          </div>
+        </Disclosure>
         <main ref={mainRef} id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto outline-none">
           <div data-testid="settings-content" className="mx-auto w-full max-w-[760px] px-6 pt-5 pb-6 lg:px-8">
             <div key={leaf} className="settings-section-enter">
@@ -617,7 +756,7 @@ export default function SettingsApp(): React.JSX.Element {
         )}
       </div>
 
-      <Toast toast={toast} />
+      <Toast toast={toast} onDismiss={dismiss} />
     </div>
   )
 }

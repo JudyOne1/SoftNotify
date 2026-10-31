@@ -12,22 +12,82 @@ interface Params {
   write: <T>(op: () => Promise<T>) => Promise<T>
 }
 
+/** 保存失败时把技术性的配置键翻成人话，指明是哪一项没落盘 */
+const FIELD_LABELS: Partial<Record<keyof Config, string>> = {
+  reminders: '提醒列表',
+  schedules: '日程列表',
+  todos: '待办列表',
+  todoKeepHistory: '保留已勾掉的待办',
+  importantRepeat: '重要提醒追到点',
+  profiles: '模式',
+  activeProfile: '当前模式',
+  profileAuto: '模式定时切换',
+  soundEnabled: '声音提醒',
+  volume: '音量',
+  autostart: '开机自启',
+  paused: '暂停提醒',
+  pausedUntil: '临时暂停',
+  quietEnabled: '安静时段',
+  quietStart: '安静时段开始',
+  quietEnd: '安静时段结束',
+  meetingDetect: '会议免打扰',
+  fullscreenDetect: '全屏免打扰',
+  headphoneReminder: '戴耳机提醒',
+  headphoneIntervalMinutes: '耳机提醒间隔',
+  headphoneIgnoreDnd: '免打扰时也提醒',
+  pomodoroAutoLoop: '专注自动循环',
+  missedPolicy: '错过的提醒',
+  theme: '弹幕配色主题',
+  danmakuColor: '自定义弹幕颜色',
+  speedSeconds: '弹幕速度',
+  danmaku: '弹幕外观',
+  festivalEnabled: '节日祝福',
+  highPriorityNotify: '重要提醒系统通知',
+  hoverInteraction: '悬停交互',
+  escalateEnabled: '逐级升级',
+  displayMode: '显示屏幕',
+  customDisplays: '自定义屏幕',
+  danmakuZone: '弹幕区域',
+  zoneStart: '区域起点',
+  zoneEnd: '区域终点',
+  themeMode: '界面主题',
+  audioMode: '提示音来源',
+  audioFileName: '音频文件',
+  soundPreset: '提示音色',
+  voiceEnabled: '语音提醒',
+  voicePack: '语音包',
+  voiceVolume: '语音音量',
+  voiceGapMs: '语音间隔'
+}
+
 /** 设置窗口的全部异步动作与反馈：保存、测试提醒、试听、选择音频、删除模式。 */
 export function useSettingsActions({ config, setConfig, show, write }: Params) {
   const [testingReminder, setTestingReminder] = useState(false)
   const [testingVoice, setTestingVoice] = useState(false)
+  /** 持久到保存成功或手动关闭：自动消失的 toast 不足以说明「哪一项没存上」 */
+  const [saveError, setSaveError] = useState<{ field: string; retry: () => void } | null>(null)
 
-  async function patch(p: Partial<Config>): Promise<void> {
+  async function patch(p: Partial<Config>, field?: string): Promise<void> {
+    const keys = Object.keys(p) as Array<keyof Config>
+    const label = field
+      ?? (keys.map((key) => FIELD_LABELS[key]).filter(Boolean).join(' / ') || '设置')
     try {
       const next = await write(() => window.notifyAPI.setConfig(p))
       setConfig(next)
+      setSaveError(null)
       if (p.autostart !== undefined && next.autostart !== p.autostart) {
         show('系统没有接受自启设置，请在「系统设置 ▸ 通用 ▸ 登录项」里手动开启', 'error')
         return
       }
-      show('已保存')
+      // 单控件即时变化已经有控件状态与页脚保存状态；只有批量/结构改动才弹确认
+      const structural = keys.some((key) => [
+        'reminders', 'schedules', 'todos', 'todoKeepHistory',
+        'profiles', 'activeProfile', 'profileAuto'
+      ].includes(key))
+      if (structural || keys.length > 1) show('已保存')
     } catch {
-      show('保存失败，请重试', 'error')
+      // 持久错误条会写明哪一项没保存成功；再弹一条会重复
+      setSaveError({ field: label, retry: () => void patch(p, field) })
     }
   }
 
@@ -190,6 +250,8 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
 
   return {
     patch,
+    saveError,
+    clearSaveError: () => setSaveError(null),
     testReminder,
     testingReminder,
     previewPresetSound,

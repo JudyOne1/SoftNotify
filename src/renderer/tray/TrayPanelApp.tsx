@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
   AlarmClock,
   BellOff,
@@ -23,6 +24,7 @@ import { statusTone } from '@/lib/status'
 import { formatCountdown, formatDistance, formatListTime, formatResumeAt } from '@/lib/format'
 import { describeProfile, memberCount, toRefs } from '@/lib/profile'
 import { profileInEffect } from '@shared/profile-core'
+import { startVisiblePolling } from '@/lib/poll'
 
 /** 面板中部的展开区：一次只展开一个，避免浮层被固定尺寸窗口裁切 */
 type Panel = 'status' | 'pause' | 'checkin' | 'focus'
@@ -38,7 +40,7 @@ export default function TrayPanelApp(): React.JSX.Element {
   const [recent, setRecent] = useState<Awaited<ReturnType<typeof window.notifyAPI.getHistory>>>([])
   const [loadFailed, setLoadFailed] = useState(false)
   const [nonce, setNonce] = useState(0)
-  const { toast, show } = useToast()
+  const { toast, show, dismiss } = useToast()
 
   const refresh = useCallback(async (): Promise<void> => {
     try {
@@ -46,6 +48,27 @@ export default function TrayPanelApp(): React.JSX.Element {
     } catch {
       // 保留上一次状态，下一秒重试；轮询失败不该刷屏
     }
+  }, [])
+
+  const refreshHistory = useCallback((): void => {
+    void window.notifyAPI.getHistory().then((list) => setRecent(list.slice(0, 8))).catch(() => undefined)
+  }, [])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      const target = event.target instanceof HTMLElement ? event.target : null
+      // 下拉/弹层自己会处理 Esc，别顺手把整个托盘面板也关掉
+      if (target?.closest('[data-radix-popper-content-wrapper], [role="dialog"], [role="listbox"]')) return
+      event.preventDefault()
+      try {
+        void getCurrentWindow().hide().catch(() => undefined)
+      } catch {
+        // 纯浏览器预览没有 Tauri 窗口；Esc 只影响真实托盘
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
   useEffect(() => {
@@ -67,15 +90,19 @@ export default function TrayPanelApp(): React.JSX.Element {
       setConfig(next)
       void refresh()
     })
-    const offRefresh = window.notifyAPI.onTrayRefresh(() => void refresh())
-    const timer = setInterval(() => void refresh(), 1000)
+    const offRefresh = window.notifyAPI.onTrayRefresh(() => {
+      void refresh()
+      // 托盘可能一直开着：新提醒产生后「最近」也要跟着变，不能只刷新快照
+      refreshHistory()
+    })
+    const stopPolling = startVisiblePolling(() => void refresh(), 1000)
     return () => {
       alive = false
       offConfig()
       offRefresh()
-      clearInterval(timer)
+      stopPolling()
     }
-  }, [refresh, nonce])
+  }, [refresh, refreshHistory, nonce])
 
   useEffect(() => {
     if (!config) return
@@ -149,6 +176,11 @@ export default function TrayPanelApp(): React.JSX.Element {
     })
   }
 
+  /** 暂停态的「恢复」必须真的恢复，而不是再打开一次暂停时长 */
+  function resume(): Promise<void> {
+    return patch({ paused: false, pausedUntil: null }, '已恢复提醒')
+  }
+
   function startFocus(minutes: number): Promise<void> {
     return run('开始专注失败，请重试', async () => {
       await window.notifyAPI.startFocus(minutes)
@@ -200,6 +232,7 @@ export default function TrayPanelApp(): React.JSX.Element {
 
   const inEffect = profileInEffect(config)
   const activeProfile = inEffect.profile
+  const autoControlled = inEffect.source === 'auto' && Boolean(activeProfile)
   const memberTotal = activeProfile
     ? memberCount(toRefs(config.reminders, config.schedules), activeProfile.itemIds)
     : 0
@@ -246,8 +279,11 @@ export default function TrayPanelApp(): React.JSX.Element {
               variant={pauseActive ? 'default' : 'secondary'}
               size="sm"
               className="flex-none"
-              onClick={() => toggle('pause')}
-              aria-expanded={panel === 'pause'}
+              onClick={() => {
+                if (pauseActive) void resume()
+                else toggle('pause')
+              }}
+              aria-expanded={pauseActive ? undefined : panel === 'pause'}
             >
               {pauseActive ? <Play /> : <CirclePause />}
               {pauseActive ? '恢复' : '暂停'}
@@ -265,6 +301,15 @@ export default function TrayPanelApp(): React.JSX.Element {
         {panel === 'pause' ? (
           <section className="flex min-h-0 flex-1 flex-col border-b border-border px-2 py-2">
             <p className="flex-none px-1.5 pb-1 text-note text-muted-foreground">暂停后不会有任何提醒飘过</p>
+            {pauseActive && (
+              <button
+                type="button"
+                className="flex w-full flex-1 cursor-pointer items-center rounded-md bg-primary/12 px-2.5 text-left text-ui font-medium text-primary hover:bg-primary/18"
+                onClick={() => void resume()}
+              >
+                恢复提醒
+              </button>
+            )}
             {PAUSE_OPTIONS.map((minutes) => (
               <button
                 key={minutes}
@@ -332,7 +377,7 @@ export default function TrayPanelApp(): React.JSX.Element {
               </div>
               {snapshot.next ? (
                 <>
-                  <div className="truncate text-ui font-medium">{snapshot.next.name}</div>
+                  <div className="truncate text-ui font-medium" title={snapshot.next.name}>{snapshot.next.name}</div>
                   <div className="mt-0.5 text-xs font-medium text-primary">{formatDistance(snapshot.next.at)}</div>
                 </>
               ) : (
@@ -384,7 +429,16 @@ export default function TrayPanelApp(): React.JSX.Element {
 
         {panel === 'status' && (
         <section className="flex min-h-0 flex-1 flex-col border-b border-border px-3.5 pt-1.5 pb-2">
-          <p className="mb-0.5 flex-none text-note text-muted-foreground">最近</p>
+          <div className="mb-0.5 flex flex-none items-center justify-between gap-2">
+            <p className="text-note text-muted-foreground">最近</p>
+            <button
+              type="button"
+              className="cursor-pointer rounded-sm px-1 text-note text-primary/85 transition-colors hover:bg-accent hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              onClick={() => void window.notifyAPI.openMain('history')}
+            >
+              查看全部
+            </button>
+          </div>
           {/* 托盘窗口尺寸是定死的（360×460），列表能拿到的只有 71px：
               行距收到 23.5 才刚好放下 3 整行 —— 之前 27.5 的行高只能露 2.4 行，
               第 3 行整条被切在视野外，看起来像"只有两条记录"。
@@ -393,14 +447,17 @@ export default function TrayPanelApp(): React.JSX.Element {
             ref={recentRef}
             data-more={recentMore ? 'true' : undefined}
             onScroll={syncRecentMore}
-            className="tray-recent min-h-0 flex-1 overflow-y-auto"
+            tabIndex={0}
+            role="group"
+            aria-label="最近提醒记录"
+            className="tray-recent min-h-0 flex-1 overflow-y-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
           >
             {recent.length === 0 ? (
               <p className="py-1 text-ui text-muted-foreground">还没有提醒记录</p>
             ) : (
               recent.map((entry) => (
                 <div key={`${entry.at}`} className="flex items-center gap-2 py-0.5 text-ui">
-                  <span className="min-w-0 flex-1 truncate">{entry.text}</span>
+                  <span className="min-w-0 flex-1 truncate" title={entry.text}>{entry.text}</span>
                   <span className="flex-none text-note tabular-nums text-muted-foreground">{formatListTime(entry.at)}</span>
                 </div>
               ))
@@ -411,18 +468,29 @@ export default function TrayPanelApp(): React.JSX.Element {
 
         <section className="flex shrink-0 items-center gap-2.5 px-3.5 py-2.5">
           <Layers3 className="size-4 flex-none text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate text-ui">
+          <span
+            className="min-w-0 flex-1 truncate text-ui"
+            title={autoControlled ? '当前模式由定时规则控制；手动切换会在规则结束后生效' : undefined}
+          >
             模式
             <span className="ml-1.5 text-note text-muted-foreground">
-              {activeProfile ? `包含 ${memberTotal} 项${inEffect.source === 'auto' ? ' · 定时' : ''}` : '各自独立'}
+              {activeProfile ? `包含 ${memberTotal} 项${autoControlled ? ' · 定时' : ''}` : '各自独立'}
             </span>
           </span>
           {config.profiles.length > 0 && (
-            <Select value={config.activeProfile ?? 'custom'} onValueChange={(value) => {
-              if (value === 'custom') void clearProfile()
-              else void applyProfile(value)
-            }}>
-              <SelectTrigger className="h-8 w-28 text-xs" aria-label="切换模式">
+            <Select
+              value={activeProfile?.id ?? config.activeProfile ?? 'custom'}
+              disabled={autoControlled}
+              onValueChange={(value) => {
+                if (value === 'custom') void clearProfile()
+                else void applyProfile(value)
+              }}
+            >
+              <SelectTrigger
+                className="h-8 w-28 text-xs"
+                aria-label={autoControlled ? '当前模式由定时规则控制' : '切换模式'}
+                title={autoControlled ? '定时规则生效中，手动切换会在规则结束后生效' : '切换模式'}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -433,6 +501,8 @@ export default function TrayPanelApp(): React.JSX.Element {
           )}
         </section>
       </main>
+
+      <Toast toast={toast} position="tray-bar" onDismiss={dismiss} />
 
       <footer className="flex h-11 shrink-0 items-center gap-2 border-t border-border px-3">
         {panel !== 'status' ? (
@@ -447,8 +517,6 @@ export default function TrayPanelApp(): React.JSX.Element {
           打开 SoftNotify
         </Button>
       </footer>
-
-      <Toast toast={toast} position="bottom-bar" />
     </div>
   )
 }

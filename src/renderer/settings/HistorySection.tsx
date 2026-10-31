@@ -12,6 +12,7 @@ import { formatListTime } from '@/lib/format'
 interface Entry {
   text: string
   name?: string
+  itemId?: string
   at: number
   result?: 'overlay' | 'system' | 'overlay+system' | 'direct'
 }
@@ -21,7 +22,10 @@ type ResultFilter = 'all' | 'overlay' | 'system' | 'direct'
 const EMPTY_RANGE: DateRange = { from: null, to: null }
 
 /** 回顾视图：最近 50 条提醒记录。 */
-export default function HistorySection(): React.JSX.Element {
+export default function HistorySection({ onOpenSource }: {
+  /** 点记录回到产生它的提醒/日程/待办；来源已删除时由调用方提示 */
+  onOpenSource?: (itemId: string) => void
+} = {}): React.JSX.Element {
   const [items, setItems] = useState<Entry[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [query, setQuery] = useState('')
@@ -118,15 +122,37 @@ export default function HistorySection(): React.JSX.Element {
         </div>
       )}
       {filtered !== null &&
-        filtered.map((it, i) => (
-          <div key={`${it.at}-${i}`} className="flex flex-col gap-0.5 rounded-lg bg-card px-3 py-2 shadow-[var(--neu-raised-sm)]">
-            <div className="flex items-start justify-between gap-3">
-              <span className="line-clamp-2 min-w-0 text-ui leading-relaxed" title={it.text}>{it.text}</span>
-              <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-micro text-muted-foreground">{resultLabel(it.result)}</span>
+        filtered.map((it, i) => {
+          const itemId = it.itemId
+          const clickable = Boolean(itemId && onOpenSource)
+          const body = (
+            <>
+              <div className="flex items-start justify-between gap-3">
+                <span className="line-clamp-2 min-w-0 text-ui leading-relaxed" title={it.text}>{it.text}</span>
+                <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-micro text-muted-foreground">{resultLabel(it.result)}</span>
+              </div>
+              <span className="flex items-center justify-between gap-2 text-note text-muted-foreground">
+                <span>{it.name ? `${it.name} · ` : ''}{formatListTime(it.at)}</span>
+                {clickable && <span className="shrink-0 text-primary/85">定位来源</span>}
+              </span>
+            </>
+          )
+          return clickable ? (
+            <button
+              key={`${it.at}-${i}`}
+              type="button"
+              onClick={() => { if (itemId && onOpenSource) onOpenSource(itemId) }}
+              title="回到产生这条记录的提醒"
+              className="flex w-full cursor-pointer flex-col gap-0.5 rounded-lg bg-card px-3 py-2 text-left shadow-[var(--neu-raised-sm)] transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            >
+              {body}
+            </button>
+          ) : (
+            <div key={`${it.at}-${i}`} className="flex flex-col gap-0.5 rounded-lg bg-card px-3 py-2 shadow-[var(--neu-raised-sm)]">
+              {body}
             </div>
-            <span className="text-note text-muted-foreground">{it.name ? `${it.name} · ` : ''}{formatListTime(it.at)}</span>
-          </div>
-        ))}
+          )
+        })}
     </div>
   )
 }

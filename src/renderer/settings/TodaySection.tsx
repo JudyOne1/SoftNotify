@@ -62,6 +62,8 @@ interface Props {
   onApplyProfile: (id: string) => void
   onClearProfile: () => void
   onTestReminder: () => void
+  /** 历史记录点回来源提醒：跳到对应列表并高亮 */
+  onOpenSource?: (itemId: string) => void
 }
 
 export default function TodaySection({
@@ -82,7 +84,8 @@ export default function TodaySection({
   onTodoDone,
   onApplyProfile,
   onClearProfile,
-  onTestReminder
+  onTestReminder,
+  onOpenSource
 }: Props): React.JSX.Element {
   const [stats, setStats] = useState<StatsSummary | null>(null)
   const [nextItem, setNextItem] = useState<NextItem | null>(null)
@@ -167,7 +170,7 @@ export default function TodaySection({
     ?? goalItems.filter((item) => (stats?.todayByItem[item.id] ?? 0) >= (item.dailyGoal ?? 1)).length
 
   if (view === 'stats') return <StatsSection />
-  if (view === 'history') return <HistorySection />
+  if (view === 'history') return <HistorySection onOpenSource={onOpenSource} />
 
   return (
     <>

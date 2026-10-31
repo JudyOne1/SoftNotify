@@ -10,6 +10,9 @@ pub struct HistoryEntry {
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// 来源提醒/日程/待办 id；直接提醒与系统消息没有
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item_id: Option<String>,
     pub at: i64,
     /// 处理结果：overlay / system / overlay+system / direct。
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -43,7 +46,7 @@ impl History {
         let list = self.entries.lock().unwrap();
         let mut out = Vec::with_capacity(list.len());
         for e in list.iter().rev() {
-            out.push(json!({ "text": e.text, "name": e.name, "at": e.at, "result": e.result }));
+            out.push(json!({ "text": e.text, "name": e.name, "itemId": e.item_id, "at": e.at, "result": e.result }));
         }
         Value::Array(out)
     }

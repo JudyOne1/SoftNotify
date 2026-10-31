@@ -8,6 +8,7 @@ use tauri::{AppHandle, Emitter, Listener, Manager, WebviewUrl, WebviewWindowBuil
 
 use crate::config::Config;
 use crate::remind::ReminderPayload;
+use crate::state::AppState;
 
 /// 每个显示器一个透明置顶穿透弹幕窗口（移植自 Electron 版 overlay.ts）
 pub fn create_overlays(app: &AppHandle) {
@@ -168,12 +169,43 @@ fn ready() -> &'static Mutex<HashSet<String>> {
 }
 
 pub fn register_overlay_ready_listener(app: &AppHandle) {
-    app.listen("overlay:ready", |event| {
+    let handle = app.clone();
+    app.listen("overlay:ready", move |event| {
         let Ok(label) = serde_json::from_str::<String>(event.payload()) else {
             return;
         };
-        ready().lock().unwrap().insert(label);
+        ready().lock().unwrap().insert(label.clone());
+        replay_pending_strong(&handle, &label);
     });
+}
+
+/**
+ * 浮层重建/应用重启后把尚未处理的强提醒送回宿主窗口。
+ * 只发给发声的那块浮层（与 broadcast 的 strong_host 规则一致），并顺手清掉
+ * 已删除或已停用的条目，避免重启后冒出一条早已不存在的提醒。
+ */
+fn replay_pending_strong(app: &AppHandle, label: &str) {
+    let state: tauri::State<AppState> = app.state();
+    let cfg = state.store.lock().unwrap().config.clone();
+    let targets = overlay_targets(app, &cfg);
+    let host = targets
+        .iter()
+        .find(|(_, is_primary)| *is_primary)
+        .or_else(|| targets.first())
+        .map(|(target, _)| target.as_str());
+    if host != Some(label) {
+        return;
+    }
+    let pending = state.strong.retain_live(|item| {
+        cfg.find_item(&item.id)
+            .map(|source| source.enabled())
+            .unwrap_or(false)
+    });
+    drop(state);
+    if pending.is_empty() {
+        return;
+    }
+    let _ = app.emit_to(label, "notify:strong-pending", pending);
 }
 
 pub fn register_ui_rects_listener(app: &AppHandle) {

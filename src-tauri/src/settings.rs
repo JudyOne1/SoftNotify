@@ -92,5 +92,10 @@ pub fn open_settings_to(app: &AppHandle, section: &str) {
 }
 
 pub fn open_welcome(app: &AppHandle) {
-    open_hash_window(app, "welcome", "/welcome", 560.0, 640.0);
+    open_hash_window(app, "welcome", "/welcome", 580.0, 640.0);
+}
+
+/// 从设置里重看引导：独立窗口、只读，不写配置，也不覆盖现有条目
+pub fn open_welcome_tour(app: &AppHandle) {
+    open_hash_window(app, "welcome-tour", "/welcome?tour=1", 580.0, 640.0);
 }

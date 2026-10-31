@@ -176,6 +176,29 @@ export default function AppSection({
         </SettingsRow>
       </SettingsGroup>
 
+      <SettingsGroup title="键盘快捷键" hint="输入框、编辑面板或按钮聚焦时不触发">
+        <SettingsRow label="搜索设置">
+          <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 text-note text-muted-foreground">Ctrl / ⌘ F</kbd>
+        </SettingsRow>
+        <SettingsRow label="新建当前页条目" hint="间隔提醒、定时日程、待办或模式页">
+          <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 text-note text-muted-foreground">N</kbd>
+        </SettingsRow>
+        <SettingsRow label="暂停 / 恢复提醒">
+          <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 text-note text-muted-foreground">Space</kbd>
+        </SettingsRow>
+      </SettingsGroup>
+
+      <SettingsGroup title="帮助" hint="随时可以回看，不会改动现有条目">
+        <SettingsRow label="托盘面板" hint="左键托盘图标打开状态、暂停、补打卡、专注和最近记录；右键是系统菜单">
+          <span className="text-note text-muted-foreground">左键打开</span>
+        </SettingsRow>
+        <SettingsRow label="新手引导" hint="重新看一遍弹幕、权限和托盘的说明">
+          <Button variant="secondary" size="sm" onClick={() => void window.notifyAPI.openWelcomeTour()}>
+            重新查看
+          </Button>
+        </SettingsRow>
+      </SettingsGroup>
+
       <SettingsGroup title="本机数据" hint="统计与提醒历史仅保存在当前设备">
         <SettingsRow label="使用数据" hint="查看统计、导出 JSON 或浏览最近提醒">
           <Button variant="secondary" size="sm" onClick={() => onOpenReview('stats')}>

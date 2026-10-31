@@ -11,6 +11,7 @@ import { TimeField } from '@/components/time-picker'
 import { SettingsSwitch } from '@/components/settings-switch'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
 import SegmentedControl from '@/components/arc/segmented-control/segmented-control'
 import { SettingsRow } from './SettingsGroup'
 import { useArrivedIds } from '@/lib/arrived'
@@ -69,6 +70,15 @@ const LEADS = [
   { value: '30', label: '30 分' },
   { value: '60', label: '1 时' }
 ] as const
+
+type TodoCreate = 'blank' | 'hour' | 'tomorrow'
+
+/** 和提醒/日程共用一套「新建 + 模板」入口，模板按待办的时间语义来 */
+const CREATE_OPTIONS: Array<CreateMenuOption<TodoCreate>> = [
+  { value: 'blank', label: '空白待办', hint: '落在下一个整点，提前 15 分钟提醒' },
+  { value: 'hour', label: '一小时后', hint: '现在 +1 小时，提前 15 分钟提醒' },
+  { value: 'tomorrow', label: '明天上午 9:00', hint: '明天 09:00，提前 15 分钟提醒' }
+]
 
 interface Props {
   todos: TodoItem[]
@@ -131,16 +141,27 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
     setSelectedId(null)
   }
 
-  function add(): void {
+  function add(preset: TodoCreate): void {
     if (todos.length >= limit) return
-    // 新待办默认落在「下一个整点」，提前 15 分钟提醒：填名字就能用，不用先挑时间
-    const next = new Date()
-    next.setMinutes(0, 0, 0)
-    next.setHours(next.getHours() + 1)
+    let dueAt: number
+    if (preset === 'hour') {
+      dueAt = Date.now() + 60 * 60_000
+    } else if (preset === 'tomorrow') {
+      const tomorrow = new Date()
+      tomorrow.setDate(tomorrow.getDate() + 1)
+      tomorrow.setHours(9, 0, 0, 0)
+      dueAt = tomorrow.getTime()
+    } else {
+      // 空白待办默认落在「下一个整点」，填名字就能用，不用先挑时间
+      const next = new Date()
+      next.setMinutes(0, 0, 0)
+      next.setHours(next.getHours() + 1)
+      dueAt = next.getTime()
+    }
     const todo: TodoItem = {
       id: newId(),
       name: '新待办',
-      dueAt: next.getTime(),
+      dueAt,
       leadMinutes: 15,
       priority: 'P1',
       createdAt: Date.now(),
@@ -154,14 +175,13 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
   return (
     <>
       <div className="mb-3 flex items-center gap-2">
-        <Button
-          size="sm"
+        <CreateMenu
+          label="新建待办"
+          options={CREATE_OPTIONS}
           disabled={todos.length >= limit}
-          title={todos.length >= limit ? `最多 ${limit} 条待办` : undefined}
-          onClick={add}
-        >
-          添加待办
-        </Button>
+          title={todos.length >= limit ? `最多 ${limit} 条待办` : '新建（N）'}
+          onSelect={add}
+        />
         {todos.length >= limit && (
           <span className="text-note text-muted-foreground">已达上限 {limit} 条</span>
         )}
@@ -258,6 +278,7 @@ function TodoRow({ item, now, divided, onChange, onEdit }: {
 
   return (
     <div
+      data-item-id={item.id}
       data-done={finished}
       title={detail}
       className={cn(

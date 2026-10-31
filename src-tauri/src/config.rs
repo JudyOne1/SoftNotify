@@ -770,6 +770,15 @@ impl ItemRef<'_> {
         matches!(self, ItemRef::Todo(_))
     }
 
+    /// 条目自身的开关；待办没有 enabled，用「还没完成」代替
+    pub fn enabled(&self) -> bool {
+        match self {
+            ItemRef::Reminder(r) => r.enabled,
+            ItemRef::Schedule(s) => s.enabled,
+            ItemRef::Todo(t) => t.done_at.is_none(),
+        }
+    }
+
     /// 渲染层用它区分「完成了」对待办要做什么；调度来源与条目类型不是一回事
     pub fn source(&self) -> &'static str {
         match self {

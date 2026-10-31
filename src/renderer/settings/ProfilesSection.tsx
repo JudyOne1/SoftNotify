@@ -142,6 +142,8 @@ export default function ProfilesSection({
           maxLength={20}
           placeholder="模式名，如：工作"
           aria-label="新模式名称"
+          title="新建模式（N）"
+          data-new-item=""
           onChange={(event) => {
             setName(event.target.value)
             if (createError === '先给模式起个名字') setCreateError('')
@@ -158,7 +160,7 @@ export default function ProfilesSection({
           className="disabled:opacity-40 disabled:shadow-none"
           onClick={() => void save()}
         >
-          <Plus />创建模式
+          <Plus />新建模式
         </Button>
         <PageMenu label="模式设置">
           <SettingsRow

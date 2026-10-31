@@ -18,6 +18,7 @@ mod settings;
 mod snooze;
 mod state;
 mod stats;
+mod strong;
 mod tray;
 
 use std::sync::Mutex;
@@ -218,6 +219,8 @@ fn main() {
             commands::stats_get,
             commands::tray_panel_state,
             commands::open_main_window,
+            commands::finish_welcome,
+            commands::open_welcome_tour,
             commands::stats_export,
             commands::pomodoro_start,
             commands::pomodoro_stop,
@@ -244,6 +247,7 @@ fn main() {
 
             let stats = std::sync::Arc::new(stats::Stats::load(data_dir.join("stats.json")));
             let history = std::sync::Arc::new(history::History::load(data_dir.join("history.json")));
+            let strong = std::sync::Arc::new(strong::Strong::load(data_dir.join("strong.json")));
 
             // 番茄钟：结束/休息通知豁免静默，直接广播
             let pomo_app = handle.clone();
@@ -262,6 +266,7 @@ fn main() {
                         state.history.add(history::HistoryEntry {
                             text: format!("🍅 专注 {mins} 分钟完成"),
                             name: None,
+                            item_id: None,
                             at: chrono::Local::now().timestamp_millis(),
                             result: Some("direct".into()),
                         });
@@ -271,6 +276,7 @@ fn main() {
                         state.history.add(history::HistoryEntry {
                             text: "休息结束".into(),
                             name: None,
+                            item_id: None,
                             at: chrono::Local::now().timestamp_millis(),
                             result: Some("direct".into()),
                         });
@@ -286,6 +292,7 @@ fn main() {
                 next_mirror: Default::default(),
                 stats,
                 history,
+                strong,
                 pomodoro,
                 festival_shown_on: Mutex::new(String::new()),
             });

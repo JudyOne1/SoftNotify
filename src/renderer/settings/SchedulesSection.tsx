@@ -122,10 +122,10 @@ export default function SchedulesSection({ todayByItem = {}, limit, schedules, o
           <span className="text-note text-muted-foreground">已达上限 {limit} 条</span>
         )}
         <CreateMenu
-          label="添加日程"
+          label="新建日程"
           options={createOptions}
           disabled={schedules.length >= limit}
-          title={schedules.length >= limit ? `最多 ${limit} 条日程` : undefined}
+          title={schedules.length >= limit ? `最多 ${limit} 条日程` : '新建（N）'}
           onSelect={add}
         />
       </div>
@@ -176,7 +176,7 @@ function ScheduleRow({ item, done, selected, divided, onChange, onEdit, onTest }
   onTest: () => void
 }): React.JSX.Element {
   return (
-    <article className={cn(
+    <article data-item-id={item.id} className={cn(
       'flex min-h-[70px] items-center gap-3 px-3.5 py-2.5 transition-colors',
       divided && 'border-t border-border',
       selected && 'bg-accent/55',

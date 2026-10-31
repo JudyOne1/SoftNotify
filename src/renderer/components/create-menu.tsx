@@ -25,7 +25,7 @@ function CreateMenu<T extends string | number>({
   return (
     <PopoverPrimitive.Root>
       <PopoverPrimitive.Trigger asChild>
-        <Button variant="default" size="sm" disabled={disabled} title={title}>
+        <Button variant="default" size="sm" disabled={disabled} title={title} data-new-item="">
           <Plus />
           {label}
           <ChevronDown className="opacity-70" />

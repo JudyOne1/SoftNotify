@@ -253,6 +253,7 @@ pub fn history_get(state: State<AppState>) -> Value {
 #[tauri::command]
 pub fn checkin(app: AppHandle, state: State<AppState>, item_id: String) {
     state.stats.add_checkin(&item_id);
+    state.strong.remove(&item_id);
     crate::snooze::reset(&item_id);
     crate::nag::clear(&item_id);
     // 常驻强提醒可能挂在某个浮层窗口里；在别处点完成也要让那边同步摘掉
@@ -275,6 +276,7 @@ pub fn checkin(app: AppHandle, state: State<AppState>, item_id: String) {
             state.history.add(crate::history::HistoryEntry {
                 text: format!("🔥 连续 {m} 天达成「{name}」"),
                 name: Some(name),
+                item_id: Some(item_id.clone()),
                 at: chrono::Local::now().timestamp_millis(),
                 result: Some("direct".into()),
             });
@@ -286,13 +288,17 @@ pub fn checkin(app: AppHandle, state: State<AppState>, item_id: String) {
 
 /// 弹幕上点「忽略」：前端本地就把卡片摘了，主进程这边也得知道，否则追提醒停不下来
 #[tauri::command]
-pub fn nag_dismiss(app: AppHandle, item_id: String) {
+pub fn nag_dismiss(app: AppHandle, state: State<AppState>, item_id: String) {
+    state.strong.remove(&item_id);
+    drop(state);
     crate::nag::clear(&item_id);
     let _ = app.emit("notify:handled", &item_id);
 }
 
 #[tauri::command]
-pub fn snooze(app: AppHandle, item_id: String) {
+pub fn snooze(app: AppHandle, state: State<AppState>, item_id: String) {
+    state.strong.remove(&item_id);
+    drop(state);
     let _ = app.emit("notify:handled", &item_id);
     crate::snooze::snooze_item(&item_id, move |id, level| {
         crate::remind::remind(&app, Source::Reminder, &id, false, level);
@@ -319,6 +325,31 @@ pub fn open_main_window(app: AppHandle, section: String) {
             crate::settings::open_settings_to(&window_app, &section);
         });
     });
+}
+
+/// 欢迎页结束/跳过：先把当前配置落盘（跳过也算看过），稍后关掉欢迎窗，再打开唯一的主设置窗。
+#[tauri::command]
+pub fn finish_welcome(app: AppHandle, state: State<AppState>) {
+    {
+        let store = state.store.lock().unwrap();
+        store.save();
+    }
+    drop(state);
+    // 先让 IPC 响应回到前端，再关窗；关窗与创建下一个 WebView 也要拉开间隔，避免 Windows 空白窗壳
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        if let Some(win) = app.get_webview_window("welcome") {
+            let _ = win.close();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || crate::settings::open_settings_to(&handle, "today"));
+    });
+}
+
+#[tauri::command]
+pub fn open_welcome_tour(app: AppHandle) {
+    crate::settings::open_welcome_tour(&app);
 }
 
 #[tauri::command]

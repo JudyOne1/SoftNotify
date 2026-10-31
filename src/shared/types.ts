@@ -271,6 +271,16 @@ export interface ReminderPayload {
   strongHost?: boolean
 }
 
+/** 后端记下的未处理强提醒；浮层重建或应用重启后据此重放 */
+export interface PendingStrong {
+  id: string
+  name?: string
+  text: string
+  strict: boolean
+  /** 第一次弹出的时间 */
+  at: number
+}
+
 /** 选择自定义音频的结果 */
 export interface AudioChoiceResult {
   canceled: boolean

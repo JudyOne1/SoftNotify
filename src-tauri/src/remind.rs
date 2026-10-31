@@ -87,6 +87,16 @@ fn resolve_voice_clip(
     }
 }
 
+/** 同一提醒的系统通知用固定 id：追到点重复触发时替换旧通知，而不是堆一串 */
+fn notification_id(item_id: &str) -> i32 {
+    let mut hash: u32 = 2_166_136_261;
+    for byte in item_id.as_bytes() {
+        hash ^= u32::from(*byte);
+        hash = hash.wrapping_mul(16_777_619);
+    }
+    (hash & 0x7fff_ffff) as i32
+}
+
 /** 自定义音频：file 模式且已选文件时下发绝对路径，bridge 层转 asset 协议 URL */
 fn audio_url(app: &AppHandle, cfg: &crate::config::Config) -> Option<String> {
     if cfg.audio_mode == "file" && !cfg.audio_file_name.is_empty() {
@@ -220,6 +230,17 @@ pub fn remind(
 
     let name = cfg.find_item(item_id).map(|i| i.name().to_string());
     let delivered = crate::overlay::broadcast(app, &cfg, payload.clone());
+    // 强提醒要「处理完才消失」：先落到后端，浮层重建或应用重启时还能重放。
+    // 只在真的投递到浮层时记，避免浮层不可用时留下一张永远点不掉的卡片。
+    if payload.strong == Some(true) && delivered > 0 {
+        state.strong.upsert(crate::strong::PendingStrong {
+            id: item_id.to_string(),
+            name: payload.name.clone(),
+            text: payload.text.clone(),
+            strict: payload.strict == Some(true),
+            at: now.timestamp_millis(),
+        });
+    }
     // 重要的那条没被点就追：每 2 分钟一次、最多 3 次，完成或忽略即停。
     // 手动测试与待办本身不追（待办的事后提醒另有它自己的提前量语义）。
     if high && cfg.important_repeat && delivered > 0 && !manual && !is_todo {
@@ -237,12 +258,18 @@ pub fn remind(
             .find_item(item_id)
             .map(|i| format!("SoftNotify · {}", i.name()))
             .unwrap_or_else(|| "SoftNotify".into());
-        let _ = app
+        let builder = app
             .notification()
             .builder()
             .title(title)
-            .body(payload.text.clone())
-            .show();
+            .body(payload.text.clone());
+        // 追到点会重复触发；固定 id + group 让同一条提醒替换旧通知而不是堆在通知中心
+        let builder = if item_id.is_empty() {
+            builder
+        } else {
+            builder.id(notification_id(item_id)).group("softnotify")
+        };
+        let _ = builder.show();
     }
 
     let result = match (delivered > 0, system_notified) {
@@ -254,6 +281,7 @@ pub fn remind(
     state.history.add(crate::history::HistoryEntry {
         text: payload.text.clone(),
         name,
+        item_id: Some(item_id.to_string()),
         at: now.timestamp_millis(),
         result: Some(result.into()),
     });
@@ -349,6 +377,7 @@ pub fn send_health(app: &AppHandle, text: &str) {
         .add(crate::history::HistoryEntry {
             text: text.to_string(),
             name: Some("听觉健康".into()),
+            item_id: None,
             at: chrono::Local::now().timestamp_millis(),
             result: Some(result.into()),
         });
@@ -356,7 +385,13 @@ pub fn send_health(app: &AppHandle, text: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_strong, resolve_voice_clip, voice_clip_id};
+    use super::{is_strong, notification_id, resolve_voice_clip, voice_clip_id};
+
+    #[test]
+    fn notification_id_is_stable_per_item() {
+        assert_eq!(notification_id("r1"), notification_id("r1"));
+        assert_ne!(notification_id("r1"), notification_id("r2"));
+    }
 
     #[test]
     fn strong_covers_strict_and_nagging_important() {

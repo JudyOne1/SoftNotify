@@ -50,9 +50,13 @@ function SectionRow({
   return (
     <div
       data-setting={label}
-      className={cn('flex min-h-[52px] items-center justify-between gap-5 py-2.5 text-sm', className)}
+      className={cn(
+        'flex min-h-[52px] flex-wrap items-center justify-between gap-x-5 gap-y-2 py-2.5 text-sm',
+        wide && 'flex-col items-stretch',
+        className
+      )}
     >
-      <div className="min-w-0">
+      <div className={cn('min-w-0', wide ? 'w-full' : 'flex-1 basis-[14rem]')}>
         <div id={labelId}>{label}</div>
         {hint && <p className="mt-0.5 text-xs leading-normal text-muted-foreground">{hint}</p>}
         {error && (
@@ -62,10 +66,14 @@ function SectionRow({
         )}
       </div>
       {/* 默认槽位按内容取宽，上限 14rem（224px）刚好够「选择器 + 试听」并排一行；
-          wide 行把剩余宽度全给控件，滑杆这类需要行程的控件才不会被挤窄。 */}
+          窄窗时左侧至少保留 14rem，控件整槽换到下一行，不把说明挤成竖排。
+          wide 行（滑杆）直接上下排，控件占满整行才拖得开。 */}
       <RowLabelId.Provider value={labelId}>
         <RowErrorId.Provider value={error ? errorId : null}>
-          <div className={cn('flex flex-wrap items-center justify-end gap-2', wide ? 'min-w-0 flex-1' : 'max-w-56 shrink-0')}>
+          <div className={cn(
+            'flex flex-wrap items-center gap-2',
+            wide ? 'w-full min-w-0' : 'max-w-56 shrink-0 justify-end'
+          )}>
             {children}
           </div>
         </RowErrorId.Provider>

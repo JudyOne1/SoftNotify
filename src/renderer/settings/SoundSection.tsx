@@ -11,15 +11,17 @@ import { isVoicePackAvailable } from '../audio/voice'
 import { SettingsGroup, SettingsRow } from './SettingsGroup'
 import { SettingsSwitch } from '@/components/settings-switch'
 import type { SettingsActions } from './useSettingsActions'
+import { startVisiblePolling } from '@/lib/poll'
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`
 
-type SoundTab = 'sound' | 'voice' | 'notice'
+type SoundTab = 'sound' | 'voice' | 'notice' | 'health'
 
 const TAB_OPTIONS = [
   { value: 'sound', label: '声音' },
   { value: 'voice', label: '语音' },
-  { value: 'notice', label: '通知' }
+  { value: 'notice', label: '通知' },
+  { value: 'health', label: '听觉健康' }
 ] as const
 
 const VOICE_LABELS = new Set(['启用语音提醒', '语音音量', '语音包'])
@@ -27,7 +29,9 @@ const NOTICE_LABELS = new Set([
   '重要提醒系统通知',
   '重要提醒追到点',
   '系统通知权限',
-  '试听提示音',
+  '试听提示音'
+])
+const HEALTH_LABELS = new Set([
   '戴耳机提醒',
   '提醒间隔',
   '免打扰时也提醒',
@@ -54,6 +58,7 @@ export default function SoundSection({
     if (!focusSetting) return
     if (VOICE_LABELS.has(focusSetting)) setTab('voice')
     else if (NOTICE_LABELS.has(focusSetting)) setTab('notice')
+    else if (HEALTH_LABELS.has(focusSetting)) setTab('health')
     else setTab('sound')
   }, [focusSetting])
   useEffect(() => {
@@ -208,10 +213,10 @@ export default function SoundSection({
 
       )}
       {tab === 'notice' && (<>
-      <SettingsGroup title="通知行为">
+      <SettingsGroup title="系统通知" hint="弹幕没有送达时的兜底通道">
         <SettingsRow
           label="重要提醒系统通知"
-          hint="标为重要的提醒同时发送系统通知；单条提醒的「系统通知」开关在提醒/日程的编辑面板里，两者满足其一即发送"
+          hint="标为重要的提醒同时发系统通知；单条开关在编辑面板里，满足其一即发送"
         >
           <SettingsSwitch
             checked={config.highPriorityNotify}
@@ -219,17 +224,8 @@ export default function SoundSection({
           />
         </SettingsRow>
         <SettingsRow
-          label="重要提醒追到点"
-          hint="开了后，重要提醒会进右下角常驻栈；没处理就每 2 分钟再提醒一次，最多 3 次，完成、贪睡或忽略才移除。默认关"
-        >
-          <SettingsSwitch
-            checked={config.importantRepeat}
-            onCheckedChange={(v) => void actions.patch({ importantRepeat: v })}
-          />
-        </SettingsRow>
-        <SettingsRow
           label="系统通知权限"
-          hint="弹幕被拦截时靠它兜底。macOS 第一次发送会弹出授权框；没弹或此前拒绝了，可在系统设置里改"
+          hint="macOS 第一次发送会弹授权框；没弹或此前拒绝过，可在系统设置里改"
         >
           <Button variant="secondary" size="sm" onClick={() => void window.notifyAPI.testSystemNotification()}>
             <BellRing />
@@ -239,17 +235,30 @@ export default function SoundSection({
             打开系统设置
           </Button>
         </SettingsRow>
-        <SettingsRow label="试听提示音" hint="触发一条示例提醒，按现在的设置响一遍；弹幕也会同时飘出">
+        <SettingsRow label="试听提示音" hint="按现在的设置响一遍，弹幕也会同时飘出">
           <Button variant="secondary" size="sm" disabled={actions.testingReminder} onClick={() => void actions.testReminder()}>
             <BellRing />
             {actions.testingReminder ? '发送中…' : '试听一次'}
           </Button>
         </SettingsRow>
       </SettingsGroup>
-      <SettingsGroup title="听觉健康" hint="默认开启；累计实际耳机播放时间，几分钟的停顿不清零">
-        <HearingRows config={config} actions={actions} />
+      <SettingsGroup title="强提醒" hint="严格模式，或重要提醒开启「追到点」——处理完之前一直留在右下角">
+        <SettingsRow
+          label="重要提醒追到点"
+          hint="进右下角常驻栈，每 2 分钟追一次，最多 3 次；完成、贪睡或忽略才移除"
+        >
+          <SettingsSwitch
+            checked={config.importantRepeat}
+            onCheckedChange={(v) => void actions.patch({ importantRepeat: v })}
+          />
+        </SettingsRow>
       </SettingsGroup>
       </>)}
+      {tab === 'health' && (
+      <SettingsGroup title="耳机与听觉健康" hint="默认开启；累计实际耳机播放时间，几分钟的停顿不清零">
+        <HearingRows config={config} actions={actions} />
+      </SettingsGroup>
+      )}
     </>
   )
 }
@@ -273,10 +282,10 @@ function HearingRows({ config, actions }: { config: Config; actions: SettingsAct
       )
     }
     load()
-    const timer = window.setInterval(load, 3000)
+    const stopPolling = startVisiblePolling(load, 3000)
     return () => {
       alive = false
-      window.clearInterval(timer)
+      stopPolling()
     }
   }, [])
 

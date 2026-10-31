@@ -186,6 +186,32 @@ export default function OverlayApp(): React.JSX.Element {
       if (c.danmaku) setStyle(c.danmaku)
       setHoverEnabled(c.hoverInteraction !== false)
     })
+    // 应用重启/浮层重建后，后端把还没处理的强提醒送回来；
+    // 两个监听都挂好再报 ready，避免重放事件比监听先到而丢失
+    let pendingReady = false
+    let reminderReady = false
+    let readySent = false
+    const signalReady = (): void => {
+      if (readySent || !pendingReady || !reminderReady) return
+      readySent = true
+      window.notifyAPI.overlayReady()
+    }
+    const offPendingStrong = window.notifyAPI.onStrongPending((pending) => {
+      setStrongItems((prev) => {
+        const replayed = pending.map((item) => ({
+          id: item.id,
+          name: item.name,
+          text: item.text,
+          strict: item.strict,
+          at: item.at
+        }))
+        const ids = new Set(replayed.map((item) => item.id))
+        return [...replayed, ...prev.filter((item) => !ids.has(item.id))]
+      })
+    }, () => {
+      pendingReady = true
+      signalReady()
+    })
     const offReminder = window.notifyAPI.onReminder((payload) => {
       // 强提醒不进普通弹幕流：只在一块宿主浮层里挂常驻栈，处理完才移除
       if (payload.strong === true) {
@@ -267,7 +293,10 @@ export default function OverlayApp(): React.JSX.Element {
           voicePack: configRef.current?.voicePack
         })
       }
-    }, () => window.notifyAPI.overlayReady())
+    }, () => {
+      reminderReady = true
+      signalReady()
+    })
     // 在托盘/主窗/另一块浮层点掉后，常驻栈要同步移除
     const offHandled = window.notifyAPI.onReminderHandled((itemId) => {
       setStrongItems((prev) => prev.filter((item) => item.id !== itemId))
@@ -279,6 +308,7 @@ export default function OverlayApp(): React.JSX.Element {
     // 必须退订：HMR/重挂载时监听叠加会导致一次提醒出多条弹幕
     return () => {
       offReminder()
+      offPendingStrong()
       offConfig()
       offHandled()
       document.removeEventListener('pointerdown', unlock)
@@ -382,6 +412,17 @@ export default function OverlayApp(): React.JSX.Element {
   const strongDismiss = (item: StrongItem): void => {
     finishStrong(item)
     void window.notifyAPI.dismissReminder(item.id)
+  }
+  /** 积压多条时的批量出口；严格项同样可以「完成」或「稍后」，只是不提供忽略 */
+  const strongDoneAll = (): void => {
+    const ids = strongItems.map((item) => item.id)
+    setStrongItems([])
+    for (const id of ids) void window.notifyAPI.checkin(id)
+  }
+  const strongSnoozeAll = (): void => {
+    const ids = strongItems.map((item) => item.id)
+    setStrongItems([])
+    for (const id of ids) void window.notifyAPI.snoozeReminder(id)
   }
 
   const cardForm = style.form === 'card'
@@ -567,6 +608,17 @@ export default function OverlayApp(): React.JSX.Element {
               )
             }}
           />
+          {strongItems.length > 1 && (
+            <div className="strong-bulk">
+              <span>{strongItems.length} 条待处理</span>
+              <button type="button" onClick={strongDoneAll}>
+                全部完成
+              </button>
+              <button type="button" onClick={strongSnoozeAll}>
+                全部 +5 分钟
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

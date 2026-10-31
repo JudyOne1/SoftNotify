@@ -1,5 +1,5 @@
 /* 临时 UI 预览壳：在纯浏览器里渲染真实前端组件，用于设计走查。不参与打包与发布。 */
-import type { Config, HeadphoneStatus, ReminderPayload, StatsSummary, TrayPanelSnapshot } from '@shared/types'
+import type { Config, HeadphoneStatus, PendingStrong, ReminderPayload, StatsSummary, TrayPanelSnapshot } from '@shared/types'
 import { itemInEffect, reminderKey, scheduleKey } from '@shared/profile-core'
 
 const now = Date.now()
@@ -93,6 +93,7 @@ function pomodoro(): TrayPanelSnapshot['pomodoro'] {
   }
 }
 const reminderListeners = new Set<(payload: ReminderPayload) => void>()
+const strongPendingListeners = new Set<(items: PendingStrong[]) => void>()
 /* 预览专用：手动投递一条提醒，用来测强提醒栈的合并与宿主逻辑 */
 ;(window as typeof window & { __previewReminder?: (payload: ReminderPayload) => void }).__previewReminder = (payload) => {
   reminderListeners.forEach((cb) => cb(payload))
@@ -159,6 +160,8 @@ const mock = {
     if (q.get('fail') === 'autostart' && patch.autostart) config = { ...config, autostart: false }
     // 真后端写盘后会广播 config:changed；预览桩也要发，浮层才能跟上配色等改动
     configListeners.forEach((cb) => cb(config))
+    // 真后端 apply_config_change 会刷新托盘状态；暂停/恢复暂停要靠它反映到概览
+    emitTrayRefresh()
     return config
   },
   testReminder: async (): Promise<{ overlayDelivered: boolean }> => ({ overlayDelivered: true }),
@@ -232,10 +235,10 @@ const mock = {
       ]
     }
     return [
-      { text: '起来喝口水吧', name: '喝水', at: now - 5 * 60_000, result: 'overlay' as const },
-      { text: '看看 20 米外的地方', name: '护眼', at: now - 42 * 60_000, result: 'overlay+system' as const },
-      { text: '放下手机，早点休息', name: '该睡觉啦', at: now - 26 * 3_600_000, result: 'system' as const },
-      { text: '活动一下肩颈', name: '拉伸', at: now - 30 * 3_600_000 }
+      { text: '起来喝口水吧', name: '喝水', itemId: 'r1', at: now - 5 * 60_000, result: 'overlay' as const },
+      { text: '看看 20 米外的地方', name: '护眼', itemId: 'r2', at: now - 42 * 60_000, result: 'overlay+system' as const },
+      { text: '放下手机，早点休息', name: '该睡觉啦', itemId: 's2', at: now - 26 * 3_600_000, result: 'system' as const },
+      { text: '活动一下肩颈', name: '拉伸', itemId: 'r3', at: now - 30 * 3_600_000 }
     ]
   },
   getUiEnv: async () => ({ nativeMaterial: false }),
@@ -299,6 +302,26 @@ const mock = {
     samples.forEach((payload, index) => {
       setTimeout(() => reminderListeners.forEach((cb) => cb(payload)), 300 + index * 900)
     })
+    // ?pending=1：模拟应用重启后从后端重放未处理强提醒
+    if (q.get('pending') === '1') {
+      const replayed: PendingStrong[] = [
+        {
+          id: 'r4',
+          name: '久坐提醒',
+          text: '站起来走两步，肩颈也该松一松',
+          strict: true,
+          at: Date.now() - 8 * 60_000
+        },
+        {
+          id: 's2',
+          name: '该睡觉啦',
+          text: '放下手机，早点休息',
+          strict: false,
+          at: Date.now() - 23 * 60_000
+        }
+      ]
+      window.setTimeout(() => strongPendingListeners.forEach((cb) => cb(replayed)), 1600)
+    }
     // ?expand=1：预览没有 Rust 命中轮询，等样例到齐后模拟指针落在强提醒栈上
     if (q.get('expand') === '1') {
       window.setTimeout(() => {
@@ -331,6 +354,14 @@ const mock = {
   getTrayPanelState: async (): Promise<TrayPanelSnapshot> =>
     (q.get('fail') === 'tray' ? Promise.reject(new Error('io')) : snapshot()),
   openMain: async (): Promise<void> => undefined,
+  finishWelcome: async (): Promise<void> => {
+    window.location.hash = '#/settings?section=overview'
+    window.location.reload()
+  },
+  openWelcomeTour: async (): Promise<void> => {
+    window.location.hash = '#/welcome?tour=1'
+    window.location.reload()
+  },
   onTrayRefresh: (cb: () => void) => {
     trayRefreshListeners.add(cb)
     return () => trayRefreshListeners.delete(cb)
@@ -344,6 +375,11 @@ const mock = {
     reminderListeners.add(callback)
     onReady?.()
     return () => reminderListeners.delete(callback)
+  },
+  onStrongPending: (cb: (items: PendingStrong[]) => void, onReady?: () => void) => {
+    strongPendingListeners.add(cb)
+    onReady?.()
+    return () => strongPendingListeners.delete(cb)
   },
   onConfigChanged: (cb: (c: Config) => void) => {
     configListeners.add(cb)
