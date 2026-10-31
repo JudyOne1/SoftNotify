@@ -528,7 +528,12 @@ export default function OverlayApp(): React.JSX.Element {
           <NotificationStack
             items={strongItems.map((item) => ({
               id: item.id,
-              title: item.name || '强提醒',
+              title: (
+                <>
+                  {item.name || '强提醒'}
+                  {item.strict && <span className="strong-strict-tag">严格</span>}
+                </>
+              ),
               description: item.text,
               trailing: formatNow(item.at)
             }))}

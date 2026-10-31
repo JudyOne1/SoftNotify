@@ -273,10 +273,10 @@ export default function TodaySection({
 </section>
 
 <section className="mb-3 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
-              <div className="flex items-center gap-3 px-4 py-2.5">
-                <span className="flex w-16 flex-none items-center gap-1.5 text-xs text-muted-foreground">
-                  <Timer className="size-3.5" />
-                  专注
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+                <span className="flex w-[76px] flex-none items-center gap-1.5 text-xs text-muted-foreground">
+                  <Play className="size-3.5" />
+                  {state?.active ? '专注中' : '开始专注'}
                 </span>
                 {state?.active ? (
                   <>
@@ -325,13 +325,14 @@ export default function TodaySection({
                       </>
                     ) : (
                       <>
-                        <span className="flex gap-1.5">
+                        <span className="flex flex-wrap gap-1.5">
                           {FOCUS_PRESETS.map((minutes) => (
                             <button
                               key={minutes}
                               type="button"
                               onClick={() => onStartFocus(minutes)}
-                              className="cursor-pointer rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                              aria-label={`开始 ${minutes} 分钟专注`}
+                              className="flex-none cursor-pointer whitespace-nowrap rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                             >
                               {minutes} 分
                             </button>
@@ -339,7 +340,8 @@ export default function TodaySection({
                           <button
                             type="button"
                             onClick={() => setCustomFocus(true)}
-                            className="cursor-pointer rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                            aria-label="自定义专注时长"
+                            className="flex-none cursor-pointer whitespace-nowrap rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                           >
                             自定义…
                           </button>

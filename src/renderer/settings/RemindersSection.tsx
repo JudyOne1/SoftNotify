@@ -57,34 +57,59 @@ interface Props {
 
 export default function RemindersSection({ todayByItem = {}, limit, reminders, onChange, onTest }: Props): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [draft, setDraft] = useState<{ id: string; signature: string } | null>(null)
   const selected = reminders.find((item) => item.id === selectedId) ?? null
   const arrived = useArrivedIds(reminders.map((item) => item.id))
+  const createOptions = CREATE_OPTIONS.map((option) => {
+    if (typeof option.value !== 'number') return option
+    const preset = REMINDER_PRESETS[option.value]
+    return reminders.some((item) => item.name.trim() === preset.name)
+      ? { ...option, hint: `${option.hint} · 已有同名提醒` }
+      : option
+  })
 
   function update(id: string, patch: Partial<ReminderItem>): void {
     onChange(reminders.map((reminder) => (reminder.id === id ? { ...reminder, ...patch } : reminder)))
+  }
+
+  const draftSignature = (item: ReminderItem): string => JSON.stringify({ ...item, id: '' })
+
+  function closeEditor(): void {
+    if (selected && draft?.id === selected.id && draft.signature === draftSignature(selected)) {
+      onChange(reminders.filter((reminder) => reminder.id !== selected.id))
+    }
+    setDraft(null)
+    setSelectedId(null)
+  }
+
+  function deleteSelected(): void {
+    if (!selected) return
+    onChange(reminders.filter((reminder) => reminder.id !== selected.id))
+    setDraft(null)
+    setSelectedId(null)
   }
 
   function add(presetIndex: number | null): void {
     if (reminders.length >= limit) return
     const preset = presetIndex === null ? null : REMINDER_PRESETS[presetIndex]
     const id = newId()
-    onChange([
-      ...reminders,
-      {
-        id,
-        name: preset?.name ?? '新提醒',
-        enabled: true,
-        intervalSeconds: preset ? preset.intervalMinutes * 60 : 1800,
-        texts: preset ? [...preset.texts] : [],
-        dailyGoal: preset?.dailyGoal
-      }
-    ])
+    const item: ReminderItem = {
+      id,
+      name: preset?.name ?? '新提醒',
+      enabled: true,
+      intervalSeconds: preset ? preset.intervalMinutes * 60 : 1800,
+      texts: preset ? [...preset.texts] : [],
+      dailyGoal: preset?.dailyGoal
+    }
+    onChange([...reminders, item])
+    setDraft(preset ? null : { id, signature: draftSignature(item) })
     setSelectedId(id)
   }
 
   useEffect(() => {
     if (selectedId && !reminders.some((item) => item.id === selectedId)) setSelectedId(null)
-  }, [reminders, selectedId])
+    if (draft && !reminders.some((item) => item.id === draft.id)) setDraft(null)
+  }, [reminders, selectedId, draft])
 
   return (
     <>
@@ -94,7 +119,7 @@ export default function RemindersSection({ todayByItem = {}, limit, reminders, o
         )}
         <CreateMenu
           label="添加提醒"
-          options={CREATE_OPTIONS}
+          options={createOptions}
           disabled={reminders.length >= limit}
           title={reminders.length >= limit ? `最多 ${limit} 条提醒` : undefined}
           onSelect={(value) => add(value === 'blank' ? null : value)}
@@ -129,8 +154,8 @@ export default function RemindersSection({ todayByItem = {}, limit, reminders, o
           key={selected.id}
           item={selected}
           onChange={(patch) => update(selected.id, patch)}
-          onClose={() => setSelectedId(null)}
-          onDelete={() => onChange(reminders.filter((reminder) => reminder.id !== selected.id))}
+          onClose={closeEditor}
+          onDelete={deleteSelected}
         />
       )}
     </>

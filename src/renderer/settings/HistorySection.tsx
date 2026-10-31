@@ -99,7 +99,7 @@ export default function HistorySection(): React.JSX.Element {
               <SelectTrigger className="h-9 w-32" aria-label="历史处理结果"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">全部结果</SelectItem>
-                <SelectItem value="overlay">弹幕显示</SelectItem>
+                <SelectItem value="overlay">弹幕已显示</SelectItem>
                 <SelectItem value="system">系统通知</SelectItem>
                 <SelectItem value="direct">直接提醒</SelectItem>
               </SelectContent>

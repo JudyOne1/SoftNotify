@@ -82,6 +82,8 @@ interface Props {
 export default function TodosSection({ todos, limit, keepHistory, onChange, onKeepHistoryChange }: Props): React.JSX.Element {
   const [sort, setSort] = useState<'created' | 'priority'>('created')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  /** 新建后还没被改过的草稿：关闭面板时自动丢掉，避免留下「新待办」占位提醒 */
+  const [draft, setDraft] = useState<{ id: string; signature: string } | null>(null)
   const arrived = useArrivedIds(todos.map((todo) => todo.id))
   /* 页面可能开着一整天：倒计时/过期状态要自己走，不能停在首次 render 的时刻 */
   const [now, setNow] = useState(() => Date.now())
@@ -106,6 +108,29 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
     onChange(todos.map((todo) => (todo.id === id ? { ...todo, ...patch } : todo)))
   }
 
+  const draftSignature = (todo: TodoItem): string => JSON.stringify({
+    name: todo.name,
+    dueAt: todo.dueAt,
+    leadMinutes: todo.leadMinutes,
+    priority: todo.priority,
+    doneAt: todo.doneAt
+  })
+
+  function closeEditor(): void {
+    if (selected && draft?.id === selected.id && draft.signature === draftSignature(selected)) {
+      onChange(todos.filter((todo) => todo.id !== selected.id))
+    }
+    setDraft(null)
+    setSelectedId(null)
+  }
+
+  function deleteSelected(): void {
+    if (!selected) return
+    onChange(todos.filter((todo) => todo.id !== selected.id))
+    setDraft(null)
+    setSelectedId(null)
+  }
+
   function add(): void {
     if (todos.length >= limit) return
     // 新待办默认落在「下一个整点」，提前 15 分钟提醒：填名字就能用，不用先挑时间
@@ -122,6 +147,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
       notified: false
     }
     onChange([todo, ...todos])
+    setDraft({ id: todo.id, signature: draftSignature(todo) })
     setSelectedId(todo.id)
   }
 
@@ -195,11 +221,8 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
           key={selected.id}
           item={selected}
           onChange={(patch) => update(selected.id, patch)}
-          onClose={() => setSelectedId(null)}
-          onDelete={() => {
-            onChange(todos.filter((todo) => todo.id !== selected.id))
-            setSelectedId(null)
-          }}
+          onClose={closeEditor}
+          onDelete={deleteSelected}
         />
       )}
     </>

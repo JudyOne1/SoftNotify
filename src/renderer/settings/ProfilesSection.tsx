@@ -61,6 +61,7 @@ export default function ProfilesSection({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [awaitingCreate, setAwaitingCreate] = useState(false)
   const [createError, setCreateError] = useState('')
+  const [enableAllArmed, setEnableAllArmed] = useState(false)
   const [previewId, setPreviewId] = useState<string | null>(null)
   /** 「现在生效的是哪个」会随时间自己变，30 秒重新看一次表 */
   const [now, setNow] = useState(() => new Date())
@@ -98,7 +99,10 @@ export default function ProfilesSection({
 
   async function save(): Promise<void> {
     const nextName = name.trim()
-    if (!nextName) return
+    if (!nextName) {
+      setCreateError('先给模式起个名字')
+      return
+    }
     if (profiles.length >= limit) {
       setCreateError(`最多保存 ${limit} 个模式`)
       return
@@ -138,16 +142,20 @@ export default function ProfilesSection({
           maxLength={20}
           placeholder="模式名，如：工作"
           aria-label="新模式名称"
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            setName(event.target.value)
+            if (createError === '先给模式起个名字') setCreateError('')
+          }}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') save()
+            if (event.key === 'Enter') void save()
           }}
         />
         <Button
           variant="default"
           size="sm"
           disabled={!name.trim() || awaitingCreate || profiles.length >= limit}
-          title={profiles.length >= limit ? `最多 ${limit} 个模式` : undefined}
+          title={profiles.length >= limit ? `最多 ${limit} 个模式` : !name.trim() ? '先输入模式名称' : undefined}
+          className="disabled:opacity-40 disabled:shadow-none"
           onClick={() => void save()}
         >
           <Plus />创建模式
@@ -185,11 +193,46 @@ export default function ProfilesSection({
             {activeProfile === null ? '当前使用' : '未启用'} · 每条提醒保持自己的开关
           </span>
         </div>
-        <Button variant={activeProfile === null ? 'ghost' : 'secondary'} size="sm" disabled={activeProfile === null} onClick={onClear}>
-          {activeProfile === null ? '当前' : '应用'}
+        <Button
+          variant={activeProfile === null ? 'ghost' : 'secondary'}
+          size="sm"
+          disabled={activeProfile === null}
+          title={activeProfile === null ? undefined : '解除当前模式，回到每条提醒自己的开关'}
+          onClick={onClear}
+        >
+          {activeProfile === null ? '当前' : '解除模式'}
         </Button>
-        <Button variant="ghost" size="sm" onClick={onEnableAll} title="强制启用全部提醒与日程">全部启用</Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          title="开启全部提醒与日程，并解除当前模式"
+          onClick={() => setEnableAllArmed(true)}
+        >
+          全部启用
+        </Button>
       </article>
+      {enableAllArmed && (
+        <div className="mb-2 rounded-lg border border-warning/40 bg-warning/10 px-3.5 py-3">
+          <p className="text-note leading-relaxed text-warning">
+            会开启所有提醒与日程，并解除当前模式；这次操作影响全部条目。
+          </p>
+          <div className="mt-2 flex justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setEnableAllArmed(false)}>
+              取消
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setEnableAllArmed(false)
+                onEnableAll()
+              }}
+            >
+              确认全部启用
+            </Button>
+          </div>
+        </div>
+      )}
 
       {profiles.length > 0 ? (
         <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">

@@ -240,10 +240,12 @@ export default function SettingsApp(): React.JSX.Element {
   }, [themeMode])
 
   useEffect(() => {
+    // 只在换页时回顶；搜索跳转完成后 pendingSetting 会清空，
+    // 若把它放进依赖，会在闪烁结束时把刚滚到的目标又拽回顶部。
     if (pendingSetting) return
     mainRef.current?.scrollTo({ top: 0 })
     mainRef.current?.focus({ preventScroll: true })
-  }, [leaf, pendingSetting])
+  }, [leaf])
 
   useEffect(() => {
     const el = mainRef.current
@@ -265,14 +267,34 @@ export default function SettingsApp(): React.JSX.Element {
 
   useEffect(() => {
     if (!pendingSetting) return
-    const el = document.querySelector<HTMLElement>(`[data-setting="${CSS.escape(pendingSetting)}"]`)
-    el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    el?.classList.add('setting-flash')
-    const timer = window.setTimeout(() => {
-      el?.classList.remove('setting-flash')
-      setPendingSetting(null)
-    }, motionMs('--dur-flash', 1600) + 100)
-    return () => window.clearTimeout(timer)
+    const selector = `[data-setting="${CSS.escape(pendingSetting)}"]`
+    let canceled = false
+    let retry = 0
+    let flashTimer = 0
+    /**
+     * 目标行可能在同一页的另一个 tab 里：页面已经切过去，但行还没挂载。
+     * 这里重试到行出现再滚动，避免只切 tab、不把目标带到视口中间。
+     */
+    const attempt = (tries: number): void => {
+      if (canceled) return
+      const el = document.querySelector<HTMLElement>(selector)
+      if (!el) {
+        if (tries < 20) retry = window.setTimeout(() => attempt(tries + 1), 30)
+        return
+      }
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      el.classList.add('setting-flash')
+      flashTimer = window.setTimeout(() => {
+        el.classList.remove('setting-flash')
+        setPendingSetting(null)
+      }, motionMs('--dur-flash', 1600) + 100)
+    }
+    attempt(0)
+    return () => {
+      canceled = true
+      window.clearTimeout(retry)
+      window.clearTimeout(flashTimer)
+    }
   }, [pendingSetting, leaf])
 
   if (loadError) {
@@ -463,7 +485,6 @@ export default function SettingsApp(): React.JSX.Element {
               <button
                 type="button"
                 onClick={() => setLeaf(item.leaves[0].key)}
-                aria-expanded={expanded}
                 className={cn(
                   'nav-item flex h-9 w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-md px-2.5 text-left text-ui transition-[background-color,color,scale] active:scale-[0.98]',
                   expanded

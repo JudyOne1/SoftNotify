@@ -44,11 +44,36 @@ interface Props {
 
 export default function SchedulesSection({ todayByItem = {}, limit, schedules, onChange, onTest }: Props): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [draft, setDraft] = useState<{ id: string; signature: string } | null>(null)
   const arrived = useArrivedIds(schedules.map((item) => item.id))
   const selected = schedules.find((item) => item.id === selectedId) ?? null
+  const createOptions = CREATE_OPTIONS.map((option) => {
+    if (typeof option.value !== 'number') return option
+    const preset = SCHEDULE_PRESETS[option.value]
+    return schedules.some((item) => item.name.trim() === preset.name)
+      ? { ...option, hint: `${option.hint} · 已有同名日程` }
+      : option
+  })
 
   function update(id: string, patch: Partial<ScheduleItem>): void {
     onChange(schedules.map((schedule) => (schedule.id === id ? { ...schedule, ...patch } : schedule)))
+  }
+
+  const draftSignature = (item: ScheduleItem): string => JSON.stringify({ ...item, id: '' })
+
+  function closeEditor(): void {
+    if (selected && draft?.id === selected.id && draft.signature === draftSignature(selected)) {
+      onChange(schedules.filter((schedule) => schedule.id !== selected.id))
+    }
+    setDraft(null)
+    setSelectedId(null)
+  }
+
+  function deleteSelected(): void {
+    if (!selected) return
+    onChange(schedules.filter((schedule) => schedule.id !== selected.id))
+    setDraft(null)
+    setSelectedId(null)
   }
 
   function add(presetIndex: 'blank' | 'countdown' | number): void {
@@ -81,12 +106,14 @@ export default function SchedulesSection({ todayByItem = {}, limit, schedules, o
       }
     }
     onChange([...schedules, item])
+    setDraft(presetIndex === 'blank' ? { id, signature: draftSignature(item) } : null)
     setSelectedId(id)
   }
 
   useEffect(() => {
     if (selectedId && !schedules.some((item) => item.id === selectedId)) setSelectedId(null)
-  }, [schedules, selectedId])
+    if (draft && !schedules.some((item) => item.id === draft.id)) setDraft(null)
+  }, [schedules, selectedId, draft])
 
   return (
     <>
@@ -96,7 +123,7 @@ export default function SchedulesSection({ todayByItem = {}, limit, schedules, o
         )}
         <CreateMenu
           label="添加日程"
-          options={CREATE_OPTIONS}
+          options={createOptions}
           disabled={schedules.length >= limit}
           title={schedules.length >= limit ? `最多 ${limit} 条日程` : undefined}
           onSelect={add}
@@ -131,8 +158,8 @@ export default function SchedulesSection({ todayByItem = {}, limit, schedules, o
           key={selected.id}
           item={selected}
           onChange={(patch) => update(selected.id, patch)}
-          onClose={() => setSelectedId(null)}
-          onDelete={() => onChange(schedules.filter((schedule) => schedule.id !== selected.id))}
+          onClose={closeEditor}
+          onDelete={deleteSelected}
         />
       )}
     </>

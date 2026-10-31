@@ -223,6 +223,21 @@ export function DateRangePicker({
         </button>
       </Popover.Trigger>
       <DatePopover open={open} visible={visible} label={label} align={align} side={side === 'top' ? 'top' : 'bottom'}>
+        <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-2">
+          <span className="text-note text-muted-foreground">
+            {!range.from ? '点选开始日期' : !range.to ? '再点结束日期' : '已选好区间'}
+          </span>
+          {(range.from || range.to) && (
+            <button
+              type="button"
+              aria-label="清除日期范围"
+              className="cursor-pointer text-note text-muted-foreground transition-colors hover:text-foreground"
+              onClick={() => setRange(EMPTY_RANGE)}
+            >
+              清除
+            </button>
+          )}
+        </div>
         <Calendar
           mode="range"
           value={range}

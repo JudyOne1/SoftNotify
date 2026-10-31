@@ -124,7 +124,7 @@ export default function DanmakuSection({
         className="mb-4"
       />
       {tab === 'style' && (
-      <SettingsGroup title="弹幕样式">
+      <SettingsGroup title="弹幕样式" hint="普通提醒的外观；严格模式/重要追到点的强提醒固定用右下角常驻卡片，不受这里的形态和角落设置影响">
         <SettingsRow label="呈现形态" hint={isCard ? '固定在屏幕角落出现，读完自动消失' : '从屏幕一侧横飘到另一侧'}>
           <SegmentedControl
             label="呈现形态"

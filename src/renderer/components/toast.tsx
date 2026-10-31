@@ -47,7 +47,7 @@ export function Toast({
   position = 'top-right'
 }: {
   toast: ToastMessage | null
-  position?: 'top-right' | 'bottom-bar'
+  position?: 'top-right' | 'bottom-left' | 'bottom-bar'
 }): React.JSX.Element | null {
   if (!toast) return null
   const Icon = toast.kind === 'error' ? AlertTriangle : Check
@@ -58,7 +58,8 @@ export function Toast({
       className={cn(
         'z-50 flex items-center gap-2 rounded-lg border border-border bg-popover text-ui shadow-[var(--neu-raised)]',
         toast.leaving ? 'anim-toast-out' : 'toast-enter',
-        position === 'top-right' && 'fixed top-3.5 right-4 px-3 py-2',
+        position === 'top-right' && 'toast-fixed fixed top-3.5 right-4 px-3 py-2',
+        position === 'bottom-left' && 'fixed bottom-4 left-4 z-50 max-w-[calc(100vw-2rem)] px-3 py-2',
         position === 'bottom-bar' && 'pointer-events-none absolute right-3 bottom-12 left-3 px-3 py-2 text-center text-xs',
         toast.kind === 'error' && 'border-destructive/40'
       )}

@@ -203,7 +203,7 @@ export default function WelcomeApp(): React.JSX.Element {
       <div className="mx-auto flex min-h-full w-full max-w-[440px] flex-col px-8 py-6 text-foreground">
         <h1 className="mb-2 text-xl font-bold">欢迎使用 SoftNotify</h1>
         <p className="mb-4 text-ui leading-relaxed text-muted-foreground">
-          到点提醒你喝水、护眼、活动一下。它不弹窗、不抢焦点，也不会把你从当前事情里拽出来。
+          到点提醒你喝水、护眼、活动一下。普通提醒不弹窗、不抢焦点；强提醒只在屏幕右下角排队，也不会把你从当前事情里拽出来。
         </p>
 
         {/* 内容区吃掉页头和页脚之间的全部空间并从顶部起排，
@@ -226,7 +226,8 @@ export default function WelcomeApp(): React.JSX.Element {
           {[
             { t: '什么时候响', d: '按你设的间隔（比如每 60 分钟），或者每天的固定时间（比如 23:00 该睡了）。' },
             { t: '什么时候不响', d: '安静时段（默认 22:00 到次日 08:00）、你手动暂停的时候。全屏应用里也可以选择安静。' },
-            { t: '提醒完就散了', d: '点一下算打卡，不点也就飘走了；打卡只汇成本机的统计和热力图。' }
+            { t: '普通提醒会飘走', d: '点一下算打卡，不点也就飘走了；打卡只汇成本机的统计和热力图。' },
+            { t: '强提醒会等你', d: '严格模式，或开了「追到点」的重要提醒，会停在右下角常驻栈；完成、贪睡或忽略才消失。' }
           ].map((row) => (
             <div key={row.t}>
               <dt className="text-ui font-semibold">{row.t}</dt>

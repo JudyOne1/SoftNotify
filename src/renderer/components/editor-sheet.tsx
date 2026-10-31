@@ -51,6 +51,7 @@ function EditorSheet({ open, title, description, onClose, deletion, children }: 
     const previousOverflow = document.body.style.overflow
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
     document.body.style.overflow = 'hidden'
+    document.documentElement.dataset.editorOpen = 'true'
     panelRef.current?.focus()
 
     const handleKeyDown = (event: KeyboardEvent): void => {
@@ -83,6 +84,7 @@ function EditorSheet({ open, title, description, onClose, deletion, children }: 
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
       document.body.style.overflow = previousOverflow
+      delete document.documentElement.dataset.editorOpen
       previousFocus?.focus()
     }
   }, [open])

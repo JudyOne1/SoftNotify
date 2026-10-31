@@ -37,6 +37,21 @@ html.overlay-document #root {
   gap: 6px;
 }
 
+.strong-strict-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  color: var(--warning);
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1.4;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+
 .strong-actions button {
   flex: 1;
   height: 26px;

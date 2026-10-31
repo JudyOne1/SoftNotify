@@ -555,6 +555,15 @@
 /* 紧跟鼠标点击，必须快于 200ms 才不觉得卡 —— Premium 时长档的有意例外 */
 .anim-panel-in { animation: rise-in 200ms var(--ease-entrance) both; }
 
+/* 编辑面板打开时把保存/错误 toast 让到面板左侧：它固定在右上角会盖住面板关闭按钮 */
+html[data-editor-open='true'] .toast-fixed {
+  top: auto;
+  right: auto;
+  bottom: 1rem;
+  left: 1rem;
+  max-width: min(20rem, calc(100vw - 28rem));
+}
+
 /* 托盘「最近」：还有内容压在下面时，最后一条往下淡出，明示这块能滚。
    滚到底时 data-more 撤掉，最后一行恢复实心。 */
 .tray-recent[data-more='true'] {
