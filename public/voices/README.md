@@ -11,7 +11,7 @@ Missing clips are ignored and the normal notification sound still plays.
 - `hearing__L1` is an internal clip for the hearing-health reminder, not one of the 12 per-item categories.
 - L1 = gentle; L2 = calm neutral. `voiceLevel` selects `id__L1` / `id__L2`.
 - `clips/generic.ogg` is an alias of `generic__L1.ogg` for availability/preview probes; 21 OGG total.
-- Audio clips are gitignored. Do not ship until redistribution review.
+- Audio clips are included in this repository and release builds. Model weights/Python runtime are not included; see `NOTICE.txt`.
 
 The old `softnotify-zh-calm` pack (IndexTTS example reference, rejected) was archived to
 `F:\archive\voice-packs\softnotify-zh-calm-2026-11-01`.

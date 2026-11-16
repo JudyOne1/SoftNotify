@@ -23,6 +23,3 @@ spark-output/
 
 # Local Qoder workspace/tooling artifacts.
 .qoder/
-
-# v4.1 voice pack is local-only (Qwen3-TTS Serena). Do not track clips until redistribution review.
-public/voices/softnotify-zh-announce/clips/*.ogg
