@@ -105,32 +105,28 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
   const [showCompleted, setShowCompleted] = useState(false)
   const [completingIds, setCompletingIds] = useState<Set<string>>(() => new Set())
   const completionTimers = useRef<Map<string, number>>(new Map())
-  const todosRef = useRef(todos)
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000)
     return () => window.clearInterval(timer)
   }, [])
-  useEffect(() => {
-    todosRef.current = todos
-  }, [todos])
   useEffect(() => () => {
     for (const timer of completionTimers.current.values()) window.clearTimeout(timer)
     completionTimers.current.clear()
   }, [])
 
-  /* 活动项仍走同一批 key，勾掉只影响自己；已完成单独按勾掉时间倒序。 */
+  /* 完成状态先落盘；等原地动效播完，再把行从活动的 key 里移到已完成区。 */
   const { active, completed } = useMemo(() => {
     const byCreated = (a: TodoItem, b: TodoItem): number => b.createdAt - a.createdAt
     const byPriority = (a: TodoItem, b: TodoItem): number =>
       (a.priority ?? 'P1').localeCompare(b.priority ?? 'P1') || a.dueAt - b.dueAt
     const sorted = [...todos].sort(sort === 'priority' ? byPriority : byCreated)
     return {
-      active: sorted.filter((todo) => !todo.doneAt),
+      active: sorted.filter((todo) => !todo.doneAt || completingIds.has(todo.id)),
       completed: sorted
-        .filter((todo) => todo.doneAt)
+        .filter((todo) => todo.doneAt && !completingIds.has(todo.id))
         .sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0))
     }
-  }, [todos, sort])
+  }, [todos, sort, completingIds])
   useEffect(() => {
     if (completed.length === 0) setShowCompleted(false)
   }, [completed.length])
@@ -179,6 +175,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
   function toggleDone(item: TodoItem, done: boolean): void {
     if (done) {
       if (completionTimers.current.has(item.id)) return
+      update(item.id, { doneAt: Date.now() })
       setCompletingIds((prev) => new Set(prev).add(item.id))
       const timer = window.setTimeout(() => {
         completionTimers.current.delete(item.id)
@@ -187,19 +184,11 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
           next.delete(item.id)
           return next
         })
-        const current = todosRef.current.find((todo) => todo.id === item.id)
-        if (!current) return
-        onChange(todosRef.current.map((todo) => (
-          todo.id === item.id ? { ...todo, doneAt: Date.now() } : todo
-        )))
       }, COMPLETION_MS)
       completionTimers.current.set(item.id, timer)
       return
     }
-    if (completionTimers.current.has(item.id)) {
-      cancelCompleting(item.id)
-      return
-    }
+    if (completionTimers.current.has(item.id)) cancelCompleting(item.id)
     update(item.id, { doneAt: undefined })
   }
 
@@ -394,7 +383,7 @@ function TodoRow({ item, now, divided, onToggleDone, onEdit, completing = false 
     <div
       data-item-id={item.id}
       data-done={visuallyDone}
-      data-static={finished ? 'true' : undefined}
+      data-static={finished && !completing ? 'true' : undefined}
       title={detail}
       className={cn(
         'flex items-center gap-2.5 px-4 py-2 text-sm transition-colors',
