@@ -430,6 +430,9 @@ pub struct Config {
     /// 多条提醒同时到达时：first=只播第一条，all=每条都播。
     #[serde(default = "default_voice_overlap")]
     pub voice_overlap: String,
+    /// 仅在检测到耳机时播放语音；扬声器模式跳过语音，提示音/弹幕照常。
+    #[serde(default)]
+    pub voice_headphones_only: bool,
 }
 
 fn default_reminders() -> Vec<ReminderItem> {

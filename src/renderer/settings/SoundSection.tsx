@@ -24,7 +24,7 @@ const TAB_OPTIONS = [
   { value: 'health', label: '听觉健康' }
 ] as const
 
-const VOICE_LABELS = new Set(['启用语音提醒', '语音音量', '多条提醒同时到达', '语音包'])
+const VOICE_LABELS = new Set(['启用语音提醒', '语音音量', '多条提醒同时到达', '仅在耳机时播放', '语音包'])
 const NOTICE_LABELS = new Set([
   '重要提醒系统通知',
   '重要提醒追到点',
@@ -194,6 +194,13 @@ export default function SoundSection({
               <SelectItem value="all">每条都播语音</SelectItem>
             </SelectContent>
           </Select>
+        </SettingsRow>
+        <SettingsRow label="仅在耳机时播放" hint="检测到扬声器时只播提示音和弹幕；检测不可用时仍会播放">
+          <SettingsSwitch
+            checked={config.voiceHeadphonesOnly}
+            disabled={!config.voiceEnabled}
+            onCheckedChange={(v) => void actions.patch({ voiceHeadphonesOnly: v })}
+          />
         </SettingsRow>
         <SettingsRow
           label="语音包"

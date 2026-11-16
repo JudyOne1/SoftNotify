@@ -64,7 +64,8 @@ const baseConfig: Config = {
   voicePack: 'softnotify-zh-announce',
   voiceVolume: 0.8,
   voiceGapMs: 400,
-  voiceOverlap: 'first'
+  voiceOverlap: 'first',
+  voiceHeadphonesOnly: false
 }
 
 let config: Config = baseConfig

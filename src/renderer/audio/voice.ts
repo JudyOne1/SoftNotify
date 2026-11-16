@@ -1,4 +1,4 @@
-import type { ReminderPayload, VoiceLevel, VoiceOverlap } from '@shared/types'
+import type { HeadphoneStatus, ReminderPayload, VoiceLevel, VoiceOverlap } from '@shared/types'
 import { playReminderSound } from './player'
 
 const DEFAULT_PACK = 'softnotify-zh-announce'
@@ -13,6 +13,7 @@ export const VOICE_WATCHDOG_MS = 15_000
 type VoiceJob = Pick<ReminderPayload, 'sound' | 'volume' | 'audioUrl' | 'itemId' | 'soundPreset' | 'voiceClipId' | 'voiceLevel' | 'voiceVolume' | 'voiceGapMs'> & {
   voicePack?: string
   voiceOverlap?: VoiceOverlap
+  voiceHeadphonesOnly?: boolean
 }
 
 let running = false
@@ -36,6 +37,13 @@ export function clipUrl(pack: string, clipId: string, level?: VoiceLevel): strin
 
 export function shouldPlayVoice(now: number, last?: number): boolean {
   return last === undefined || now - last >= VOICE_COALESCE_MS
+}
+
+/** 耳机开关：检测不可用时不误伤（照常播放）；扬声器模式才跳过。 */
+export function shouldPlayForHeadphones(headphonesOnly: boolean, status?: HeadphoneStatus): boolean {
+  if (!headphonesOnly) return true
+  if (!status?.supported) return true
+  return status.headphones
 }
 
 async function playVoice(url: string, volume: number): Promise<void> {
@@ -70,6 +78,14 @@ async function run(job: VoiceJob): Promise<void> {
   const now = Date.now()
   if (!shouldPlayVoice(now, lastVoiceAt.get(key))) return
   if ((job.voiceOverlap ?? 'first') === 'first' && !shouldPlayVoice(now, lastAnyVoiceAt)) return
+  if (job.voiceHeadphonesOnly) {
+    try {
+      const status = await window.notifyAPI.getHeadphoneStatus()
+      if (!shouldPlayForHeadphones(true, status)) return
+    } catch {
+      // 检测失败不阻断语音
+    }
+  }
 
   const pack = job.voicePack ?? DEFAULT_PACK
   const volume = job.voiceVolume ?? DEFAULT_VOLUME

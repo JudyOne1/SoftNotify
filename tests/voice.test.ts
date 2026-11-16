@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { playReminderSoundMock } = vi.hoisted(() => ({ playReminderSoundMock: vi.fn(async () => undefined) }))
+const { headphoneStatusMock } = vi.hoisted(() => ({
+  headphoneStatusMock: vi.fn(async () => ({ supported: true, headphones: false }))
+}))
 vi.mock('../src/renderer/audio/player', () => ({ playReminderSound: playReminderSoundMock }))
 
 type AudioBehavior = 'ended' | 'error' | 'hang'
@@ -42,7 +45,11 @@ let voice: typeof import('../src/renderer/audio/voice')
 beforeEach(async () => {
   vi.resetModules()
   vi.useFakeTimers()
-  vi.stubGlobal('window', { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout })
+  vi.stubGlobal('window', {
+    setTimeout: globalThis.setTimeout,
+    clearTimeout: globalThis.clearTimeout,
+    notifyAPI: { getHeadphoneStatus: headphoneStatusMock }
+  })
   vi.stubGlobal('Audio', FakeAudio)
   voice = await import('../src/renderer/audio/voice')
 })
@@ -51,6 +58,8 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   playReminderSoundMock.mockClear()
+  headphoneStatusMock.mockReset()
+  headphoneStatusMock.mockResolvedValue({ supported: true, headphones: false })
   behaviors.length = 0
   instances.length = 0
 })
@@ -96,6 +105,17 @@ describe('shouldPlayVoice', () => {
     expect(voice.shouldPlayVoice(100_000, undefined)).toBe(true)
     expect(voice.shouldPlayVoice(100_000 + voice.VOICE_COALESCE_MS - 1, 100_000)).toBe(false)
     expect(voice.shouldPlayVoice(100_000 + voice.VOICE_COALESCE_MS, 100_000)).toBe(true)
+  })
+})
+
+describe('shouldPlayForHeadphones', () => {
+  const status = (supported: boolean, headphones: boolean) => ({ supported, headphones } as never)
+
+  it('关闭时永远播；开启时只有耳机播，检测不可用照常播', () => {
+    expect(voice.shouldPlayForHeadphones(false, status(true, false))).toBe(true)
+    expect(voice.shouldPlayForHeadphones(true, status(true, true))).toBe(true)
+    expect(voice.shouldPlayForHeadphones(true, status(true, false))).toBe(false)
+    expect(voice.shouldPlayForHeadphones(true, status(false, false))).toBe(true)
   })
 })
 
@@ -171,6 +191,20 @@ describe('播放队列', () => {
     await vi.advanceTimersByTimeAsync(250)
     await vi.advanceTimersByTimeAsync(100)
     expect(instances).toHaveLength(2)
+  })
+
+  it('仅在耳机时播放：扬声器跳过，耳机放行', async () => {
+    headphoneStatusMock.mockResolvedValueOnce({ supported: true, headphones: false })
+    voice.playReminderSequence(job({ itemId: 'r1', voiceHeadphonesOnly: true }))
+    await vi.advanceTimersByTimeAsync(250)
+    expect(instances).toHaveLength(0)
+
+    headphoneStatusMock.mockResolvedValueOnce({ supported: true, headphones: true })
+    behaviors.push('ended')
+    voice.playReminderSequence(job({ itemId: 'r2', voiceClipId: 'eye', voiceHeadphonesOnly: true }))
+    await vi.advanceTimersByTimeAsync(250)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(instances).toHaveLength(1)
   })
 
   it('卡死的播放被看门狗复位，排队的下一条接着播', async () => {

@@ -292,6 +292,7 @@ export default function OverlayApp(): React.JSX.Element {
           voiceVolume: payload.voiceVolume,
           voiceGapMs: payload.voiceGapMs,
           voiceOverlap: configRef.current?.voiceOverlap,
+          voiceHeadphonesOnly: configRef.current?.voiceHeadphonesOnly,
           voicePack: configRef.current?.voicePack
         })
       }

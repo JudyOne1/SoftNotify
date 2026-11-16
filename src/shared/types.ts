@@ -236,6 +236,8 @@ export interface Config {
   voiceGapMs: number
   /** 多条提醒同时到达：first=只播第一条，all=每条都播；同一条提醒 10 秒内仍只播一次 */
   voiceOverlap: VoiceOverlap
+  /** 仅在检测到耳机时播放语音；扬声器模式只播提示音和弹幕 */
+  voiceHeadphonesOnly: boolean
 }
 
 /** 后端清洗上限；前端用它提前禁用新增，避免静默截断 */
