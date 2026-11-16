@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { BellOff, Pencil, ListChecks } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { BellOff, Pencil, ListChecks, Trash2 } from 'lucide-react'
 import type { TodoItem, VoiceClipChoice } from '@shared/types'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Disclosure } from '@/components/disclosure'
@@ -17,6 +17,7 @@ import SegmentedControl from '@/components/arc/segmented-control/segmented-contr
 import { SettingsRow } from './SettingsGroup'
 import { VOICE_CLIP_OPTIONS } from '../audio/voice-options'
 import { useArrivedIds } from '@/lib/arrived'
+import { particleDelete } from '@/lib/particle-delete'
 import { cn } from '@/lib/utils'
 import { newId } from './util'
 
@@ -96,6 +97,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
   const [selectedId, setSelectedId] = useState<string | null>(null)
   /** 新建后还没被改过的草稿：关闭面板时自动丢掉，避免留下「新待办」占位提醒 */
   const [draft, setDraft] = useState<{ id: string; signature: string } | null>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const arrived = useArrivedIds(todos.map((todo) => todo.id))
   /* 页面可能开着一整天：倒计时/过期状态要自己走，不能停在首次 render 的时刻 */
   const [now, setNow] = useState(() => Date.now())
@@ -141,6 +143,15 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
     onChange(todos.filter((todo) => todo.id !== selected.id))
     setDraft(null)
     setSelectedId(null)
+  }
+
+  function deleteTodo(id: string): void {
+    onChange(todos.filter((todo) => todo.id !== id))
+    if (selectedId === id) {
+      setDraft(null)
+      setSelectedId(null)
+    }
+    window.setTimeout(() => listRef.current?.focus({ preventScroll: true }), 0)
   }
 
   function add(preset: TodoCreate): void {
@@ -223,7 +234,12 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
           </p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+        <div
+          ref={listRef}
+          tabIndex={-1}
+          aria-label="待办列表"
+          className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)] focus:outline-none"
+        >
           {rows.map((item, index) => (
             <Disclosure key={item.id} open animateOnMount={arrived.has(item.id)}>
               <TodoRow
@@ -232,6 +248,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
                 divided={index > 0}
                 onChange={(patch) => update(item.id, patch)}
                 onEdit={() => setSelectedId(item.id)}
+                onDelete={() => deleteTodo(item.id)}
               />
             </Disclosure>
           ))}
@@ -251,13 +268,16 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
   )
 }
 
-function TodoRow({ item, now, divided, onChange, onEdit }: {
+function TodoRow({ item, now, divided, onChange, onEdit, onDelete }: {
   item: TodoItem
   now: number
   divided: boolean
   onChange: (patch: Partial<TodoItem>) => void
   onEdit: () => void
+  onDelete: () => void
 }): React.JSX.Element {
+  const rowRef = useRef<HTMLDivElement>(null)
+  const [deleting, setDeleting] = useState(false)
   const finished = !!item.doneAt
   const grade = item.priority ?? 'P1'
   const overdue = !finished && item.dueAt < now
@@ -278,14 +298,28 @@ function TodoRow({ item, now, divided, onChange, onEdit }: {
     finished ? `已于 ${describeDue(item.doneAt ?? now, now)} 勾掉` : null
   ].filter(Boolean).join(' · ')
 
+  async function handleDelete(): Promise<void> {
+    if (deleting) return
+    setDeleting(true)
+    try {
+      if (rowRef.current) await particleDelete(rowRef.current, { duration: 950 })
+    } finally {
+      onDelete()
+    }
+  }
+
   return (
     <div
+      ref={rowRef}
       data-item-id={item.id}
       data-done={finished}
+      data-deleting={deleting || undefined}
+      aria-busy={deleting || undefined}
       title={detail}
       className={cn(
         'flex items-center gap-2.5 px-4 py-2 text-sm transition-colors',
-        divided && 'border-t border-border'
+        divided && 'border-t border-border',
+        deleting && 'pointer-events-none'
       )}
     >
       <Checkbox
@@ -310,8 +344,18 @@ function TodoRow({ item, now, divided, onChange, onEdit }: {
       </span>
       {!finished && item.notified && <BellOff className="size-3.5 flex-none text-muted-foreground" aria-label="已提醒过" />}
       <span className={cn('flex-none text-note tabular-nums', tone)}>{when}</span>
-      <Button variant="ghost" size="icon" aria-label={`编辑「${item.name}」`} onClick={onEdit}>
+      <Button variant="ghost" size="icon" aria-label={`编辑「${item.name}」`} disabled={deleting} onClick={onEdit}>
         <Pencil />
+      </Button>
+      <Button
+        variant="destructive"
+        size="icon"
+        aria-label={`删除「${item.name}」`}
+        title="删除这条待办"
+        disabled={deleting}
+        onClick={() => void handleDelete()}
+      >
+        <Trash2 />
       </Button>
     </div>
   )
