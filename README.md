@@ -113,7 +113,7 @@ npm run tauri build
 
 ## 项目状态
 
-SoftNotify 正在持续完善中，当前版本为 `0.7.1`。欢迎通过 [Issues](https://github.com/JudyOne1/SoftNotify/issues) 报告问题、提出交互建议或分享使用场景。
+SoftNotify 正在持续完善中，当前版本为 `0.8.0`。欢迎通过 [Issues](https://github.com/JudyOne1/SoftNotify/issues) 报告问题、提出交互建议或分享使用场景。
 
 ## 参与贡献
 
