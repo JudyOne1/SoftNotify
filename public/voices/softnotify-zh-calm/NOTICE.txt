@@ -1,7 +1,0 @@
-SoftNotify development voice pack: softnotify-zh-calm
-
-The local audio clips were generated offline for technical evaluation. They are not approved
-for redistribution until the reference voice authorization is documented. Do not ship IndexTTS
-model weights, Python environments, or the development reference recording in the installer.
-
-该衍生品对原模型所作的任何改动与原模型原始权利人无关，原始权利人对该衍生品不背书、不担保、不承担责任。

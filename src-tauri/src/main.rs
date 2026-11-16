@@ -262,6 +262,7 @@ fn main() {
                             &format!("🍅 专注 {mins} 分钟完成！休息 5 分钟，起来走走"),
                             cfg.sound_enabled,
                             cfg.volume,
+                            Some("focus-complete"),
                         );
                         state.history.add(history::HistoryEntry {
                             text: format!("🍅 专注 {mins} 分钟完成"),
@@ -272,7 +273,7 @@ fn main() {
                         });
                     }
                     PomodoroEvent::BreakEnd => {
-                        crate::remind::send_direct(&pomo_app, "休息结束，继续加油！", cfg.sound_enabled, cfg.volume);
+                        crate::remind::send_direct(&pomo_app, "休息结束，继续加油！", cfg.sound_enabled, cfg.volume, Some("break-end"));
                         state.history.add(history::HistoryEntry {
                             text: "休息结束".into(),
                             name: None,
@@ -365,7 +366,7 @@ fn main() {
                 let msg_app = handle.clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(2500));
-                    remind::send_direct(&msg_app, "配置文件损坏，已自动重置（旧文件保留为 .bak）", false, 0.0);
+                    remind::send_direct(&msg_app, "配置文件损坏，已自动重置（旧文件保留为 .bak）", false, 0.0, None);
                 });
             }
             if fresh {

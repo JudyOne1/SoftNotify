@@ -27,6 +27,9 @@ pub struct ReminderPayload {
     pub sound_preset: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub voice_clip_id: Option<String>,
+    /// 语音升级档：L1 常规 / L2 第二次贪睡。渲染层据此选 `id__L1` / `id__L2`。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub voice_level: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub voice_volume: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -49,28 +52,59 @@ pub struct ReminderPayload {
 }
 
 fn voice_clip_id(item_id: Option<&str>, name: Option<&str>, text: &str) -> &'static str {
+    // 预设名精确匹配优先：自定义文案不该把类别带偏
+    match name.unwrap_or_default() {
+        "喝水" => return "water",
+        "护眼" => return "eye",
+        "拉伸" => return "stretch",
+        "该睡觉啦" => return "sleep",
+        "午休一下" => return "nap",
+        "下班打卡" => return "offwork",
+        _ => {}
+    }
     let value = format!(
         "{} {} {}",
         item_id.unwrap_or_default(),
         name.unwrap_or_default(),
         text
     );
-    if value.contains("水") || value.to_ascii_lowercase().contains("water") {
+    let lower = value.to_ascii_lowercase();
+    if value.contains("水") || lower.contains("water") {
         "water"
-    } else if value.contains("眼") || value.contains("屏幕") || value.contains("护眼") {
+    } else if value.contains("眼睛") || value.contains("屏幕") || value.contains("护眼") || value.contains("远处") || value.contains("窗外") {
         "eye"
-    } else if value.contains("拉伸") || value.contains("伸展") || value.contains("肩颈") {
+    } else if value.contains("拉伸") || value.contains("伸展") || value.contains("肩颈") || value.contains("伸个懒腰") {
         "stretch"
-    } else if value.contains("姿势") || value.contains("坐直") || value.contains("站起来") {
+    } else if value.contains("姿势") || value.contains("坐直") || value.contains("站起来") || value.contains("坐久") || value.contains("走两步") {
         "posture"
     } else if value.contains("专注") || value.contains("番茄") {
         "focus-complete"
-    } else if value.contains("休息结束") || value.contains("继续加油") {
+    } else if value.contains("休息结束") || value.contains("继续加油") || value.contains("准备好再继续") {
         "break-end"
-    } else if value.contains("休息") || value.contains("放松") {
+    } else if value.contains("睡") || value.contains("晚安") {
+        "sleep"
+    } else if value.contains("午休") || value.contains("中午") {
+        "nap"
+    } else if value.contains("下班") || value.contains("打卡") {
+        "offwork"
+    } else if value.contains("待办") || value.contains("事项") || lower.contains("todo") {
+        "todo"
+    } else if value.contains("休息") || value.contains("放松") || value.contains("歇") {
         "rest"
     } else {
         "generic"
+    }
+}
+
+/// 语音升级档：只在第二次贪睡播 L2；追到点的 nag 不播语音（视觉已经在追）。
+fn voice_level_for(escalate_enabled: bool, escalate_level: u32, from_nag: bool) -> Option<String> {
+    if from_nag {
+        return None;
+    }
+    if escalate_enabled && escalate_level == 2 {
+        Some("L2".into())
+    } else {
+        Some("L1".into())
     }
 }
 
@@ -79,10 +113,12 @@ fn resolve_voice_clip(
     item_id: Option<&str>,
     name: Option<&str>,
     text: &str,
+    default_off: bool,
 ) -> Option<String> {
     match choice {
         Some("off") => None,
         Some(clip) => Some(clip.to_string()),
+        None if default_off => None,
         None => Some(voice_clip_id(item_id, name, text).to_string()),
     }
 }
@@ -120,6 +156,7 @@ pub fn remind(
     item_id: &str,
     manual: bool,
     escalate_level: u32,
+    from_nag: bool,
 ) -> usize {
     let state: State<AppState> = app.state();
     let cfg = state.store.lock().unwrap().config.clone();
@@ -142,6 +179,7 @@ pub fn remind(
         priority: None,
         sound_preset: None,
         voice_clip_id: None,
+        voice_level: None,
         voice_volume: Some(cfg.voice_volume),
         voice_gap_ms: Some(cfg.voice_gap_ms),
         strict: None,
@@ -213,7 +251,9 @@ pub fn remind(
             payload.item_id.as_deref(),
             payload.name.as_deref(),
             &payload.text,
+            is_todo,
         );
+        payload.voice_level = voice_level_for(cfg.escalate_enabled, escalate_level, from_nag);
     }
 
     // 节日祝福只附加在当天第一条弹幕上
@@ -243,11 +283,11 @@ pub fn remind(
     }
     // 重要的那条没被点就追：每 2 分钟一次、最多 3 次，完成或忽略即停。
     // 手动测试与待办本身不追（待办的事后提醒另有它自己的提前量语义）。
-    if high && cfg.important_repeat && delivered > 0 && !manual && !is_todo {
+    if high && cfg.important_repeat && delivered > 0 && !manual && !is_todo && !from_nag {
         let nag_app = app.clone();
         let nag_id = item_id.to_string();
         crate::nag::arm(&nag_id, move |id, level| {
-            remind(&nag_app, Source::Reminder, &id, false, level);
+            remind(&nag_app, Source::Reminder, &id, false, level, true);
         });
     }
     // 弹幕没送达时系统通知是兜底；此外「这条提醒勾了」或「重要提醒 + 全局开关」都会额外发一条
@@ -296,8 +336,9 @@ pub fn remind(
     delivered
 }
 
-/// 直接广播弹幕（番茄钟结束/补打卡确认等，豁免静默规则）
-pub fn send_direct(app: &AppHandle, text: &str, sound: bool, volume: f64) {
+/// 直接广播弹幕（番茄钟结束/补打卡确认等，豁免静默规则）。
+/// `voice_clip` 显式指定语音类别；None = 不播语音（不再按关键词猜，避免庆祝/报错被朗读）。
+pub fn send_direct(app: &AppHandle, text: &str, sound: bool, volume: f64, voice_clip: Option<&str>) {
     let cfg = app.state::<AppState>().store.lock().unwrap().config.clone();
     let payload = ReminderPayload {
         text: text.to_string(),
@@ -311,7 +352,9 @@ pub fn send_direct(app: &AppHandle, text: &str, sound: bool, volume: f64) {
         sound_preset: Some(cfg.sound_preset.clone()),
         voice_clip_id: cfg
             .voice_enabled
-            .then(|| voice_clip_id(None, None, text).to_string()),
+            .then(|| voice_clip.map(|s| s.to_string()))
+            .flatten(),
+        voice_level: voice_clip.map(|_| "L1".to_string()),
         voice_volume: Some(cfg.voice_volume),
         voice_gap_ms: Some(cfg.voice_gap_ms),
         strict: None,
@@ -351,6 +394,7 @@ pub fn send_health(app: &AppHandle, text: &str) {
         priority: None,
         sound_preset: None,
         voice_clip_id: None,
+        voice_level: None,
         voice_volume: None,
         voice_gap_ms: None,
         strict: None,
@@ -385,7 +429,7 @@ pub fn send_health(app: &AppHandle, text: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_strong, notification_id, resolve_voice_clip, voice_clip_id};
+    use super::{is_strong, notification_id, resolve_voice_clip, voice_clip_id, voice_level_for};
 
     #[test]
     fn notification_id_is_stable_per_item() {
@@ -418,19 +462,58 @@ mod tests {
     }
 
     #[test]
+    fn maps_all_twelve_categories() {
+        assert_eq!(voice_clip_id(None, Some("该睡觉啦"), "睡觉时间到啦"), "sleep");
+        assert_eq!(voice_clip_id(None, Some("午休一下"), "午休时间到了"), "nap");
+        assert_eq!(voice_clip_id(None, Some("下班打卡"), "下班时间到咯"), "offwork");
+        assert_eq!(voice_clip_id(None, None, "坐久了，起来走两步"), "posture");
+        assert_eq!(voice_clip_id(None, None, "起来伸个懒腰"), "stretch");
+        assert_eq!(voice_clip_id(None, None, "有条提醒，看一眼吧"), "generic");
+        assert_eq!(voice_clip_id(None, Some("待办"), "有件事快到点了"), "todo");
+    }
+
+    #[test]
+    fn preset_name_wins_over_custom_text() {
+        // 自定义文案含「水」但预设是护眼，不应被带偏
+        assert_eq!(voice_clip_id(None, Some("护眼"), "喝口水吧"), "eye");
+    }
+
+    #[test]
     fn respects_per_item_voice_choice() {
         assert_eq!(
-            resolve_voice_clip(Some("eye"), Some("water"), Some("喝水"), "喝口水吧"),
+            resolve_voice_clip(Some("eye"), Some("water"), Some("喝水"), "喝口水吧", false),
             Some("eye".into())
         );
         assert_eq!(
-            resolve_voice_clip(Some("off"), Some("water"), Some("喝水"), "喝口水吧"),
+            resolve_voice_clip(Some("off"), Some("water"), Some("喝水"), "喝口水吧", false),
             None
         );
         assert_eq!(
-            resolve_voice_clip(None, Some("water"), Some("喝水"), "喝口水吧"),
+            resolve_voice_clip(None, Some("water"), Some("喝水"), "喝口水吧", false),
             Some("water".into())
         );
+    }
+
+    #[test]
+    fn todo_defaults_to_silent_but_can_be_enabled() {
+        assert_eq!(
+            resolve_voice_clip(None, Some("t1"), Some("写报告"), "「写报告」时间到了", true),
+            None
+        );
+        assert_eq!(
+            resolve_voice_clip(Some("todo"), Some("t1"), Some("写报告"), "「写报告」时间到了", true),
+            Some("todo".into())
+        );
+    }
+
+    #[test]
+    fn voice_level_only_second_snooze_and_no_nag() {
+        assert_eq!(voice_level_for(true, 1, false), Some("L1".into()));
+        assert_eq!(voice_level_for(true, 2, false), Some("L2".into()));
+        assert_eq!(voice_level_for(true, 3, false), Some("L1".into()));
+        assert_eq!(voice_level_for(false, 2, false), Some("L1".into()));
+        assert_eq!(voice_level_for(true, 4, true), None);
+        assert_eq!(voice_level_for(true, 2, true), None);
     }
 }
 
@@ -455,5 +538,5 @@ pub fn remind_by_id(app: &AppHandle, item_id: &str, manual: bool) -> usize {
             }
         }
     };
-    remind(app, source, item_id, manual, 0)
+    remind(app, source, item_id, manual, 0, false)
 }

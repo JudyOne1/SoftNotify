@@ -24,7 +24,7 @@ const TAB_OPTIONS = [
   { value: 'health', label: '听觉健康' }
 ] as const
 
-const VOICE_LABELS = new Set(['启用语音提醒', '语音音量', '语音包'])
+const VOICE_LABELS = new Set(['启用语音提醒', '语音音量', '多条提醒同时到达', '语音包'])
 const NOTICE_LABELS = new Set([
   '重要提醒系统通知',
   '重要提醒追到点',
@@ -53,7 +53,7 @@ export default function SoundSection({
   const [tab, setTab] = useState<SoundTab>('sound')
   const [audioMissing, setAudioMissing] = useState(false)
   const [voiceAvailable, setVoiceAvailable] = useState<boolean | null>(null)
-  const knownPack = config.voicePack === 'softnotify-zh-calm'
+  const knownPack = config.voicePack === 'softnotify-zh-announce'
   useEffect(() => {
     if (!focusSetting) return
     if (VOICE_LABELS.has(focusSetting)) setTab('voice')
@@ -180,13 +180,29 @@ export default function SoundSection({
           />
         </SettingsRow>
         <SettingsRow
+          label="多条提醒同时到达"
+          hint="只播第一条时，其他提醒仍有弹幕和提示音；同一条提醒 10 秒内仍不会重复"
+        >
+          <Select
+            value={config.voiceOverlap}
+            disabled={!config.voiceEnabled}
+            onValueChange={(v) => void actions.patch({ voiceOverlap: v as Config['voiceOverlap'] })}
+          >
+            <SelectTrigger className="min-w-40"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="first">只播第一条语音</SelectItem>
+              <SelectItem value="all">每条都播语音</SelectItem>
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+        <SettingsRow
           label="语音包"
           hint={!knownPack
             ? `配置里的语音包 ${config.voicePack} 未安装，提醒会只播提示音`
             : voiceAvailable === null
               ? '正在检查语音素材…'
               : voiceAvailable
-                ? '首个内置包：轻柔播报·简短'
+                ? '温柔播报 · L1 常规 / L2 第二次贪睡'
                 : '当前构建没有包含语音素材，语音不会播放；提示音仍正常'}
         >
           <Select value={config.voicePack} disabled={!config.voiceEnabled} onValueChange={(v) => void actions.patch({ voicePack: v })}>
@@ -194,9 +210,9 @@ export default function SoundSection({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="softnotify-zh-calm">轻柔播报·简短</SelectItem>
+              <SelectItem value="softnotify-zh-announce">温柔播报</SelectItem>
               {/* 配置里存着别的 id 时不能显示成空白，也不能假装选中了内置包 */}
-              {!knownPack && <SelectItem value={config.voicePack}>未安装 · {config.voicePack}</SelectItem>}
+              {!knownPack && <SelectItem value={config.voicePack} textValue={`未安装 · ${config.voicePack}`}>未安装 · {config.voicePack}</SelectItem>}
             </SelectContent>
           </Select>
           <Button
@@ -206,7 +222,16 @@ export default function SoundSection({
             onClick={() => void actions.previewVoice()}
           >
             <Play />
-            {actions.testingVoice ? '播放中' : '试听'}
+            {actions.testingVoice ? '播放中' : '试听 L1'}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!config.voiceEnabled || actions.testingVoice || voiceAvailable === false}
+            onClick={() => void actions.previewVoiceL2()}
+          >
+            <Play />
+            试听 L2
           </Button>
         </SettingsRow>
       </SettingsGroup>

@@ -1,0 +1,7 @@
+SoftNotify voice pack: softnotify-zh-announce
+
+Generated offline with Qwen3-TTS-12Hz-1.7B-CustomVoice (Apache-2.0), built-in speaker Serena.
+No human reference recording was used. Model weights and Python runtime are NOT included.
+
+This pack is local-only for personal use. Do not commit clips or ship them in an installer
+until Apache-2.0 output redistribution and NOTICE requirements are reviewed.

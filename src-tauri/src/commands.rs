@@ -272,7 +272,7 @@ pub fn checkin(app: AppHandle, state: State<AppState>, item_id: String) {
         if let Some(m) = milestone {
             state.stats.mark_celebrated(&format!("{item_id}-{m}"));
             let cfg = state.store.lock().unwrap().config.clone();
-            crate::remind::send_direct(&app, &format!("🔥 连续 {m} 天达成「{name}」目标！"), cfg.sound_enabled, cfg.volume);
+            crate::remind::send_direct(&app, &format!("🔥 连续 {m} 天达成「{name}」目标！"), cfg.sound_enabled, cfg.volume, None);
             state.history.add(crate::history::HistoryEntry {
                 text: format!("🔥 连续 {m} 天达成「{name}」"),
                 name: Some(name),
@@ -300,8 +300,10 @@ pub fn snooze(app: AppHandle, state: State<AppState>, item_id: String) {
     state.strong.remove(&item_id);
     drop(state);
     let _ = app.emit("notify:handled", &item_id);
+    // 贪睡后旧的追到点链必须停，否则「最多 3 次」和 L2 次数都不可预测
+    crate::nag::clear(&item_id);
     crate::snooze::snooze_item(&item_id, move |id, level| {
-        crate::remind::remind(&app, Source::Reminder, &id, false, level);
+        crate::remind::remind(&app, Source::Reminder, &id, false, level, false);
     });
 }
 

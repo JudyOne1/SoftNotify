@@ -1,25 +1,41 @@
-import type { ReminderPayload } from '@shared/types'
+import type { ReminderPayload, VoiceLevel, VoiceOverlap } from '@shared/types'
 import { playReminderSound } from './player'
 
-const DEFAULT_PACK = 'softnotify-zh-calm'
+const DEFAULT_PACK = 'softnotify-zh-announce'
 const DEFAULT_GAP_MS = 250
 const DEFAULT_VOLUME = 0.6
 const MAX_PENDING_JOBS = 3
+/** 同一条语音开始后这段时间内，新的语音直接跳过（提示音/弹幕照常） */
+export const VOICE_COALESCE_MS = 10_000
+/** 单条语音最长播放时间；超时强制复位，避免队列卡死 */
+export const VOICE_WATCHDOG_MS = 15_000
 
-type VoiceJob = Pick<ReminderPayload, 'sound' | 'volume' | 'audioUrl' | 'itemId' | 'soundPreset' | 'voiceClipId' | 'voiceVolume' | 'voiceGapMs'> & {
+type VoiceJob = Pick<ReminderPayload, 'sound' | 'volume' | 'audioUrl' | 'itemId' | 'soundPreset' | 'voiceClipId' | 'voiceLevel' | 'voiceVolume' | 'voiceGapMs'> & {
   voicePack?: string
+  voiceOverlap?: VoiceOverlap
 }
 
 let running = false
 let currentKey: string | null = null
 const pending: VoiceJob[] = []
+const lastVoiceAt = new Map<string, number>()
+let lastAnyVoiceAt: number | undefined
 
-function jobKey(job: VoiceJob): string {
-  return job.itemId ?? job.voiceClipId ?? `sound:${job.audioUrl ?? job.soundPreset ?? 'global'}`
+export function jobKey(job: VoiceJob): string {
+  const base = job.itemId ?? job.voiceClipId ?? `sound:${job.audioUrl ?? job.soundPreset ?? 'global'}`
+  return job.voiceLevel ? `${base}:${job.voiceLevel}` : base
 }
 
-function clipUrl(pack: string, clipId: string): string {
-  return `/voices/${encodeURIComponent(pack)}/clips/${encodeURIComponent(clipId)}.ogg`
+export function clipStem(clipId: string, level?: VoiceLevel): string {
+  return level ? `${clipId}__${level}` : clipId
+}
+
+export function clipUrl(pack: string, clipId: string, level?: VoiceLevel): string {
+  return `/voices/${encodeURIComponent(pack)}/clips/${encodeURIComponent(clipStem(clipId, level))}.ogg`
+}
+
+export function shouldPlayVoice(now: number, last?: number): boolean {
+  return last === undefined || now - last >= VOICE_COALESCE_MS
 }
 
 async function playVoice(url: string, volume: number): Promise<void> {
@@ -28,19 +44,20 @@ async function playVoice(url: string, volume: number): Promise<void> {
   audio.volume = Math.min(1, Math.max(0, volume))
   await new Promise<void>((resolve, reject) => {
     let settled = false
-    const done = (): void => {
+    let timer: number | undefined
+    const finish = (ok: boolean): void => {
       if (settled) return
       settled = true
-      resolve()
+      if (timer !== undefined) window.clearTimeout(timer)
+      audio.pause()
+      audio.removeAttribute('src')
+      if (ok) resolve()
+      else reject(new Error('voice clip unavailable'))
     }
-    const failed = (): void => {
-      if (settled) return
-      settled = true
-      reject(new Error('voice clip unavailable'))
-    }
-    audio.addEventListener('ended', done, { once: true })
-    audio.addEventListener('error', failed, { once: true })
-    void audio.play().catch(failed)
+    timer = window.setTimeout(() => finish(false), VOICE_WATCHDOG_MS)
+    audio.addEventListener('ended', () => finish(true), { once: true })
+    audio.addEventListener('error', () => finish(false), { once: true })
+    void audio.play().catch(() => finish(false))
   })
 }
 
@@ -48,10 +65,28 @@ async function run(job: VoiceJob): Promise<void> {
   if (job.sound) await playReminderSound(job.volume, job.audioUrl, job.soundPreset)
   if (!job.voiceClipId) return
   await new Promise<void>((resolve) => window.setTimeout(resolve, Math.max(0, Math.min(1000, job.voiceGapMs ?? DEFAULT_GAP_MS))))
-  try {
-    await playVoice(clipUrl(job.voicePack ?? DEFAULT_PACK, job.voiceClipId), job.voiceVolume ?? DEFAULT_VOLUME)
-  } catch {
-    // Voice packs are optional. A missing clip must never break the reminder path.
+
+  const key = jobKey(job)
+  const now = Date.now()
+  if (!shouldPlayVoice(now, lastVoiceAt.get(key))) return
+  if ((job.voiceOverlap ?? 'first') === 'first' && !shouldPlayVoice(now, lastAnyVoiceAt)) return
+
+  const pack = job.voicePack ?? DEFAULT_PACK
+  const volume = job.voiceVolume ?? DEFAULT_VOLUME
+  // 优先 id__level；旧包/缺档时回退 id。两个都失败就静默跳过，不阻断提示音。
+  const stems = job.voiceLevel
+    ? [clipStem(job.voiceClipId, job.voiceLevel), job.voiceClipId]
+    : [job.voiceClipId]
+  const startedAt = Date.now()
+  for (const stem of stems) {
+    try {
+      await playVoice(clipUrl(pack, stem), volume)
+      lastVoiceAt.set(key, startedAt)
+      lastAnyVoiceAt = startedAt
+      return
+    } catch {
+      // try next stem
+    }
   }
 }
 
@@ -86,18 +121,22 @@ export function playReminderSequence(job: VoiceJob): void {
   pending.push(job)
 }
 
-export function previewVoiceClip(pack = DEFAULT_PACK, clipId = 'generic', volume = DEFAULT_VOLUME): Promise<void> {
-  return playVoice(clipUrl(pack, clipId), volume)
+export function previewVoiceClip(pack = DEFAULT_PACK, clipId = 'generic', volume = DEFAULT_VOLUME, level?: VoiceLevel): Promise<void> {
+  return playVoice(clipUrl(pack, clipId, level), volume)
 }
 
 /** 语音包入口是否真的可用：素材未入库时不要把它显示成现成可试听 */
 export async function isVoicePackAvailable(pack = DEFAULT_PACK): Promise<boolean> {
-  try {
-    const res = await fetch(clipUrl(pack, 'generic'), { method: 'HEAD', cache: 'no-store' })
-    const type = res.headers.get('content-type') ?? ''
-    // Vite/SPA 静态服务对不存在的资源可能回退 index.html（200 text/html），不能只看 ok
-    return res.ok && !type.includes('text/html')
-  } catch {
-    return false
+  // 新包用 generic__L1 探测；旧包/alias 用 generic。两者都失败才算不可用。
+  for (const stem of ['generic__L1', 'generic']) {
+    try {
+      const res = await fetch(`/voices/${encodeURIComponent(pack)}/clips/${stem}.ogg`, { method: 'HEAD', cache: 'no-store' })
+      const type = res.headers.get('content-type') ?? ''
+      // Vite/SPA 静态服务对不存在的资源可能回退 index.html（200 text/html），不能只看 ok
+      if (res.ok && !type.includes('text/html')) return true
+    } catch {
+      // try next
+    }
   }
+  return false
 }

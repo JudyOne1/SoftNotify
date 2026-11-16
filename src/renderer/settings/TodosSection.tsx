@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BellOff, Pencil, ListChecks } from 'lucide-react'
-import type { TodoItem } from '@shared/types'
+import type { TodoItem, VoiceClipChoice } from '@shared/types'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Disclosure } from '@/components/disclosure'
 import { PageMenu } from '@/components/page-menu'
@@ -11,9 +11,11 @@ import { TimeField } from '@/components/time-picker'
 import { SettingsSwitch } from '@/components/settings-switch'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
 import SegmentedControl from '@/components/arc/segmented-control/segmented-control'
 import { SettingsRow } from './SettingsGroup'
+import { VOICE_CLIP_OPTIONS } from '../audio/voice-options'
 import { useArrivedIds } from '@/lib/arrived'
 import { cn } from '@/lib/utils'
 import { newId } from './util'
@@ -209,7 +211,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
       </div>
 
       <p className="mb-3 text-note leading-relaxed text-muted-foreground">
-        待办按你定的时刻提醒，不受模式影响；要临时全部安静请用暂停。
+        待办按你定的时刻提醒，不受模式影响，默认不播语音；要临时全部安静请用暂停。
       </p>
 
       {todos.length === 0 ? (
@@ -411,6 +413,19 @@ function TodoEditor({ item, onChange, onClose, onDelete }: {
             onValueChange={(value) => onChange({ priority: value as typeof grade })}
             options={GRADES}
           />
+        </EditorRow>
+        <EditorRow label="语音内容" hint="待办默认不播语音；开启全局语音后，可为这条待办单独选一句">
+          <Select
+            value={item.voiceClip ?? 'off'}
+            onValueChange={(value) => onChange({ voiceClip: value === 'off' ? undefined : (value as VoiceClipChoice) })}
+          >
+            <SelectTrigger className="min-w-32"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {VOICE_CLIP_OPTIONS.filter((option) => option.value !== 'auto').map((option) => (
+                <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </EditorRow>
       </EditorSection>
 

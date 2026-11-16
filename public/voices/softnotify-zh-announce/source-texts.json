@@ -1,0 +1,122 @@
+{
+  "pack": "softnotify-zh-announce",
+  "language": "ZH",
+  "model": "Qwen3-TTS-12Hz-1.7B-CustomVoice / Serena",
+  "license": "Apache-2.0",
+  "clips": [
+    {
+      "id": "water__L1",
+      "text": "该喝水啦，喝口水吧",
+      "dur": 2.69,
+      "sha256": "ab7531397981fe8f0eee1fdd1488725e3d08f5fc51c38caa83b275c854c40138"
+    },
+    {
+      "id": "eye__L1",
+      "text": "眼睛累啦，歇歇吧",
+      "dur": 2.3,
+      "sha256": "a81c12d676b2c0caa390a0ed1710a3fb39714f1e511f901930df4e127f537d54"
+    },
+    {
+      "id": "stretch__L1",
+      "text": "起来伸个懒腰",
+      "dur": 1.25,
+      "sha256": "0aa6b8bc7fab9678f01c3af50a5395102c7f00f09701cd1922d4c7f93727eee7"
+    },
+    {
+      "id": "posture__L1",
+      "text": "坐得有点久啦，起来走两步吧",
+      "dur": 2.7,
+      "sha256": "afb6cc367006bdd4e5910acee1c3d1229ae98580eb5363fa327e0eef6366e09b"
+    },
+    {
+      "id": "rest__L1",
+      "text": "忙到这里啦，歇一会儿吧",
+      "dur": 2.13,
+      "sha256": "5fe818eca2f305f8a33d7784c33b5ea5c9ba2bc581005b7191672fa88e2f150e"
+    },
+    {
+      "id": "todo__L1",
+      "text": "有件事快到点啦，看一眼吧",
+      "dur": 2.38,
+      "sha256": "d890ce4e2d18e582e337a26baa43c756271603bf9b46ad5c43616b7014c199b7"
+    },
+    {
+      "id": "generic__L1",
+      "text": "有条提醒，看一眼吧",
+      "dur": 1.74,
+      "sha256": "59107c32d95dbb407109b0acc3fb2e53b646821d025d6a8ad858919780e763cb"
+    },
+    {
+      "id": "sleep__L1",
+      "text": "睡觉时间到啦",
+      "dur": 1.66,
+      "sha256": "ea7800e1211f1d4fcbcf3d37579e1ee507624bb6afdb7608b43c99708619ae6f"
+    },
+    {
+      "id": "nap__L1",
+      "text": "午休时间到了，闭眼歇会儿吧",
+      "dur": 2.53,
+      "sha256": "f1953c30802363114454fa0911877415fbf0a55e64ddb6cdf9fc3fafa5262880"
+    },
+    {
+      "id": "offwork__L1",
+      "text": "下班时间到咯，收拾收拾回家咯",
+      "dur": 3.66,
+      "sha256": "6bec2504d5cc5d35c6770b03bf042795d0337060d4588f8994752e4991acd9a7"
+    },
+    {
+      "id": "focus-complete__L1",
+      "text": "专注结束啦，歇一会儿吧",
+      "dur": 2.29,
+      "sha256": "4b37a56a650524d6d83196683ad6c649f6a87ddccd125da5dbf81106536cad7f"
+    },
+    {
+      "id": "break-end__L1",
+      "text": "休息结束，准备好再继续吧",
+      "dur": 2.38,
+      "sha256": "66e78711fb33782096d1f39cb05ff4697f83d9f817a5a78bf697f10e24086f31"
+    },
+    {
+      "id": "water__L2",
+      "text": "该喝水了",
+      "dur": 0.85,
+      "sha256": "a3e448f170e58cfd1044eac14fb1f9da28ec06e9569bdfb77fdc09da7fd0d310"
+    },
+    {
+      "id": "eye__L2",
+      "text": "往远处看一会儿",
+      "dur": 1.24,
+      "sha256": "bb9ac413cae2d188ce52995e17fe8a864b16a9518edcefb3757d2c35135be590"
+    },
+    {
+      "id": "stretch__L2",
+      "text": "起来伸个懒腰",
+      "dur": 1.41,
+      "sha256": "0b8f85001792add2a57c4c05f9a2ccd820482ebc1cbc36ac0bde6b3f26a5bed0"
+    },
+    {
+      "id": "todo__L2",
+      "text": "有件事快到点啦，看一眼吧",
+      "dur": 2.54,
+      "sha256": "c8eef6338162850205ff0772d548e5fdd97d21442187b0a879707c56c6ce74cf"
+    },
+    {
+      "id": "posture__L2",
+      "text": "坐得有点久啦，起来走两步吧",
+      "dur": 2.86,
+      "sha256": "b3abec24f825091bcdd4ebf43a2b3f7447043a4f7e0444d1e4a647671312dcc4"
+    },
+    {
+      "id": "rest__L2",
+      "text": "休息五分钟",
+      "dur": 1.09,
+      "sha256": "b094574ff6249d48413d0eee4c5fec90d84239f8a5d1365885fc174b74bfacda"
+    },
+    {
+      "id": "generic__L2",
+      "text": "有条提醒，看一眼吧",
+      "dur": 1.9,
+      "sha256": "57c2863a8792e0a052148a7f00a25ad2dd39079321129209d05930df6659175e"
+    }
+  ]
+}

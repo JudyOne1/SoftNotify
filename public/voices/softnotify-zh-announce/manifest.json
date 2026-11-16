@@ -1,0 +1,33 @@
+{
+  "id": "softnotify-zh-announce",
+  "name": "温柔播报",
+  "language": "zh-CN",
+  "generator": "Qwen3-TTS-12Hz-1.7B-CustomVoice / Serena",
+  "model_license": "Apache-2.0",
+  "version": "4.1.0",
+  "tone": {
+    "L1": "温柔",
+    "L2": "calm 中性"
+  },
+  "clips": {
+    "water__L1": "该喝水啦，喝口水吧",
+    "eye__L1": "眼睛累啦，歇歇吧",
+    "stretch__L1": "起来伸个懒腰",
+    "posture__L1": "坐得有点久啦，起来走两步吧",
+    "rest__L1": "忙到这里啦，歇一会儿吧",
+    "todo__L1": "有件事快到点啦，看一眼吧",
+    "generic__L1": "有条提醒，看一眼吧",
+    "sleep__L1": "睡觉时间到啦",
+    "nap__L1": "午休时间到了，闭眼歇会儿吧",
+    "offwork__L1": "下班时间到咯，收拾收拾回家咯",
+    "focus-complete__L1": "专注结束啦，歇一会儿吧",
+    "break-end__L1": "休息结束，准备好再继续吧",
+    "water__L2": "该喝水了",
+    "eye__L2": "往远处看一会儿",
+    "stretch__L2": "起来伸个懒腰",
+    "todo__L2": "有件事快到点啦，看一眼吧",
+    "posture__L2": "坐得有点久啦，起来走两步吧",
+    "rest__L2": "休息五分钟",
+    "generic__L2": "有条提醒，看一眼吧"
+  }
+}

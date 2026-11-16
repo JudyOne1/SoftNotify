@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Bell, Coffee, Droplet, HardDrive, Moon, Power, Waves, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Bell, Coffee, Droplet, HardDrive, Moon, Play, Power, Waves, type LucideIcon } from 'lucide-react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { Config, ScheduleItem } from '@shared/types'
 import { REMINDER_PRESETS } from '@shared/templates'
 import { BouncyAccordion, type AccordionEntry } from '@/components/bouncy-accordion'
 import { Button } from '@/components/ui/button'
+import { SettingsSwitch } from '@/components/settings-switch'
 import { cn } from '@/lib/utils'
+import { isVoicePackAvailable, previewVoiceClip } from '../audio/voice'
 import { newId } from './util'
 
 /** 首次安装的预设套餐：挑一个直接开跑 */
@@ -104,6 +106,10 @@ export default function WelcomeApp(): React.JSX.Element {
   const tour = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tour') === '1'
   const pages = tour ? [...PAGES.slice(0, 2), '托盘里也能操作'] : PAGES
   const [picked, setPicked] = useState('coder')
+  /** 语音是可选注意力层：默认关，欢迎页让用户自己决定要不要开 */
+  const [pickedVoice, setPickedVoice] = useState(false)
+  const [voiceAvailable, setVoiceAvailable] = useState<boolean | null>(null)
+  const [voiceTesting, setVoiceTesting] = useState(false)
 
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState('')
@@ -126,13 +132,24 @@ export default function WelcomeApp(): React.JSX.Element {
     return () => mql.removeEventListener('change', apply)
   }, [themeMode])
 
+  useEffect(() => {
+    if (tour) return
+    let alive = true
+    void isVoicePackAvailable().then((ok) => {
+      if (alive) setVoiceAvailable(ok)
+    })
+    return () => {
+      alive = false
+    }
+  }, [tour])
+
   async function start(): Promise<void> {
     if (busy) return
     const bundle = BUNDLES.find((b) => b.id === picked) ?? BUNDLES[0]
     setBusy(true)
     setFailed('')
     try {
-      await window.notifyAPI.setConfig(bundle.build())
+      await window.notifyAPI.setConfig({ ...bundle.build(), voiceEnabled: pickedVoice })
       finish()
     } catch {
       // 写入失败不能照样跳到设置页：用户会以为预设已经建好
@@ -247,7 +264,7 @@ export default function WelcomeApp(): React.JSX.Element {
           </span>
         </div>
         <p className="mb-4 text-note leading-relaxed text-muted-foreground">
-          这就是弹幕：一段轻音效，加一条从屏幕一侧飘到另一侧的字。鼠标停在上面，它会等你。
+          这就是弹幕：一段轻音效，加一条从屏幕一侧飘到另一侧的字。鼠标停在上面，它会等你。也可以让它说出来（可选，最后一页决定）。
         </p>
 
         <dl className="flex flex-col gap-3">
@@ -321,6 +338,43 @@ export default function WelcomeApp(): React.JSX.Element {
               </button>
             )
           })}
+        </div>
+        <div className="mt-4 rounded-lg border border-border bg-card/60 p-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-ui font-semibold">同时开启语音提醒</p>
+              <p className="mt-0.5 text-note leading-snug text-muted-foreground">
+                {voiceAvailable === null
+                  ? '正在检查语音素材…'
+                  : voiceAvailable
+                    ? '提示音之后，轻声把提醒说出来；随时可在设置里关闭'
+                    : '当前构建没有语音素材，暂不可开启'}
+              </p>
+            </div>
+            <div className="flex flex-none items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={voiceTesting || voiceAvailable !== true}
+                onClick={() => {
+                  if (voiceTesting) return
+                  setVoiceTesting(true)
+                  void previewVoiceClip(undefined, 'generic', 0.8, 'L1')
+                    .catch(() => undefined)
+                    .finally(() => setVoiceTesting(false))
+                }}
+              >
+                <Play />
+                {voiceTesting ? '播放中' : '试听语音'}
+              </Button>
+              <SettingsSwitch
+                aria-label="同时开启语音提醒"
+                checked={pickedVoice}
+                disabled={voiceAvailable !== true}
+                onCheckedChange={setPickedVoice}
+              />
+            </div>
+          </div>
         </div>
         <div className="mt-4 rounded-lg border border-border bg-card/60 p-3">
           <p className="text-ui font-semibold">托盘里也能操作</p>

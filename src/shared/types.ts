@@ -6,7 +6,14 @@ export type SoundPreset =
 
 /** 单条提醒使用的预生成语音；未设置时自动匹配，off 表示不播放。 */
 export type VoiceClipChoice =
-  | 'generic' | 'water' | 'eye' | 'stretch' | 'posture' | 'rest' | 'off'
+  | 'generic' | 'water' | 'eye' | 'stretch' | 'posture' | 'rest'
+  | 'todo' | 'sleep' | 'nap' | 'offwork' | 'focus-complete' | 'break-end' | 'off'
+
+/** 语音升级档：L1 常规 / L2 第二次贪睡 */
+export type VoiceLevel = 'L1' | 'L2'
+
+/** 多条提醒同时到达：first=只播第一条，all=每条都播 */
+export type VoiceOverlap = 'first' | 'all'
 
 export interface ReminderItem {
   /** 稳定标识，调度与差量更新依赖它 */
@@ -83,6 +90,8 @@ export interface TodoItem {
   leadMinutes: number
   /** P0 就是「重要」：弹幕更醒目，可联动系统通知 */
   priority?: 'P0' | 'P1' | 'P2'
+  /** 语音内容；undefined = 待办默认不播语音（可单条开启） */
+  voiceClip?: VoiceClipChoice
   /** 创建时刻，用于「按创建时间排序」 */
   createdAt: number
   /** 勾掉的时刻；undefined = 还没完成 */
@@ -219,12 +228,14 @@ export interface Config {
   soundPreset: SoundPreset
   /** 是否在提示音后播放预生成语音 */
   voiceEnabled: boolean
-  /** 语音包标识，例如 softnotify-zh-calm */
+  /** 语音包标识，例如 softnotify-zh-announce */
   voicePack: string
   /** 语音音量 0-1 */
   voiceVolume: number
   /** 提示音结束后到语音开始前的间隔（毫秒） */
   voiceGapMs: number
+  /** 多条提醒同时到达：first=只播第一条，all=每条都播；同一条提醒 10 秒内仍只播一次 */
+  voiceOverlap: VoiceOverlap
 }
 
 /** 后端清洗上限；前端用它提前禁用新增，避免静默截断 */
@@ -257,6 +268,8 @@ export interface ReminderPayload {
   soundPreset?: SoundPreset
   /** 预生成语音片段标识，由提醒类型映射而来 */
   voiceClipId?: string
+  /** 语音升级档：渲染层据此选 `id__L1` / `id__L2`，缺省回退 `id` */
+  voiceLevel?: VoiceLevel
   /** 语音播放音量（0-1） */
   voiceVolume?: number
   /** 提示音与语音之间的间隔（毫秒） */

@@ -28,6 +28,23 @@ const SOUND_PRESETS: &[&str] = &[
     "flute",
 ];
 
+/// 语音内容可选类别（12 类 + off）。与 public/voices 的 clip id 对齐。
+const VOICE_CLIPS: &[&str] = &[
+    "generic",
+    "water",
+    "eye",
+    "stretch",
+    "posture",
+    "rest",
+    "todo",
+    "sleep",
+    "nap",
+    "offwork",
+    "focus-complete",
+    "break-end",
+    "off",
+];
+
 fn default_true() -> bool {
     true
 }
@@ -80,13 +97,16 @@ fn default_sound_preset() -> String {
     "classic".into()
 }
 fn default_voice_pack() -> String {
-    "softnotify-zh-calm".into()
+    "softnotify-zh-announce".into()
 }
 fn default_voice_volume() -> f64 {
     0.6
 }
 fn default_voice_gap_ms() -> u64 {
     250
+}
+fn default_voice_overlap() -> String {
+    "first".into()
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -212,6 +232,9 @@ pub struct TodoItem {
     /// P0 / P1 / P2。P0 就是现有「重要提醒」的三档写法，其余两档不发系统通知。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub priority: Option<String>,
+    /// 语音内容；None = 待办默认不播语音（可单条开启）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_clip: Option<String>,
     #[serde(default)]
     pub created_at: i64,
     /// 勾掉的时间；None = 还没完成
@@ -404,6 +427,9 @@ pub struct Config {
     /// 提示音与语音之间的间隔（毫秒）。
     #[serde(default = "default_voice_gap_ms")]
     pub voice_gap_ms: u64,
+    /// 多条提醒同时到达时：first=只播第一条，all=每条都播。
+    #[serde(default = "default_voice_overlap")]
+    pub voice_overlap: String,
 }
 
 fn default_reminders() -> Vec<ReminderItem> {
@@ -552,6 +578,13 @@ impl Config {
             if !matches!(t.priority.as_deref(), Some("P0") | Some("P1") | Some("P2")) {
                 t.priority = None;
             }
+            if !t
+                .voice_clip
+                .as_deref()
+                .map_or(false, |clip| VOICE_CLIPS.contains(&clip))
+            {
+                t.voice_clip = None;
+            }
             if t.created_at == 0 {
                 t.created_at = now_ms;
             }
@@ -659,8 +692,15 @@ impl Config {
         if self.voice_pack.is_empty() {
             self.voice_pack = default_voice_pack();
         }
+        // 旧 IndexTTS 包已作废归档；存量配置迁移到 Qwen3-TTS 新包
+        if self.voice_pack == "softnotify-zh-calm" {
+            self.voice_pack = default_voice_pack();
+        }
         self.voice_volume = self.voice_volume.clamp(0.0, 1.0);
         self.voice_gap_ms = self.voice_gap_ms.clamp(0, 1000);
+        if !["first", "all"].contains(&self.voice_overlap.as_str()) {
+            self.voice_overlap = default_voice_overlap();
+        }
         if !["fire", "skip"].contains(&self.missed_policy.as_str()) {
             self.missed_policy = "fire".into();
         }
@@ -720,7 +760,7 @@ impl ItemRef<'_> {
                 None,
                 (t.priority.as_deref() == Some("P0")).then_some("high"),
                 None,
-                None,
+                t.voice_clip.as_deref(),
                 false,
             ),
         }
@@ -857,12 +897,10 @@ fn clean_common(
     {
         *sound_preset = None;
     }
-    if !voice_clip.as_deref().map_or(false, |clip| {
-        matches!(
-            clip,
-            "generic" | "water" | "eye" | "stretch" | "posture" | "rest" | "off"
-        )
-    }) {
+    if !voice_clip
+        .as_deref()
+        .map_or(false, |clip| VOICE_CLIPS.contains(&clip))
+    {
         *voice_clip = None;
     }
 }

@@ -61,9 +61,10 @@ const baseConfig: Config = {
   audioFileName: '',
   soundPreset: 'classic',
   voiceEnabled: false,
-  voicePack: 'softnotify-zh-calm',
+  voicePack: 'softnotify-zh-announce',
   voiceVolume: 0.8,
-  voiceGapMs: 400
+  voiceGapMs: 400,
+  voiceOverlap: 'first'
 }
 
 let config: Config = baseConfig

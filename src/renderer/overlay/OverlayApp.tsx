@@ -288,8 +288,10 @@ export default function OverlayApp(): React.JSX.Element {
           itemId: payload.itemId,
           soundPreset: payload.soundPreset,
           voiceClipId: payload.voiceClipId,
+          voiceLevel: payload.voiceLevel,
           voiceVolume: payload.voiceVolume,
           voiceGapMs: payload.voiceGapMs,
+          voiceOverlap: configRef.current?.voiceOverlap,
           voicePack: configRef.current?.voicePack
         })
       }

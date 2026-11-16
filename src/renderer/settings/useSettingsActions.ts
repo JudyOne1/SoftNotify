@@ -155,7 +155,7 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
     if (!config?.voiceEnabled || volume <= 0 || testingVoice) return
     setTestingVoice(true)
     try {
-      await previewVoiceClip(config.voicePack, 'generic', volume)
+      await previewVoiceClip(config.voicePack, 'generic', volume, 'L1')
     } catch {
       show('语音素材尚未安装或播放失败', 'error')
     } finally {
@@ -168,7 +168,21 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
     setTestingVoice(true)
     show('正在试听语音提醒', 'info')
     try {
-      await previewVoiceClip(config.voicePack, 'generic', config.voiceVolume)
+      await previewVoiceClip(config.voicePack, 'generic', config.voiceVolume, 'L1')
+      show('语音试听完成')
+    } catch {
+      show('语音素材尚未安装或播放失败', 'error')
+    } finally {
+      setTestingVoice(false)
+    }
+  }
+
+  async function previewVoiceL2(): Promise<void> {
+    if (!config?.voiceEnabled || testingVoice) return
+    setTestingVoice(true)
+    show('正在试听 L2 语音', 'info')
+    try {
+      await previewVoiceClip(config.voicePack, 'generic', config.voiceVolume, 'L2')
       show('语音试听完成')
     } catch {
       show('语音素材尚未安装或播放失败', 'error')
@@ -257,6 +271,7 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
     previewPresetSound,
     previewAudioFile,
     previewVoice,
+    previewVoiceL2,
     previewAtVolume,
     previewVoiceAtVolume,
     testingVoice,
