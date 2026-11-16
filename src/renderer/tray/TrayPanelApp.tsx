@@ -9,9 +9,11 @@ import {
   CirclePause,
   Layers3,
   Play,
+  Plus,
   Settings2,
   Square,
-  Timer
+  Timer,
+  X
 } from 'lucide-react'
 import type { Config, StatsSummary, TrayPanelSnapshot } from '@shared/types'
 import { Button } from '@/components/ui/button'
@@ -20,7 +22,8 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { Toast, useToast } from '@/components/toast'
 import { ErrorBlock } from '@/components/error-block'
 import { cn } from '@/lib/utils'
-import { statusTone } from '@/lib/status'
+import { nextReminderBlock, statusTone } from '@/lib/status'
+import { todayFallbacks } from '@/lib/tray-fallback'
 import { formatCountdown, formatDistance, formatListTime, formatResumeAt } from '@/lib/format'
 import { describeProfile, memberCount, toRefs } from '@/lib/profile'
 import { profileInEffect } from '@shared/profile-core'
@@ -40,6 +43,7 @@ export default function TrayPanelApp(): React.JSX.Element {
   const [recent, setRecent] = useState<Awaited<ReturnType<typeof window.notifyAPI.getHistory>>>([])
   const [loadFailed, setLoadFailed] = useState(false)
   const [nonce, setNonce] = useState(0)
+  const [dismissedFallbackAt, setDismissedFallbackAt] = useState(0)
   const { toast, show, dismiss } = useToast()
 
   const refresh = useCallback(async (): Promise<void> => {
@@ -236,10 +240,12 @@ export default function TrayPanelApp(): React.JSX.Element {
   const memberTotal = activeProfile
     ? memberCount(toRefs(config.reminders, config.schedules), activeProfile.itemIds)
     : 0
-  /** 弹幕窗口被拦截时后端回退系统通知；这里把「没能飘出来」的事实告诉用户 */
-  const downgraded = recent.filter((entry) => entry.result === 'system' || entry.result === 'direct').length
+  /** 只把真正的系统通知兜底算作降级；直达消息不是失败，旧记录也不该常驻 */
+  const fallback = todayFallbacks(recent)
+  const showFallback = fallback.count > 0 && fallback.latestAt > dismissedFallbackAt
   const { status, pomodoro, today } = snapshot
   const tone = statusTone(status.kind)
+  const nextBlock = nextReminderBlock(status.kind)
   const pauseActive = config.paused || Boolean(config.pausedUntil && config.pausedUntil > Date.now())
   const progress = today.goalItems > 0
     ? Math.round((today.goalsCompleted / today.goalItems) * 100)
@@ -250,6 +256,7 @@ export default function TrayPanelApp(): React.JSX.Element {
   return (
     <div className="anim-panel-in relative flex h-screen select-none flex-col overflow-hidden bg-background text-foreground">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3.5">
+        <h1 className="sr-only">SoftNotify 托盘面板</h1>
         <span className="flex size-6 items-center justify-center rounded-md bg-primary/12 text-primary">
           <BellRing className="size-3.5" />
         </span>
@@ -291,10 +298,27 @@ export default function TrayPanelApp(): React.JSX.Element {
           )}
         </section>
 
-        {downgraded > 0 && (
-          <section className="flex shrink-0 items-center gap-2 border-b border-border bg-warning/10 px-3.5 py-1.5 text-note leading-tight text-warning">
+        {showFallback && (
+          <section className="flex shrink-0 items-center gap-1.5 border-b border-border bg-warning/10 px-3.5 py-1.5 text-note leading-tight text-warning">
             <BellOff className="size-3.5 flex-none" aria-hidden="true" />
-            <span className="min-w-0 flex-1">最近 {downgraded} 条弹幕没能显示，已改走系统通知</span>
+            <button
+              type="button"
+              className="min-w-0 flex-1 cursor-pointer text-left"
+              onClick={() => void window.notifyAPI.openMain('history')}
+              title="查看提醒历史"
+            >
+              <span className="block truncate">最近 {fallback.count} 条提醒没走弹幕</span>
+              <span className="block truncate text-[10px] font-normal opacity-85">已尝试系统通知 · 点此查看记录</span>
+            </button>
+            <button
+              type="button"
+              className="flex size-6 flex-none cursor-pointer items-center justify-center rounded-md hover:bg-warning/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              aria-label="关闭这条提示"
+              title="关闭提示"
+              onClick={() => setDismissedFallbackAt(fallback.latestAt)}
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
           </section>
         )}
 
@@ -343,7 +367,8 @@ export default function TrayPanelApp(): React.JSX.Element {
                   className="flex w-full cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-ui hover:bg-accent"
                   onClick={() => void checkin(item.id, item.name)}
                 >
-                  <Check className="size-3.5 flex-none text-muted-foreground" />
+                  <Plus className="size-3.5 flex-none text-muted-foreground" aria-hidden="true" />
+                  <span className="sr-only">补一次打卡：</span>
                   <span className="min-w-0 flex-1 truncate">{item.name}</span>
                   <span className="flex-none text-note tabular-nums text-muted-foreground">
                     {item.dailyGoal
@@ -378,7 +403,16 @@ export default function TrayPanelApp(): React.JSX.Element {
               {snapshot.next ? (
                 <>
                   <div className="truncate text-ui font-medium" title={snapshot.next.name}>{snapshot.next.name}</div>
-                  <div className="mt-0.5 text-xs font-medium text-primary">{formatDistance(snapshot.next.at)}</div>
+                  {nextBlock.blocked ? (
+                    <div
+                      className="mt-0.5 truncate text-xs font-medium text-warning"
+                      title={`${nextBlock.label}：这条提醒不会响；原定 ${formatListTime(snapshot.next.at)}`}
+                    >
+                      不会响 · 原定 {formatListTime(snapshot.next.at)}
+                    </div>
+                  ) : (
+                    <div className="mt-0.5 text-xs font-medium text-primary">{formatDistance(snapshot.next.at)}</div>
+                  )}
                 </>
               ) : (
                 <div className="text-ui text-muted-foreground">暂无提醒</div>
@@ -433,7 +467,7 @@ export default function TrayPanelApp(): React.JSX.Element {
             <p className="text-note text-muted-foreground">最近</p>
             <button
               type="button"
-              className="cursor-pointer rounded-sm px-1 text-note text-primary/85 transition-colors hover:bg-accent hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              className="cursor-pointer rounded-sm px-1 text-note text-primary transition-colors hover:bg-accent hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
               onClick={() => void window.notifyAPI.openMain('history')}
             >
               查看全部

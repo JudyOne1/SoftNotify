@@ -9,13 +9,16 @@ import SegmentedControl from '@/components/arc/segmented-control/segmented-contr
 import {
   ColorPicker,
   ColorPickerArea,
+  ColorPickerContent,
   ColorPickerHexInput,
   ColorPickerHue,
   ColorPickerPreset,
   ColorPickerPresets,
   ColorPickerSwatch,
+  ColorPickerTrigger,
   useColorPicker
 } from '@/components/motion/color-picker'
+import { Button } from '@/components/ui/button'
 import ZonePicker from './ZonePicker'
 import { SettingsGroup, SettingsRow } from './SettingsGroup'
 import { SettingsSwitch } from '@/components/settings-switch'
@@ -63,12 +66,17 @@ const SPEED_PRESETS = [
 const percent = (value: number): string => `${Math.round(value * 100)}%`
 
 /** 取色面板的标题；放在 ColorPicker 里才能拿到拖动中的实时 hex */
-function CustomColorHeader(): React.JSX.Element {
+function CustomColorHeader({ onDone }: { onDone: () => void }): React.JSX.Element {
   const { hex } = useColorPicker()
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-2">
       <span className="text-sm">自定义颜色</span>
-      <span className="font-mono text-xs uppercase text-muted-foreground">{hex}</span>
+      <div className="flex items-center gap-2">
+        <span className="font-mono text-xs uppercase text-muted-foreground">{hex}</span>
+        <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={onDone}>
+          完成
+        </Button>
+      </div>
     </div>
   )
 }
@@ -102,6 +110,7 @@ export default function DanmakuSection({
 }): React.JSX.Element {
   const [tab, setTab] = useState<DanmakuTab>('style')
   const [tuneOpen, setTuneOpen] = useState(false)
+  const [colorOpen, setColorOpen] = useState(false)
   const d = config.danmaku
   const isPresetSpeed = isPresetSpeedValue(config.speedSeconds)
   const showTune = tuneOpen || !isPresetSpeed
@@ -113,6 +122,10 @@ export default function DanmakuSection({
     else if (INTERACTION_LABELS.has(focusSetting)) setTab('interaction')
     else setTab('style')
   }, [focusSetting])
+
+  useEffect(() => {
+    if (config.theme !== 'custom') setColorOpen(false)
+  }, [config.theme])
 
   return (
     <>
@@ -166,28 +179,39 @@ export default function DanmakuSection({
             </SettingsRow>
           </>
         )}
-        <div>
-          <SettingsRow
-            label="弹幕配色"
-            hint={config.theme === 'custom' ? '在下方取色' : '白色文字与浅灰强调条'}
+        <SettingsRow
+          label="弹幕配色"
+          hint={config.theme === 'custom' ? '点右侧色块选择颜色' : '白色文字与浅灰强调条'}
+        >
+          <ColorPicker
+            defaultValue={config.danmakuColor}
+            onValueCommit={(hex) => void actions.patch({ danmakuColor: hex })}
+            alpha={false}
+            aria-label="自定义弹幕颜色"
+            className="max-w-none"
+            open={colorOpen}
+            onOpenChange={setColorOpen}
           >
-            <SegmentedControl
-              label="弹幕配色"
-              value={config.theme}
-              options={THEME_OPTIONS}
-              onValueChange={(next) => void actions.patch({ theme: next as Config['theme'] })}
-            />
-          </SettingsRow>
-          <Disclosure open={config.theme === 'custom'}>
-            <div className="border-t border-border py-3">
-              <ColorPicker
-                defaultValue={config.danmakuColor}
-                onValueCommit={(hex) => void actions.patch({ danmakuColor: hex })}
-                alpha={false}
-                aria-label="自定义弹幕颜色"
-                className="max-w-none"
-              >
-                <CustomColorHeader />
+            <div className="flex items-center justify-end gap-2">
+              <SegmentedControl
+                label="弹幕配色"
+                value={config.theme}
+                options={THEME_OPTIONS}
+                onValueChange={(next) => void actions.patch({ theme: next as Config['theme'] })}
+              />
+              {config.theme === 'custom' && (
+                <ColorPickerTrigger
+                  className="h-8 w-8 justify-center rounded-md p-0"
+                  title="选择自定义颜色"
+                  aria-label="选择自定义颜色"
+                >
+                  <span className="sr-only">选择自定义颜色</span>
+                </ColorPickerTrigger>
+              )}
+            </div>
+            {config.theme === 'custom' && (
+              <ColorPickerContent align="start" aria-label="选择自定义颜色" className="w-80">
+                <CustomColorHeader onDone={() => setColorOpen(false)} />
                 <ColorPickerArea label="饱和度与亮度" />
                 <ColorPickerHue label="色相" />
                 <div className="flex items-start gap-2">
@@ -199,10 +223,10 @@ export default function DanmakuSection({
                     <ColorPickerPreset key={preset.value} value={preset.value} label={preset.label} />
                   ))}
                 </ColorPickerPresets>
-              </ColorPicker>
-            </div>
-          </Disclosure>
-        </div>
+              </ColorPickerContent>
+            )}
+          </ColorPicker>
+        </SettingsRow>
         {/* 飘行专属参数，卡片形态下没有意义 */}
         {!isCard && (
         <>

@@ -133,7 +133,7 @@ export default function HistorySection({ onOpenSource }: {
               </div>
               <span className="flex items-center justify-between gap-2 text-note text-muted-foreground">
                 <span>{it.name ? `${it.name} · ` : ''}{formatListTime(it.at)}</span>
-                {clickable && <span className="shrink-0 text-primary/85">定位来源</span>}
+                {clickable && <span className="shrink-0 text-primary">定位来源</span>}
               </span>
             </>
           )

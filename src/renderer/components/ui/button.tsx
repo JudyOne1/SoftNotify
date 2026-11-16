@@ -13,7 +13,7 @@ const buttonVariants = cva(
         secondary:
           'bg-card text-foreground shadow-[var(--neu-raised-sm)] hover:text-foreground hover:brightness-110 active:shadow-[var(--neu-inset-sm)]',
         ghost: 'text-muted-foreground hover:bg-accent hover:text-foreground',
-        destructive: 'text-muted-foreground hover:bg-destructive/10 hover:text-destructive',
+        destructive: 'text-muted-foreground hover:bg-destructive/10 hover:text-destructive-strong',
         link: 'text-primary underline-offset-4 hover:underline shadow-none'
       },
       size: {

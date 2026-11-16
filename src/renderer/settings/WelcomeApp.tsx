@@ -115,6 +115,7 @@ export default function WelcomeApp(): React.JSX.Element {
   const [failed, setFailed] = useState('')
   /** 系统通知只能自己确认，这里记的是「已经发出去了」 */
   const [notifySent, setNotifySent] = useState(false)
+  const [notifyTesting, setNotifyTesting] = useState(false)
   /** 欢迎窗口以前不写主题，暗色系统的用户第一眼看到的是亮色 */
   const [themeMode, setThemeMode] = useState<Config['themeMode']>('system')
 
@@ -201,16 +202,21 @@ export default function WelcomeApp(): React.JSX.Element {
         <>
           <p>
             {notifySent
-              ? '已经发出去了 · 没看到的话，稍后在设置 · 系统权限里可以再试一次。'
-              : '弹幕是主通道，通知是它被安全软件挡住时的兜底。拒了也能用，只是没有这条备份。'}
+              ? '测试通知已发送 · 请看系统通知中心。没看到的话，检查系统通知权限；也可以到「设置 → 通知与声音 → 通知」再试一次。'
+              : '弹幕和语音是两条通道，默认策略不同。系统通知负责兜底：重要提醒可以同时发，弹幕被挡住时也能收到。macOS 首次会弹授权框；Windows 请确认通知和专注助手没有挡住。'}
           </p>
           <Button
             variant="secondary"
             size="sm"
             className="mt-2"
-            onClick={() => void window.notifyAPI.testSystemNotification().then(() => setNotifySent(true))}
+            disabled={notifyTesting}
+            onClick={() => {
+              if (notifyTesting) return
+              setNotifyTesting(true)
+              void window.notifyAPI.testSystemNotification().then(() => setNotifySent(true)).finally(() => setNotifyTesting(false))
+            }}
           >
-            发一条测试通知
+            {notifyTesting ? '发送中…' : notifySent ? '再发一条测试通知' : '发一条测试通知'}
           </Button>
         </>
       )
@@ -225,7 +231,7 @@ export default function WelcomeApp(): React.JSX.Element {
       id: 'autostart',
       title: '开机自启',
       icon: Power,
-      body: '不需要授权，默认关着。企业管控的电脑可能不让加，设置 · 系统权限里能看到系统那边的真实状态。'
+      body: '不需要授权，默认关着。企业管控的电脑可能不让加，设置 → 应用与数据里能看到系统那边的真实状态。'
     },
     {
       id: 'local',
@@ -243,7 +249,7 @@ export default function WelcomeApp(): React.JSX.Element {
 
   return (
     <div className="h-screen overflow-hidden">
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-[440px] flex-col px-8 py-6 text-foreground">
+      <main className="mx-auto flex h-full min-h-0 w-full max-w-[440px] flex-col px-8 py-6 text-foreground">
         <h1 className="mb-2 text-xl font-bold">{tour ? 'SoftNotify 使用引导' : '欢迎使用 SoftNotify'}</h1>
         <p className="mb-3 text-ui leading-relaxed text-muted-foreground">
           {tour
@@ -284,7 +290,7 @@ export default function WelcomeApp(): React.JSX.Element {
 
         {page === 1 && (<>
         <p className="mb-3 text-note leading-relaxed text-muted-foreground">
-          只有第一项需要你点「允许」，其余都是说明。
+          系统通知可能需要你允许，其余都是说明。
         </p>
         <BouncyAccordion entries={permissions} value={accOpen} onValueChange={setAccOpen} />
         </>)}
@@ -445,7 +451,7 @@ export default function WelcomeApp(): React.JSX.Element {
             {failed}
           </p>
         )}
-      </div>
+      </main>
     </div>
   )
 }

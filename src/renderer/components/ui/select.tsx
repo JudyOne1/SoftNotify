@@ -316,17 +316,20 @@ export function SelectItem({
   value,
   disabled = false,
   className,
+  textValue,
   children
 }: {
   value: string
   disabled?: boolean
   className?: string
+  /** 子节点不是纯字符串时，用它作为触发器回显；否则会回退成内部 value（如 custom） */
+  textValue?: string
   children: ReactNode
 }): React.JSX.Element {
   const ctx = useSelect('SelectItem')
   const ref = useRef<HTMLButtonElement>(null)
   const selected = ctx.value === value
-  const label = typeof children === 'string' ? children : value
+  const label = textValue ?? (typeof children === 'string' ? children : value)
 
   useLayoutEffect(() => {
     ctx.register(value, label)

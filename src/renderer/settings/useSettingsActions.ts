@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Config } from '@shared/types'
 import type { ToastKind } from '@/components/toast'
 import { playPreset, SOUND_PRESETS } from '../audio/chime'
@@ -64,8 +64,14 @@ const FIELD_LABELS: Partial<Record<keyof Config, string>> = {
 export function useSettingsActions({ config, setConfig, show, write }: Params) {
   const [testingReminder, setTestingReminder] = useState(false)
   const [testingVoice, setTestingVoice] = useState(false)
+  const [testingSystemNotification, setTestingSystemNotification] = useState(false)
+  const [lastTestedAt, setLastTestedAt] = useState<number | null>(null)
   /** 持久到保存成功或手动关闭：自动消失的 toast 不足以说明「哪一项没存上」 */
   const [saveError, setSaveError] = useState<{ field: string; retry: () => void } | null>(null)
+
+  useEffect(() => {
+    setLastTestedAt(config?.notificationVerifiedAt ?? null)
+  }, [config?.notificationVerifiedAt])
 
   async function patch(p: Partial<Config>, field?: string): Promise<void> {
     const keys = Object.keys(p) as Array<keyof Config>
@@ -104,6 +110,22 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
       show('测试提醒发送失败', 'error')
     } finally {
       setTestingReminder(false)
+    }
+  }
+
+  async function testSystemNotification(): Promise<void> {
+    if (testingSystemNotification) return
+    setTestingSystemNotification(true)
+    show('正在发送测试通知…', 'info')
+    try {
+      const result = await window.notifyAPI.testSystemNotification()
+      setLastTestedAt(result.verifiedAt)
+      // 桌面端读不到系统通知是否真的显示；这里只说已发送，不宣称已验证
+      show('测试通知已发送 · 请看系统通知中心；没看到请检查通知权限', 'info')
+    } catch {
+      show('测试通知发送失败，请检查系统通知权限', 'error')
+    } finally {
+      setTestingSystemNotification(false)
     }
   }
 
@@ -268,6 +290,9 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
     clearSaveError: () => setSaveError(null),
     testReminder,
     testingReminder,
+    testSystemNotification,
+    testingSystemNotification,
+    lastTestedAt,
     previewPresetSound,
     previewAudioFile,
     previewVoice,

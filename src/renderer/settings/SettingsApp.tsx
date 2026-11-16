@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { AlarmClock, BarChart3, BellRing, ChevronDown, House, Pause, Play, Settings2, Volume2, VolumeX, type LucideIcon } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AlarmClock, BarChart3, BellRing, House, PanelLeftClose, PanelLeftOpen, Pause, Play, Search, Settings2, Volume2, VolumeX, type LucideIcon } from 'lucide-react'
 import type { AppLimits, Config, TrayPanelSnapshot, UpdateEvent } from '@shared/types'
 import RemindersSection from './RemindersSection'
 import SchedulesSection from './SchedulesSection'
@@ -27,6 +27,16 @@ import { describeProfile, toRefs } from '@/lib/profile'
 import { cn } from '@/lib/utils'
 import { motionMs } from '@/lib/motion'
 import { startVisiblePolling } from '@/lib/poll'
+import {
+  AnimatedSidebar,
+  AnimatedSidebarContent,
+  AnimatedSidebarFooter,
+  AnimatedSidebarGroup,
+  AnimatedSidebarHeader,
+  AnimatedSidebarMenu,
+  AnimatedSidebarMenuSubButton,
+  AnimatedSidebarProvider
+} from '@/components/motion/animated-sidebar'
 
 type LeafKey = TodayView | 'reminders' | 'schedules' | 'todos' | 'profiles' | 'sound' | 'quiet' | 'danmaku' | 'app'
 
@@ -88,6 +98,23 @@ const FOOTER_ICON_BUTTON =
   'flex size-6 flex-none cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
 
 const LEAVES = NAV.flatMap((group) => group.leaves)
+
+/** 搜索跳到某一行后，焦点交给行里的第一个控件；纯说明行则让行本身接住 */
+function focusSettingRow(row: HTMLElement): void {
+  // 先找真正承载设置值的控件；音量行里还有一个静音按钮，别让焦点落到它上面
+  const value = row.querySelector<HTMLElement>(
+    'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [role="switch"]:not([aria-disabled="true"]), [role="slider"]:not([aria-disabled="true"]), [role="combobox"]:not([aria-disabled="true"])'
+  )
+  const button = row.querySelector<HTMLElement>('button:not([disabled]), a[href]')
+  const target = value ?? button
+  if (target) {
+    target.focus({ preventScroll: true })
+    return
+  }
+  if (!row.hasAttribute('tabindex')) row.tabIndex = -1
+  row.focus({ preventScroll: true })
+}
+
 const findLeaf = (key: LeafKey): { group: NavGroup; leaf: NavLeaf } => {
   for (const group of NAV) {
     const leaf = group.leaves.find((item) => item.key === key)
@@ -129,23 +156,29 @@ export default function SettingsApp(): React.JSX.Element {
   const [externalChange, setExternalChange] = useState(false)
   /** 内容还有一截在下面时，给内容区底部一道渐隐，避免卡片像被硬切断 */
   const [canScroll, setCanScroll] = useState(false)
-  /** 子菜单的错开进场要等第一次换组才解锁：闸门若挂在"过一帧之后"，
-      解锁本身就会让当下展开的那一组补播一次进场 */
-  const [navAnim, setNavAnim] = useState(false)
   /** 各组独立展开：默认全部展开，用户不必先记住统计/历史属于哪个组再点开 */
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set(NAV.map((item) => item.label)))
-  /** 选中行的高亮是一枚会滑动的指示层，不再是每行各自换底色 */
-  const [pill, setPill] = useState<{ top: number; left: number; width: number; height: number } | null>(null)
+  /** 侧栏折叠是纯界面偏好，放 localStorage，不写进用户配置 */
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    try {
+      return window.localStorage.getItem('softnotify.sidebar') !== 'collapsed'
+    } catch {
+      return true
+    }
+  })
+  const [searchFocusSignal, setSearchFocusSignal] = useState(0)
   /** 本窗口自己发起的写请求数；用于区分 config:changed 是别人改的还是自己改的 */
   const inflight = useRef(0)
 
-  const groupLabel = NAV.find((item) => item.leaves.some((child) => child.key === leaf))?.label
-  const lastGroup = useRef(groupLabel)
   useEffect(() => {
-    if (lastGroup.current === groupLabel) return
-    lastGroup.current = groupLabel
-    setNavAnim(true)
-  }, [groupLabel])
+    try {
+      window.localStorage.setItem('softnotify.sidebar', sidebarOpen ? 'expanded' : 'collapsed')
+    } catch {
+      // 隐私模式/存储被禁用时只影响偏好记忆，不影响使用
+    }
+  }, [sidebarOpen])
+
+  const groupLabel = NAV.find((item) => item.leaves.some((child) => child.key === leaf))?.label
 
   /** 从搜索或托盘跳到一个被收起的组时，先把它的子项放出来 */
   useEffect(() => {
@@ -162,33 +195,6 @@ export default function SettingsApp(): React.JSX.Element {
     })
   }
 
-  /** 测量挂在回调 ref 上，不挂在 effect 依赖上：侧栏要等 config 到齐才挂载，
-      而那时 leaf 没变，effect 不会再跑一次，指示层就永远量不到行 */
-  const pillResize = useRef<ResizeObserver | null>(null)
-  const measureActive = useCallback((row: HTMLButtonElement | null) => {
-    pillResize.current?.disconnect()
-    pillResize.current = null
-    if (!row) {
-      setPill(null)
-      return
-    }
-    const sync = (): void => {
-      // 0×0 不是"这一行在哪"，是"这一行还没被放出来"。把它当位置交给指示层，
-      // 高亮块就会从容器左上角滑过来（逐帧实测：一帧 0/0/0，然后 top 0 → 目标）。
-      if (!row.offsetWidth || !row.offsetHeight) {
-        setPill(null)
-        return
-      }
-      setPill({ top: row.offsetTop, left: row.offsetLeft, width: row.offsetWidth, height: row.offsetHeight })
-    }
-    sync()
-    // 刚换组时这一行还在 display:none 的收起态里，量出来是 0×0；
-    // 盯住它自己的尺寸，Disclosure 把它放出来的那一刻尺寸从 0 变 32，再量一次
-    const observer = new ResizeObserver(sync)
-    observer.observe(row)
-    pillResize.current = observer
-  }, [])
-
   /** 包一层：写请求在飞期间收到的 config 广播算自己，飞完之后再收到的算别处 */
   const write = useCallback(<T,>(op: () => Promise<T>): Promise<T> => {
     inflight.current += 1
@@ -198,46 +204,6 @@ export default function SettingsApp(): React.JSX.Element {
   }, [])
 
   const actions = useSettingsActions({ config, setConfig, show, write })
-
-  /** 桌面效率工具的核心动作不该只能靠鼠标：N 新建、Space 暂停/恢复、Ctrl/⌘ F 搜索 */
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
-      if (document.documentElement.dataset.editorOpen === 'true') return
-      const target = event.target instanceof HTMLElement ? event.target : null
-      if (target?.closest('input, textarea, select, button, a, [contenteditable="true"], [role="switch"], [role="slider"], [role="checkbox"], [role="combobox"]')) return
-      if (event.code === 'Space') {
-        if (!config) return
-        event.preventDefault()
-        const currentlyPaused = config.paused || Boolean(config.pausedUntil && config.pausedUntil > Date.now())
-        void window.notifyAPI.setConfig({ paused: !currentlyPaused, pausedUntil: null }).then(
-          () => show(currentlyPaused ? '已恢复提醒' : '已暂停提醒', 'info'),
-          () => show('暂停状态没有保存成功', 'error')
-        )
-        return
-      }
-      if (event.key === 'n' || event.key === 'N') {
-        const add = document.querySelector<HTMLElement>('[data-new-item]')
-        if (!add) {
-          show('在间隔提醒、定时日程、待办或模式页按 N 新建', 'info')
-          return
-        }
-        event.preventDefault()
-        if (add instanceof HTMLInputElement || add instanceof HTMLTextAreaElement) {
-          add.focus()
-          if (add instanceof HTMLInputElement) add.select()
-          return
-        }
-        if (add instanceof HTMLButtonElement && add.disabled) {
-          show('当前不能新建，可能已达数量上限', 'info')
-          return
-        }
-        add.click()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [config, show])
 
   const { leaf: current } = findLeaf(leaf)
 
@@ -337,6 +303,7 @@ export default function SettingsApp(): React.JSX.Element {
     let canceled = false
     let retry = 0
     let flashTimer = 0
+    let flashed: HTMLElement | null = null
     /**
      * 目标行可能在同一页的另一个 tab 里：页面已经切过去，但行还没挂载。
      * 这里重试到行出现再滚动，避免只切 tab、不把目标带到视口中间。
@@ -345,13 +312,29 @@ export default function SettingsApp(): React.JSX.Element {
       if (canceled) return
       const el = document.querySelector<HTMLElement>(selector)
       if (!el) {
-        if (tries < 20) retry = window.setTimeout(() => attempt(tries + 1), 30)
+        if (tries < 20) {
+          retry = window.setTimeout(() => attempt(tries + 1), 30)
+        } else {
+          // 目标行最终没挂载（例如音频文件这类按配置才出现的行）：别让 pending 永久占着，
+          // 否则之后每次换页都会跳过回顶和 main 聚焦。
+          setPendingSetting(null)
+          mainRef.current?.scrollTo({ top: 0 })
+          mainRef.current?.focus({ preventScroll: true })
+          show('这项设置在当前配置下没有显示，已带你到对应页面', 'info')
+        }
         return
       }
       el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      // 搜索是从侧栏跳过来的，焦点要落到目标行，而不是留在搜索框或 body 上
+      focusSettingRow(el)
+      // 连续搜同一行时旧的 flash class 还在，先移除并强制重排，动画才会重播
+      el.classList.remove('setting-flash')
+      void el.offsetWidth
       el.classList.add('setting-flash')
+      flashed = el
       flashTimer = window.setTimeout(() => {
         el.classList.remove('setting-flash')
+        flashed = null
         setPendingSetting(null)
       }, motionMs('--dur-flash', 1600) + 100)
     }
@@ -360,6 +343,7 @@ export default function SettingsApp(): React.JSX.Element {
       canceled = true
       window.clearTimeout(retry)
       window.clearTimeout(flashTimer)
+      flashed?.classList.remove('setting-flash')
     }
   }, [pendingSetting, leaf])
 
@@ -370,17 +354,30 @@ export default function SettingsApp(): React.JSX.Element {
     let canceled = false
     let retry = 0
     let flashTimer = 0
+    let flashed: HTMLElement | null = null
     const attempt = (tries: number): void => {
       if (canceled) return
       const el = document.querySelector<HTMLElement>(selector)
       if (!el) {
-        if (tries < 20) retry = window.setTimeout(() => attempt(tries + 1), 30)
+        if (tries < 20) {
+          retry = window.setTimeout(() => attempt(tries + 1), 30)
+        } else {
+          setPendingItem(null)
+          mainRef.current?.scrollTo({ top: 0 })
+          mainRef.current?.focus({ preventScroll: true })
+        }
         return
       }
       el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      if (!el.hasAttribute('tabindex')) el.tabIndex = -1
+      el.focus({ preventScroll: true })
+      el.classList.remove('setting-flash')
+      void el.offsetWidth
       el.classList.add('setting-flash')
+      flashed = el
       flashTimer = window.setTimeout(() => {
         el.classList.remove('setting-flash')
+        flashed = null
         setPendingItem(null)
       }, motionMs('--dur-flash', 1600) + 100)
     }
@@ -389,6 +386,7 @@ export default function SettingsApp(): React.JSX.Element {
       canceled = true
       window.clearTimeout(retry)
       window.clearTimeout(flashTimer)
+      flashed?.classList.remove('setting-flash')
     }
   }, [pendingItem, leaf])
 
@@ -568,6 +566,7 @@ export default function SettingsApp(): React.JSX.Element {
   }
 
   return (
+    <AnimatedSidebarProvider open={sidebarOpen}>
     <div className="flex h-full w-full min-w-0 bg-background text-foreground">
       <a
         href="#main-content"
@@ -575,103 +574,166 @@ export default function SettingsApp(): React.JSX.Element {
       >
         跳到主要内容
       </a>
-      <aside className="flex w-44 flex-none flex-col border-r border-border bg-card/40">
-        <div className="px-2.5 pt-3 pb-2">
-          <div className="flex items-center gap-2.5 overflow-hidden px-0.5 pb-2.5 text-sm font-semibold">
-            <span className="flex size-6 flex-none items-center justify-center rounded-md bg-primary/15 text-primary">
+      <AnimatedSidebar>
+        <AnimatedSidebarHeader className={cn(sidebarOpen ? 'px-2.5 pt-3 pb-2' : 'items-center px-2 pt-2 pb-2')}>
+          <div className={cn('flex items-center', sidebarOpen ? 'w-full gap-2.5 overflow-hidden pb-0.5' : 'w-full flex-col items-center gap-1.5')}>
+            <span className="flex size-7 flex-none items-center justify-center rounded-md bg-primary/15 text-primary">
               <AlarmClock className="size-4" />
             </span>
-            <span className="min-w-0 flex-1 truncate">SoftNotify</span>
+            {sidebarOpen && <span className="min-w-0 flex-1 truncate text-sm font-semibold">SoftNotify</span>}
+            <button
+              type="button"
+              onClick={() => setSidebarOpen((open) => !open)}
+              aria-label={sidebarOpen ? '收起侧栏' : '展开侧栏'}
+              aria-expanded={sidebarOpen}
+              aria-controls="settings-sidebar-nav"
+              title={sidebarOpen ? '收起侧栏' : '展开侧栏'}
+              className={cn(
+                'flex size-8 flex-none cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+                sidebarOpen && 'ml-auto'
+              )}
+            >
+              {sidebarOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
+            </button>
           </div>
-          <SettingsSearch
-            onJump={(entry: SettingEntry) => {
-              setPendingSetting(entry.label)
-              setLeaf(entry.leaf as LeafKey)
-            }}
-          />
-        </div>
-        <nav aria-label="主导航" className="min-h-0 flex-1 overflow-y-auto px-2.5 pt-2">
-
-        {NAV.map((item, groupIndex) => {
-          const Icon = item.icon
-          const expanded = openGroups.has(item.label)
-          const holdsActive = item.leaves.some((child) => child.key === leaf)
-          const subId = `nav-sub-${groupIndex}`
-          return (
-            <div key={item.label} className="mb-1">
-              <button
-                type="button"
-                onClick={() => toggleGroup(item.label)}
-                aria-expanded={expanded}
-                aria-controls={subId}
-                className={cn(
-                  'nav-item flex h-9 w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-md px-2.5 text-left text-ui transition-[background-color,color,scale] active:scale-[0.98]',
-                  holdsActive
-                    ? 'font-medium text-primary'
-                    : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-                )}
-              >
-                <span
-                  className={cn(
-                    'flex size-[22px] flex-none items-center justify-center rounded-md transition-colors',
-                    holdsActive ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
-                  )}
+          {sidebarOpen ? (
+            <SettingsSearch
+              focusSignal={searchFocusSignal}
+              onJump={(entry: SettingEntry) => {
+                setLeaf(entry.leaf as LeafKey)
+                // 页面级 / 编辑面板内 / 齿轮菜单里的条目在列表上找不到对应行，
+                // 设了 pending 只会一直重试、并把后续换页的回顶与聚焦一起卡住。
+                if (entry.page || entry.inEditor || entry.inMenu) setPendingSetting(null)
+                else setPendingSetting(entry.label)
+              }}
+            />
+          ) : (
+            <div className="flex w-full justify-center">
+              <Tooltip label="搜索设置">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSidebarOpen(true)
+                    setSearchFocusSignal((value) => value + 1)
+                  }}
+                  aria-label="搜索设置"
+                  title="搜索设置"
+                  className={cn(FOOTER_ICON_BUTTON, 'size-8')}
                 >
-                  <Icon className="size-3.5" />
-                </span>
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                <ChevronDown
-                  aria-hidden="true"
-                  className={cn('size-3 flex-none opacity-60 transition-transform duration-200', !expanded && '-rotate-90')}
-                />
-              </button>
-              <Disclosure open={expanded} className="pl-2.5">
-                <div id={subId} className="nav-sub relative flex flex-col gap-px py-0.5" data-open={expanded} data-anim={navAnim}>
-                  {pill && holdsActive && (
-                    <span
-                      aria-hidden
-                      className="nav-pill pointer-events-none absolute rounded-md bg-primary/10 before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
-                      style={{ top: pill.top, left: pill.left, width: pill.width, height: pill.height }}
-                    />
-                  )}
-                  {item.leaves.map((child, index) => (
-                    <button
-                      key={child.key}
-                      ref={child.key === leaf ? measureActive : undefined}
-                      type="button"
-                      onClick={() => setLeaf(child.key)}
-                      aria-current={child.key === leaf ? 'page' : undefined}
-                      style={{ '--i': index, '--r': item.leaves.length - 1 - index } as CSSProperties}
-                      className={cn(
-                        'nav-sub-item relative z-[1] h-8 cursor-pointer rounded-md pl-4 pr-2 text-left text-xs transition-[background-color,color,scale] active:scale-[0.98]',
-                        child.key === leaf ? 'font-medium text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-                      )}
-                    >
-                      {child.label}
-                    </button>
-                  ))}
-                </div>
-              </Disclosure>
+                  <Search className="size-4" />
+                </button>
+              </Tooltip>
             </div>
-          )
-        })}
+          )}
+        </AnimatedSidebarHeader>
 
-        </nav>
-        <div className="border-t border-border px-2.5 py-2.5 text-micro text-muted-foreground">
-          <div className="flex items-center gap-1.5">
-            <span className={cn('size-1.5 flex-none rounded-full', statusTone(sidebarStatus?.kind).dot)} />
-            {sidebarStatus?.label ?? (paused ? '提醒已暂停' : '提醒运行中')}
-          </div>
-          <div className="mt-1 flex items-center justify-between gap-1">
-            <span className="tabular-nums opacity-70" title={`SoftNotify v${appVersion}`}>v{appVersion}</span>
-            <div className="flex items-center gap-0.5">
-              <Tooltip label={cfg.soundEnabled ? '静音' : '开启声音'}>
+        <AnimatedSidebarContent>
+          <nav id="settings-sidebar-nav" aria-label="主导航">
+            <AnimatedSidebarMenu>
+              {NAV.map((item) => {
+                const Icon = item.icon
+                const expanded = openGroups.has(item.label)
+                const holdsActive = item.leaves.some((child) => child.key === leaf)
+                return (
+                  <AnimatedSidebarGroup
+                    key={item.label}
+                    icon={<Icon className="size-3.5" />}
+                    label={item.label}
+                    active={holdsActive}
+                    expanded={expanded}
+                    onSelect={() => {
+                      if (!sidebarOpen) {
+                        setSidebarOpen(true)
+                        setOpenGroups((prev) => new Set(prev).add(item.label))
+                        // 折叠时图标就是入口：没停在本组就一并切到本组第一页，
+                        // 否则只有侧栏展开、内容没换，看起来像按钮没反应。
+                        if (!holdsActive) setLeaf(item.leaves[0].key)
+                        return
+                      }
+                      toggleGroup(item.label)
+                    }}
+                  >
+                    {item.leaves.map((child) => (
+                      <AnimatedSidebarMenuSubButton
+                        key={child.key}
+                        active={child.key === leaf}
+                        onClick={() => setLeaf(child.key)}
+                      >
+                        {child.label}
+                      </AnimatedSidebarMenuSubButton>
+                    ))}
+                  </AnimatedSidebarGroup>
+                )
+              })}
+            </AnimatedSidebarMenu>
+          </nav>
+        </AnimatedSidebarContent>
+
+        <AnimatedSidebarFooter className={cn('text-micro text-muted-foreground', !sidebarOpen && 'flex flex-col items-center gap-1 px-1.5 py-2')}>
+          {sidebarOpen ? (
+            <>
+              <div className="flex items-center gap-1.5">
+                <span className={cn('size-1.5 flex-none rounded-full', statusTone(sidebarStatus?.kind).dot)} />
+                {sidebarStatus?.label ?? (paused ? '提醒已暂停' : '提醒运行中')}
+              </div>
+              <div className="mt-1 flex items-center justify-between gap-1">
+                <span className="tabular-nums" title={`SoftNotify v${appVersion}`}>v{appVersion}</span>
+                <div className="flex items-center gap-0.5">
+                  <Tooltip label={cfg.soundEnabled ? '静音' : '开启声音'}>
+                    <button
+                      type="button"
+                      onClick={toggleSound}
+                      aria-label={cfg.soundEnabled ? '静音' : '开启声音'}
+                      title={cfg.soundEnabled ? '静音' : '开启声音'}
+                      className={cn(FOOTER_ICON_BUTTON, !cfg.soundEnabled && 'text-destructive hover:text-destructive')}
+                    >
+                      <MorphingIcon
+                        from={<Volume2 className="size-3.5" />}
+                        to={<VolumeX className="size-3.5" />}
+                        active={!cfg.soundEnabled}
+                        size={14}
+                      />
+                    </button>
+                  </Tooltip>
+                  <Tooltip label={paused ? '恢复提醒' : '暂停提醒'}>
+                    <button
+                      type="button"
+                      onClick={togglePaused}
+                      aria-label={paused ? '恢复提醒' : '暂停提醒'}
+                      title={paused ? '恢复提醒' : '暂停提醒'}
+                      className={FOOTER_ICON_BUTTON}
+                    >
+                      <MorphingIcon
+                        from={<Play className="size-3.5" />}
+                        to={<Pause className="size-3.5" />}
+                        active={!paused}
+                        size={14}
+                      />
+                    </button>
+                  </Tooltip>
+                  <ThemeToggle
+                    theme={effectiveTheme}
+                    onToggle={(next) => void actions.patch({ themeMode: next })}
+                    iconClassName="size-3.5"
+                  />
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <span
+                className="flex size-6 items-center justify-center"
+                title={sidebarStatus?.label ?? (paused ? '提醒已暂停' : '提醒运行中')}
+              >
+                <span className={cn('size-1.5 rounded-full', statusTone(sidebarStatus?.kind).dot)} />
+              </span>
+              <div className="flex flex-col items-center gap-1">
                 <button
                   type="button"
                   onClick={toggleSound}
                   aria-label={cfg.soundEnabled ? '静音' : '开启声音'}
                   title={cfg.soundEnabled ? '静音' : '开启声音'}
-                  className={cn(FOOTER_ICON_BUTTON, !cfg.soundEnabled && 'text-destructive hover:text-destructive')}
+                  className={cn(FOOTER_ICON_BUTTON, 'size-7', !cfg.soundEnabled && 'text-destructive hover:text-destructive')}
                 >
                   <MorphingIcon
                     from={<Volume2 className="size-3.5" />}
@@ -680,14 +742,12 @@ export default function SettingsApp(): React.JSX.Element {
                     size={14}
                   />
                 </button>
-              </Tooltip>
-              <Tooltip label={paused ? '恢复提醒' : '暂停提醒'}>
                 <button
                   type="button"
                   onClick={togglePaused}
                   aria-label={paused ? '恢复提醒' : '暂停提醒'}
                   title={paused ? '恢复提醒' : '暂停提醒'}
-                  className={FOOTER_ICON_BUTTON}
+                  className={cn(FOOTER_ICON_BUTTON, 'size-7')}
                 >
                   <MorphingIcon
                     from={<Play className="size-3.5" />}
@@ -696,16 +756,17 @@ export default function SettingsApp(): React.JSX.Element {
                     size={14}
                   />
                 </button>
-              </Tooltip>
-              <ThemeToggle
-                theme={effectiveTheme}
-                onToggle={(next) => void actions.patch({ themeMode: next })}
-                iconClassName="size-3.5"
-              />
-            </div>
-          </div>
-        </div>
-      </aside>
+                <ThemeToggle
+                  theme={effectiveTheme}
+                  onToggle={(next) => void actions.patch({ themeMode: next })}
+                  className="size-7"
+                  iconClassName="size-3.5"
+                />
+              </div>
+            </>
+          )}
+        </AnimatedSidebarFooter>
+      </AnimatedSidebar>
 
       <div className="relative flex min-w-0 flex-1 flex-col">
         <Disclosure open={!!pomodoro.state?.active} className="shrink-0">
@@ -727,7 +788,7 @@ export default function SettingsApp(): React.JSX.Element {
         <Disclosure open={Boolean(actions.saveError)} className="shrink-0">
           <div
             role="alert"
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-destructive/10 px-6 py-2 text-note text-destructive"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-destructive/10 px-6 py-2 text-note text-destructive-strong"
           >
             <span className="min-w-0 flex-1">
               「{actions.saveError?.field ?? '设置'}」没有保存成功。改动还留在界面上，可以直接重试；反复失败时检查磁盘空间或文件权限。
@@ -758,5 +819,6 @@ export default function SettingsApp(): React.JSX.Element {
 
       <Toast toast={toast} onDismiss={dismiss} />
     </div>
+    </AnimatedSidebarProvider>
   )
 }

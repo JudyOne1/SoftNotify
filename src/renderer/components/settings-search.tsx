@@ -5,6 +5,8 @@ import { cn } from '@/lib/utils'
 
 interface Props {
   onJump: (entry: SettingEntry) => void
+  /** 递增后聚焦搜索框；供折叠侧栏的搜索图标在展开后把焦点送进来 */
+  focusSignal?: number
 }
 
 /** 结果按目标页分组，页名从每一行挪到组头上，省掉六行重复的副标题 */
@@ -21,11 +23,8 @@ function score(entry: SettingEntry, needle: string): number {
   return 3
 }
 
-const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
-const SEARCH_SHORTCUT = IS_MAC ? '⌘F' : 'Ctrl F'
-
 /** 设置项搜索：输入关键词直接跳到对应页面并标出那一行 */
-export function SettingsSearch({ onJump }: Props): React.JSX.Element {
+export function SettingsSearch({ onJump, focusSignal = 0 }: Props): React.JSX.Element {
   const [query, setQuery] = useState('')
   const [cursor, setCursor] = useState(0)
   const [panelH, setPanelH] = useState(0)
@@ -86,22 +85,15 @@ export function SettingsSearch({ onJump }: Props): React.JSX.Element {
   }, [open])
 
   useEffect(() => {
-    const focus = (event: KeyboardEvent): void => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
-        event.preventDefault()
-        inputRef.current?.focus()
-        inputRef.current?.select()
-      }
-    }
-    window.addEventListener('keydown', focus)
-    return () => window.removeEventListener('keydown', focus)
-  }, [])
+    if (!focusSignal) return
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  }, [focusSignal])
 
   function choose(entry: SettingEntry | undefined): void {
     if (!entry) return
     onJump(entry)
     setQuery('')
-    inputRef.current?.blur()
   }
 
   return (
@@ -113,7 +105,7 @@ export function SettingsSearch({ onJump }: Props): React.JSX.Element {
           type="search"
           role="combobox"
           value={query}
-          placeholder={`搜索设置  ${SEARCH_SHORTCUT}`}
+          placeholder="搜索设置"
           aria-label="搜索设置项"
           aria-autocomplete="list"
           aria-expanded={open}

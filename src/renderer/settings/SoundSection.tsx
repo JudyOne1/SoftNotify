@@ -12,6 +12,7 @@ import { SettingsGroup, SettingsRow } from './SettingsGroup'
 import { SettingsSwitch } from '@/components/settings-switch'
 import type { SettingsActions } from './useSettingsActions'
 import { startVisiblePolling } from '@/lib/poll'
+import { formatClock } from '@/lib/format'
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`
 
@@ -245,7 +246,7 @@ export default function SoundSection({
 
       )}
       {tab === 'notice' && (<>
-      <SettingsGroup title="系统通知" hint="弹幕没有送达时的兜底通道">
+      <SettingsGroup title="系统通知" hint="弹幕之外的第二通道：重要提醒可同时发；弹幕失败时也会兜底">
         <SettingsRow
           label="重要提醒系统通知"
           hint="标为重要的提醒同时发系统通知；单条开关在编辑面板里，满足其一即发送"
@@ -257,11 +258,18 @@ export default function SoundSection({
         </SettingsRow>
         <SettingsRow
           label="系统通知权限"
-          hint="macOS 第一次发送会弹授权框；没弹或此前拒绝过，可在系统设置里改"
+          hint={actions.lastTestedAt
+            ? `上次测试：${formatClock(actions.lastTestedAt)} · 没看到通知请检查系统设置`
+            : 'macOS 首次会弹授权框；Windows 请确认通知和专注助手没挡住'}
         >
-          <Button variant="secondary" size="sm" onClick={() => void window.notifyAPI.testSystemNotification()}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={actions.testingSystemNotification}
+            onClick={() => void actions.testSystemNotification()}
+          >
             <BellRing />
-            发测试通知
+            {actions.testingSystemNotification ? '发送中…' : '发测试通知'}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => void window.notifyAPI.openNotificationSettings()}>
             打开系统设置

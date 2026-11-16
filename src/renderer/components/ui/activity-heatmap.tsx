@@ -313,8 +313,9 @@ export function ActivityHeatmap({
         <svg
           width={width}
           height={svgH}
-          role="img"
-          aria-label={ariaLabel ?? `活跃图。${summary}`}
+          role="group"
+          aria-roledescription="可交互热力图"
+          aria-label={ariaLabel ?? `活跃热力图。${summary}`}
           aria-describedby={hintId}
           tabIndex={0}
           onKeyDown={onKey}

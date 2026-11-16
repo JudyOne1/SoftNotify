@@ -47,6 +47,7 @@ const KEYWORDS = {
   'todos:优先级': 'P0 P1 P2 重要',
   'todos:已完成': '勾掉 完成 做完',
   'todos:已提醒': '响过 重复提醒',
+  'todos:语音内容': '语音 播报 TTS 待办',
   'profiles:什么时候自动切换': '定时 自动 按时 时间规则 工作日',
   'sound:音量': '声音大小 响度',
   'sound:语音音量': '播报音量',
@@ -55,9 +56,11 @@ const KEYWORDS = {
   'sound:提示音色': '音色 音效',
   'sound:音频文件': '自定义 换声音',
   'sound:启用语音提醒': '语音 TTS 播报',
+  'sound:多条提醒同时到达': '同时 一起 重叠 只播第一条 每条都播',
+  'sound:仅在耳机时播放': '耳机 扬声器 外放 语音',
   'sound:语音包': 'TTS',
   'sound:重要提醒系统通知': '系统通知 弹窗',
-  'sound:系统通知权限': '权限 授权 允许通知 系统设置',
+  'sound:系统通知权限': '权限 授权 允许通知 系统设置 专注助手',
   'sound:试听提示音': '测试 试发 提示音 响一下',
   'sound:戴耳机提醒': '耳机 听觉健康 听歌 时长 休息',
   'sound:提醒间隔': '耳机 提醒间隔 多久',
@@ -84,12 +87,9 @@ const KEYWORDS = {
   'danmaku:逐级升级': '升级 贪睡',
   'danmaku:节日祝福': '节日 春节',
   'app:开机自启': '启动 登录',
-  'app:系统通知': '通知 权限 授权 上次验证',
+  'app:系统通知': '通知 权限 授权 上次测试',
   'app:弹幕浮层': '权限 辅助功能 屏幕',
   'app:明暗主题': '外观 主题 深色 浅色 夜间模式',
-  'app:搜索设置': '快捷键 Ctrl F 查找',
-  'app:新建当前页条目': '快捷键 N 添加 新建',
-  'app:暂停 / 恢复提醒': '快捷键 Space 空格 暂停 恢复',
   'app:托盘面板': '托盘 右键 左键 菜单 面板',
   'app:新手引导': '引导 教程 欢迎 帮助 重看',
   'app:使用数据': '统计 历史 导出',
@@ -98,6 +98,7 @@ const KEYWORDS = {
   'reminders:语音内容': '语音 播报 TTS',
   'reminders:提醒间隔': '间隔 多久',
   'reminders:每日目标': '目标 打卡次数',
+  'reminders:目标次数': '次数 打卡目标',
   'reminders:重要程度': '重要 标记',
   'reminders:提示音色': '音色 音效',
   'reminders:严格模式': '不可忽略 强制',
@@ -108,6 +109,7 @@ const KEYWORDS = {
   'schedules:触发时间': '时间 几点',
   'schedules:单次日程': '一次性 倒计时',
   'schedules:每日目标': '目标 打卡次数',
+  'schedules:目标次数': '次数 打卡目标',
   'schedules:重要程度': '重要 标记',
   'schedules:提示音色': '音色 音效',
   'schedules:忽略安静时段': '免打扰 睡前',
@@ -138,8 +140,8 @@ for (const [file, leaf, inEditor] of SOURCES) {
 }
 
 const q = (s) => `'${s.replace(/'/g, "\\'")}'`
-const entry = ({ label, leaf, inEditor, inMenu, keywords }) =>
-  `  { label: ${q(label)}, leaf: ${q(leaf)}${inEditor ? ', inEditor: true' : ''}${inMenu ? ', inMenu: true' : ''}, keywords: ${q(keywords)} },`
+const entry = ({ label, leaf, page, inEditor, inMenu, keywords }) =>
+  `  { label: ${q(label)}, leaf: ${q(leaf)}${page ? ', page: true' : ''}${inEditor ? ', inEditor: true' : ''}${inMenu ? ', inMenu: true' : ''}, keywords: ${q(keywords)} },`
 
 const leafToPage = {}
 for (const [label, leaf] of PAGES) leafToPage[leaf] = label
@@ -154,6 +156,8 @@ const body = [
   '  label: string',
   '  /** 目标二级目的地 */',
   '  leaf: string',
+  '  /** 页面级入口，只切页，不对应具体设置行 */',
+  '  page?: boolean',
   '  /** 该设置位于某条提醒/日程的编辑面板内，只能导航到列表 */',
   '  inEditor?: boolean',
   '  /** 该设置收在页面右上角的齿轮菜单里，只能导航到页面 */',
@@ -162,7 +166,7 @@ const body = [
   '}',
   '',
   'export const SETTING_INDEX: SettingEntry[] = [',
-  ...PAGES.map(([label, leaf, keywords]) => entry({ label, leaf, inEditor: false, keywords })),
+  ...PAGES.map(([label, leaf, keywords]) => entry({ label, leaf, page: true, inEditor: false, keywords })),
   ...rows.map(entry),
   ']',
   '',

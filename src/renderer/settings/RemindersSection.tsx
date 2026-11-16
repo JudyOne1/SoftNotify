@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, Clock3, Flag, Pencil, Play, Target } from 'lucide-react'
+import * as PopoverPrimitive from '@radix-ui/react-popover'
+import { Bell, Clock3, Flag, HelpCircle, Lock, Pencil, Play, Plus, Target } from 'lucide-react'
 import type { ReminderItem, SoundPreset, VoiceClipChoice } from '@shared/types'
-import { REMINDER_PRESETS } from '@shared/templates'
+import { builtinTextsForReminder, REMINDER_PRESETS } from '@shared/templates'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
 import { Disclosure } from '@/components/disclosure'
 import { useArrivedIds } from '@/lib/arrived'
@@ -35,6 +36,10 @@ const INTERVAL_PRESETS: Array<{ value: number; label: string }> = [
   { value: 43200, label: '12 小时' },
   { value: 86400, label: '24 小时' }
 ]
+
+function defaultGoalFor(name: string): number {
+  return REMINDER_PRESETS.find((preset) => preset.name === name.trim())?.dailyGoal ?? 1
+}
 
 const CREATE_OPTIONS: Array<CreateMenuOption<'blank' | number>> = [
   { value: 'blank', label: '空白提醒', hint: '从默认的 30 分钟间隔开始配置' },
@@ -121,7 +126,7 @@ export default function RemindersSection({ todayByItem = {}, limit, reminders, o
           label="新建提醒"
           options={createOptions}
           disabled={reminders.length >= limit}
-          title={reminders.length >= limit ? `最多 ${limit} 条提醒` : '新建（N）'}
+          title={reminders.length >= limit ? `最多 ${limit} 条提醒` : undefined}
           onSelect={(value) => add(value === 'blank' ? null : value)}
         />
       </div>
@@ -194,8 +199,7 @@ function ReminderRow({ item, done, selected, divided, onChange, onEdit, onTest }
     <article data-item-id={item.id} className={cn(
       'flex min-h-[70px] items-center gap-3 px-3.5 py-2.5 transition-colors',
       divided && 'border-t border-border',
-      selected && 'bg-accent/55',
-      !item.enabled && 'opacity-60'
+      selected && 'bg-accent/55'
     )}>
       <Switch
         checked={item.enabled}
@@ -204,10 +208,15 @@ function ReminderRow({ item, done, selected, divided, onChange, onEdit, onTest }
       />
       <button type="button" className="min-w-0 flex-1 cursor-pointer text-left" title={item.name} onClick={onEdit}>
         <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-medium">{item.name || '未命名提醒'}</span>
+          <span className={cn('truncate text-sm font-medium', !item.enabled && 'text-muted-foreground')}>{item.name || '未命名提醒'}</span>
           {item.priority === 'high' && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-warning/12 px-1.5 py-0.5 text-note text-warning">
               <Flag className="size-3" />重要
+            </span>
+          )}
+          {item.strict && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-destructive/10 px-1.5 py-0.5 text-note text-destructive-strong">
+              <Lock className="size-3" />严格
             </span>
           )}
         </span>
@@ -288,6 +297,13 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
     onChange({ intervalSeconds: total })
   }
 
+  function insertBuiltin(text: string): void {
+    const next = texts.trim() ? `${texts.trimEnd()}\n${text}` : text
+    setTexts(next)
+    lastCommitted.current = { ...lastCommitted.current, texts: next }
+    onChange({ texts: splitLines(next) })
+  }
+
   return (
     <EditorSheet
       open
@@ -331,7 +347,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
             <SelectTrigger className="min-w-40"><SelectValue /></SelectTrigger>
             <SelectContent>
               {presetMatch && <SelectItem value={String(presetMatch.value)}>{presetMatch.label}</SelectItem>}
-              <SelectItem value="custom">自定义（{describeSeconds(item.intervalSeconds)}）</SelectItem>
+              <SelectItem value="custom" textValue={`自定义（${describeSeconds(item.intervalSeconds)}）`}>自定义（{describeSeconds(item.intervalSeconds)}）</SelectItem>
               {INTERVAL_PRESETS.filter((preset) => preset.value !== item.intervalSeconds).map((preset) => (
                 <SelectItem key={preset.value} value={String(preset.value)}>{preset.label}</SelectItem>
               ))}
@@ -346,18 +362,40 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
       </EditorSection>
 
       <EditorSection title="内容" hint="每行一条，触发时随机选取；留空则使用内置文案">
-        <Field label="普通文案">
-          <Textarea rows={4} value={texts} placeholder="例如：起来活动一下吧" onChange={(event) => setTexts(event.target.value)} onBlur={commitDrafts} />
-        </Field>
+        <div data-setting="普通文案" className="flex flex-col gap-1.5 py-2.5">
+          <span className="flex items-center gap-1.5 text-sm">
+            普通文案
+            <BuiltinTextHelp name={name.trim() || item.name} onInsert={insertBuiltin} />
+          </span>
+          <Textarea
+            aria-label="普通文案"
+            rows={4}
+            value={texts}
+            placeholder="例如：起来活动一下吧"
+            onChange={(event) => setTexts(event.target.value)}
+            onBlur={commitDrafts}
+          />
+        </div>
         <Field label="夜间文案" hint="22:00 至 06:00 优先使用，留空则沿用普通文案">
           <Textarea rows={3} value={nightTexts} placeholder="例如：时间不早了，注意休息" onChange={(event) => setNightTexts(event.target.value)} onBlur={commitDrafts} />
         </Field>
       </EditorSection>
 
       <EditorSection title="目标与提醒方式">
-        <EditorRow label="每日目标" hint="留空表示不设打卡目标">
-          <DragStepper value={item.dailyGoal} min={1} max={99} onChange={(value) => onChange({ dailyGoal: value })} />
+        <EditorRow
+          label="每日目标"
+          hint={item.dailyGoal ? '达到后今天这一项算完成' : '关闭后仍会记录打卡，只是不统计目标'}
+        >
+          <SettingsSwitch
+            checked={Boolean(item.dailyGoal)}
+            onCheckedChange={(value) => onChange({ dailyGoal: value ? (item.dailyGoal ?? defaultGoalFor(name)) : undefined })}
+          />
         </EditorRow>
+        {Boolean(item.dailyGoal) && (
+          <EditorRow label="目标次数" hint="每天达到这个次数就算完成">
+            <DragStepper value={item.dailyGoal} min={1} max={99} allowEmpty={false} onChange={(value) => onChange({ dailyGoal: value })} />
+          </EditorRow>
+        )}
         <EditorRow label="重要程度" hint="重要提醒显示更醒目，可联动系统通知">
           <Select value={item.priority ?? 'normal'} onValueChange={(value) => onChange({ priority: value === 'high' ? 'high' : undefined })}>
             <SelectTrigger className="min-w-28"><SelectValue /></SelectTrigger>
@@ -416,6 +454,56 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
 }
 
 
+
+function BuiltinTextHelp({ name, onInsert }: {
+  name: string
+  onInsert: (text: string) => void
+}): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const { label, texts } = builtinTextsForReminder(name)
+  return (
+    <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
+      <PopoverPrimitive.Trigger asChild>
+        <button
+          type="button"
+          aria-label="查看内置文案"
+          title="查看内置文案"
+          className="relative flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors after:absolute after:-inset-1 after:content-[''] hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+        >
+          <HelpCircle className="size-3.5" aria-hidden="true" />
+        </button>
+      </PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content
+          side="bottom"
+          align="start"
+          sideOffset={6}
+          aria-label="内置文案"
+          className="z-50 w-72 rounded-lg border border-border bg-popover p-2 shadow-[var(--neu-raised)]"
+        >
+          <p className="text-xs font-medium">内置文案 · {label}</p>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">留空时会从这里随机挑一条；点一条插入到普通文案。</p>
+          <div className="mt-2 flex max-h-56 flex-col gap-0.5 overflow-y-auto">
+            {texts.map((text) => (
+              <button
+                key={text}
+                type="button"
+                onClick={() => {
+                  onInsert(text)
+                  setOpen(false)
+                }}
+                className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs leading-relaxed transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              >
+                <Plus className="mt-0.5 size-3 flex-none text-muted-foreground" aria-hidden="true" />
+                <span className="min-w-0">{text}</span>
+              </button>
+            ))}
+          </div>
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
+  )
+}
 
 function formatNext(at: number | null): string {
   return at ? formatClock(at) : '待计算'

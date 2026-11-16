@@ -13,7 +13,7 @@ import {
   Settings2,
   Timer
 } from 'lucide-react'
-import type { Config, StatsSummary, TrayPanelSnapshot } from '@shared/types'
+import type { Config, StatsSummary, TodoItem, TrayPanelSnapshot } from '@shared/types'
 import { computeScheduleAt } from '@shared/schedule-core'
 import { itemInEffect, profileInEffect, reminderKey, scheduleKey } from '@shared/profile-core'
 import { inQuietHours } from '@shared/quiet'
@@ -23,7 +23,7 @@ import { DragStepper } from '@/components/drag-stepper'
 import { SettingsSwitch } from '@/components/settings-switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
-import { statusTone } from '@/lib/status'
+import { nextReminderBlock, statusTone } from '@/lib/status'
 import { formatClock, formatCountdown, formatDistance, formatListTime, formatResumeAt } from '@/lib/format'
 import { nextTodo, overdueTodos, todosDueToday } from '@shared/todo-core'
 import { memberCount, toRefs } from '@/lib/profile'
@@ -160,7 +160,8 @@ export default function TodaySection({
     [config.reminders, config.schedules]
   )
   const todayTodos = useMemo(() => todosDueToday(config.todos, new Date(now)), [config.todos, now])
-  const overdueCount = useMemo(() => overdueTodos(config.todos, new Date(now)).length, [config.todos, now])
+  const overdue = useMemo(() => overdueTodos(config.todos, new Date(now)), [config.todos, now])
+  const nextBlock = nextReminderBlock(status.kind)
   const inEffect = profileInEffect(config)
   const activeProfile = inEffect.profile
   const memberTotal = activeProfile
@@ -248,8 +249,21 @@ export default function TodaySection({
                   {nextItem ? (
                     <>
                       <span className="min-w-0 flex-1 truncate font-medium">{nextItem.name}</span>
-                      <span className="flex-none font-medium text-primary">{formatDistance(nextItem.at, now)}</span>
-                      <span className="flex-none text-xs tabular-nums text-muted-foreground">{formatClock(nextItem.at)}</span>
+                      {nextBlock.blocked ? (
+                        <>
+                          <span className="flex-none font-medium text-warning" title={`${nextBlock.label}：这条提醒不会响`}>
+                            不会响
+                          </span>
+                          <span className="flex-none text-xs tabular-nums text-muted-foreground">
+                            原定 {formatClock(nextItem.at)}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="flex-none font-medium text-primary">{formatDistance(nextItem.at, now)}</span>
+                          <span className="flex-none text-xs tabular-nums text-muted-foreground">{formatClock(nextItem.at)}</span>
+                        </>
+                      )}
                     </>
                   ) : (
                     <span className="text-muted-foreground">暂无启用的提醒</span>
@@ -417,7 +431,7 @@ export default function TodaySection({
               </div>
 </section>
 
-{(todayTodos.length > 0 || overdueCount > 0) && (
+{(todayTodos.length > 0 || overdue.length > 0) && (
               <section className="mb-3 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
                 <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
                   <h2 className="text-ui font-semibold">{todayTodos.length > 0 ? '今日待办' : '过期待办'}</h2>
@@ -430,46 +444,46 @@ export default function TodaySection({
                   </button>
                 </div>
                 <div className="px-4">
-                  {todayTodos.slice(0, 3).map((todo) => {
-                    const done = Boolean(todo.doneAt)
-                    const overdue = !done && todo.dueAt < now
-                    return (
-                      <div key={todo.id} className="flex items-center gap-2.5 border-b border-border py-2 last:border-b-0">
-                        <Checkbox
-                          checked={done}
-                          aria-label={done ? `取消完成「${todo.name}」` : `完成「${todo.name}」`}
-                          onCheckedChange={(value) => onTodoDone(todo.id, Boolean(value))}
-                        />
-                        <span className={cn('min-w-0 flex-1 truncate text-ui', done && 'text-muted-foreground line-through')} title={todo.name}>
-                          {todo.name}
-                        </span>
-                        {todo.priority === 'P0' && <Flag className="size-3 flex-none text-warning" aria-label="重要待办" />}
-                        <span className={cn('flex-none text-note tabular-nums', overdue ? 'text-warning' : 'text-muted-foreground')} title={formatClock(todo.dueAt, new Date(now))}>
-                          {done ? '已完成' : overdue ? '已过期' : formatListTime(todo.dueAt, new Date(now))}
-                        </span>
-                      </div>
-                    )
-                  })}
-                  {todayTodos.length > 3 && (
-                    <button
-                      type="button"
-                      className="flex cursor-pointer items-center gap-0.5 py-2 text-left text-note text-muted-foreground transition-colors hover:text-foreground"
-                      onClick={onManageTodos}
-                    >
-                      另有 {todayTodos.length - 3} 条今日待办 <ChevronRight className="size-3.5" aria-hidden="true" />
-                    </button>
-                  )}
-                  {overdueCount > 0 && (
-                    <button
-                      type="button"
-                      className="flex cursor-pointer items-center gap-0.5 py-2 text-left text-note text-warning transition-colors hover:opacity-80"
-                      onClick={onManageTodos}
-                    >
-                      另有 {overdueCount} 条过期待办 <ChevronRight className="size-3.5" aria-hidden="true" />
-                    </button>
-                  )}
-                  {todayTodos.length === 0 && (
-                    <p className="py-2 text-ui text-muted-foreground">今天没有待办</p>
+                  {todayTodos.length > 0 ? (
+                    <>
+                      {todayTodos.slice(0, 3).map((todo) => (
+                        <TodoRow key={todo.id} todo={todo} now={now} onTodoDone={onTodoDone} />
+                      ))}
+                      {todayTodos.length > 3 && (
+                        <button
+                          type="button"
+                          className="flex cursor-pointer items-center gap-0.5 py-2 text-left text-note text-muted-foreground transition-colors hover:text-foreground"
+                          onClick={onManageTodos}
+                        >
+                          另有 {todayTodos.length - 3} 条今日待办 <ChevronRight className="size-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                      {overdue.length > 0 && (
+                        <button
+                          type="button"
+                          className="flex cursor-pointer items-center gap-0.5 py-2 text-left text-note text-warning transition-colors hover:opacity-80"
+                          onClick={onManageTodos}
+                        >
+                          另有 {overdue.length} 条已过期 <ChevronRight className="size-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <p className="py-2 text-note text-muted-foreground">今天没有到点的待办；下面是之前还没勾掉的。</p>
+                      {overdue.slice(0, 3).map((todo) => (
+                        <TodoRow key={todo.id} todo={todo} now={now} onTodoDone={onTodoDone} />
+                      ))}
+                      {overdue.length > 3 && (
+                        <button
+                          type="button"
+                          className="flex cursor-pointer items-center gap-0.5 py-2 text-left text-note text-warning transition-colors hover:opacity-80"
+                          onClick={onManageTodos}
+                        >
+                          另有 {overdue.length - 3} 条过期待办 <ChevronRight className="size-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
               </section>
@@ -551,5 +565,30 @@ export default function TodaySection({
               </Button>
 </section>
     </>
+  )
+}
+
+function TodoRow({ todo, now, onTodoDone }: {
+  todo: TodoItem
+  now: number
+  onTodoDone: (id: string, done: boolean) => void
+}): React.JSX.Element {
+  const done = Boolean(todo.doneAt)
+  const overdue = !done && todo.dueAt < now
+  return (
+    <div className="flex items-center gap-2.5 border-b border-border py-2 last:border-b-0">
+      <Checkbox
+        checked={done}
+        aria-label={done ? `取消完成「${todo.name}」` : `完成「${todo.name}」`}
+        onCheckedChange={(value) => onTodoDone(todo.id, Boolean(value))}
+      />
+      <span className={cn('min-w-0 flex-1 truncate text-ui', done && 'text-muted-foreground line-through')} title={todo.name}>
+        {todo.name}
+      </span>
+      {todo.priority === 'P0' && <Flag className="size-3 flex-none text-warning" aria-label="重要待办" />}
+      <span className={cn('flex-none text-note tabular-nums', overdue ? 'text-warning' : 'text-muted-foreground')} title={formatClock(todo.dueAt, new Date(now))}>
+        {done ? '已完成' : overdue ? '已过期' : formatListTime(todo.dueAt, new Date(now))}
+      </span>
+    </div>
   )
 }

@@ -41,6 +41,14 @@ export const REMINDER_PRESETS: Array<{ name: string; intervalMinutes: number; te
   }
 ]
 
+/** 编辑器里的内置文案帮助：同名预设优先，否则用通用提醒文案 */
+export function builtinTextsForReminder(name: string): { label: string; texts: string[] } {
+  const preset = REMINDER_PRESETS.find((item) => item.name === name.trim())
+  return preset
+    ? { label: preset.name, texts: preset.texts }
+    : { label: '通用', texts: REMINDER_TEMPLATES }
+}
+
 /** 设置界面「添加定时日程」的预设模板 */
 export const SCHEDULE_PRESETS: Array<{
   name: string

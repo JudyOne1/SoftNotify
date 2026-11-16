@@ -108,7 +108,6 @@ export default function StatsSection(): React.JSX.Element {
               weekStart={0}
               unit="次"
               rangeLabel="最近一年"
-              ariaLabel={view === 'calendar' ? '最近一年的打卡热力图' : '最近一年按星期与小时的打卡分布'}
             />
             {calendar.every((d) => d.value === 0) && (
               <p className="pt-2 text-center text-note text-muted-foreground">最近 365 天还没有打卡记录</p>

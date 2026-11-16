@@ -125,7 +125,7 @@ export default function SchedulesSection({ todayByItem = {}, limit, schedules, o
           label="新建日程"
           options={createOptions}
           disabled={schedules.length >= limit}
-          title={schedules.length >= limit ? `最多 ${limit} 条日程` : '新建（N）'}
+          title={schedules.length >= limit ? `最多 ${limit} 条日程` : undefined}
           onSelect={add}
         />
       </div>
@@ -179,8 +179,7 @@ function ScheduleRow({ item, done, selected, divided, onChange, onEdit, onTest }
     <article data-item-id={item.id} className={cn(
       'flex min-h-[70px] items-center gap-3 px-3.5 py-2.5 transition-colors',
       divided && 'border-t border-border',
-      selected && 'bg-accent/55',
-      !item.enabled && 'opacity-60'
+      selected && 'bg-accent/55'
     )}>
       <Switch
         checked={item.enabled}
@@ -189,7 +188,7 @@ function ScheduleRow({ item, done, selected, divided, onChange, onEdit, onTest }
       />
       <button type="button" className="min-w-0 flex-1 cursor-pointer text-left" title={item.name} onClick={onEdit}>
         <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-medium">{item.name || '未命名日程'}</span>
+          <span className={cn('truncate text-sm font-medium', !item.enabled && 'text-muted-foreground')}>{item.name || '未命名日程'}</span>
           {item.priority === 'high' && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-warning/12 px-1.5 py-0.5 text-note text-warning">
               <Flag className="size-3" />重要
@@ -347,9 +346,20 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
       </EditorSection>
 
       <EditorSection title="目标与提醒方式">
-        <EditorRow label="每日目标" hint="留空表示不设打卡目标">
-          <DragStepper value={item.dailyGoal} min={1} max={99} onChange={(value) => onChange({ dailyGoal: value })} />
+        <EditorRow
+          label="每日目标"
+          hint={item.dailyGoal ? '达到后今天这一项算完成' : '关闭后仍会记录打卡，只是不统计目标'}
+        >
+          <SettingsSwitch
+            checked={Boolean(item.dailyGoal)}
+            onCheckedChange={(value) => onChange({ dailyGoal: value ? (item.dailyGoal ?? 1) : undefined })}
+          />
         </EditorRow>
+        {Boolean(item.dailyGoal) && (
+          <EditorRow label="目标次数" hint="每天达到这个次数就算完成">
+            <DragStepper value={item.dailyGoal} min={1} max={99} allowEmpty={false} onChange={(value) => onChange({ dailyGoal: value })} />
+          </EditorRow>
+        )}
         <EditorRow label="重要程度" hint="重要提醒显示更醒目，可联动系统通知">
           <Select value={item.priority ?? 'normal'} onValueChange={(value) => onChange({ priority: value === 'high' ? 'high' : undefined })}>
             <SelectTrigger className="min-w-28"><SelectValue /></SelectTrigger>

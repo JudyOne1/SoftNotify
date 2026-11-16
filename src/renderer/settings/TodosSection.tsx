@@ -181,7 +181,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
           label="新建待办"
           options={CREATE_OPTIONS}
           disabled={todos.length >= limit}
-          title={todos.length >= limit ? `最多 ${limit} 条待办` : '新建（N）'}
+          title={todos.length >= limit ? `最多 ${limit} 条待办` : undefined}
           onSelect={add}
         />
         {todos.length >= limit && (
@@ -285,8 +285,7 @@ function TodoRow({ item, now, divided, onChange, onEdit }: {
       title={detail}
       className={cn(
         'flex items-center gap-2.5 px-4 py-2 text-sm transition-colors',
-        divided && 'border-t border-border',
-        finished && 'opacity-70'
+        divided && 'border-t border-border'
       )}
     >
       <Checkbox

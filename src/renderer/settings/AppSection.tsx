@@ -44,7 +44,6 @@ export default function AppSection({
     : UPDATE_TEXT[update.status] || '开源桌面提醒软件'
   /** 开机自启以系统回读为准：enable() 在被拒或被企业管控时既不报错也不生效 */
   const [realAutostart, setRealAutostart] = useState<boolean | null>(null)
-  const [verifiedAt, setVerifiedAt] = useState<number | null>(null)
   const [importArmed, setImportArmed] = useState(false)
   const [clearArmed, setClearArmed] = useState<'history' | 'stats' | null>(null)
   useEffect(() => {
@@ -57,7 +56,7 @@ export default function AppSection({
     }
   }, [config.autostart])
   const drift = realAutostart !== null && realAutostart !== config.autostart
-  const lastVerified = verifiedAt ?? config.notificationVerifiedAt
+  const lastTestedAt = actions.lastTestedAt
   return (
     <>
       <div className="mb-3 flex justify-end gap-1">
@@ -156,16 +155,17 @@ export default function AppSection({
         </SettingsRow>
         <SettingsRow
           label="系统通知"
-          hint={lastVerified
-            ? `上次验证：${formatClock(lastVerified)} · 桌面端读不到系统的通知开关，这一条只是你上次自己确认过的时间`
-            : '还没验证过 · macOS 会在第一次发送时弹出授权框，允许后才会真的显示通知'}
+          hint={lastTestedAt
+            ? `上次测试：${formatClock(lastTestedAt)} · 没看到通知请检查系统设置（桌面端读不到系统开关）`
+            : '还没测试过 · 发一条测试通知，确认系统允许；macOS 首次会弹授权框'}
         >
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => void window.notifyAPI.testSystemNotification().then((result) => setVerifiedAt(result.verifiedAt))}
+            disabled={actions.testingSystemNotification}
+            onClick={() => void actions.testSystemNotification()}
           >
-            {lastVerified ? '再测一次' : '测试一次'}
+            {actions.testingSystemNotification ? '发送中…' : lastTestedAt ? '再测一次' : '测试一次'}
           </Button>
         </SettingsRow>
         <SettingsRow
@@ -173,18 +173,6 @@ export default function AppSection({
           hint="弹幕只是一个盖在屏幕上的窗口：不读屏幕内容、不监听你的按键，系统不会为它弹授权框"
         >
           <span className="text-note text-muted-foreground">无需授权</span>
-        </SettingsRow>
-      </SettingsGroup>
-
-      <SettingsGroup title="键盘快捷键" hint="输入框、编辑面板或按钮聚焦时不触发">
-        <SettingsRow label="搜索设置">
-          <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 text-note text-muted-foreground">Ctrl / ⌘ F</kbd>
-        </SettingsRow>
-        <SettingsRow label="新建当前页条目" hint="间隔提醒、定时日程、待办或模式页">
-          <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 text-note text-muted-foreground">N</kbd>
-        </SettingsRow>
-        <SettingsRow label="暂停 / 恢复提醒">
-          <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 text-note text-muted-foreground">Space</kbd>
         </SettingsRow>
       </SettingsGroup>
 
@@ -199,7 +187,7 @@ export default function AppSection({
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup title="本机数据" hint="统计与提醒历史仅保存在当前设备">
+      <SettingsGroup title="本机数据" hint="统计与提醒历史仅保存在当前设备；提醒历史只保留最近 50 条">
         <SettingsRow label="使用数据" hint="查看统计、导出 JSON 或浏览最近提醒">
           <Button variant="secondary" size="sm" onClick={() => onOpenReview('stats')}>
             查看统计

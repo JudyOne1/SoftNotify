@@ -433,7 +433,12 @@ export default function OverlayApp(): React.JSX.Element {
   return (
     // 弹幕窗口是非激活窗口（NonactivatingPanel），永远拿不到键盘焦点，
     // 所以这里只提供指针交互；键盘打卡走主窗口与托盘面板。
-    <div className={`overlay-root${cardForm ? ` dm-form-card corner-${style.cardCorner}` : ''}`}>
+    <div
+      className={`overlay-root${cardForm ? ` dm-form-card corner-${style.cardCorner}` : ''}`}
+      role="main"
+      aria-label="SoftNotify 提醒浮层"
+    >
+      <h1 className="sr-only">SoftNotify 提醒浮层</h1>
       {items.map((item) => (
         <div
           key={item.id}

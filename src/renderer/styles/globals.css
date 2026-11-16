@@ -38,6 +38,9 @@
   --accent: #313c55;
   --accent-foreground: #e6e9f0;
   --destructive: #f87171;
+  /* 红字叠在 10% 红底上时用的文字色：浅色主题的 #dc2626 只有 4.12:1，
+     这个值在 tinted 底上至少留出 4.5:1。 */
+  --destructive-strong: #fca5a5;
   /* 实心危险面上的文字色：暗色主题的 destructive 是浅鲑红，必须用深墨才读得清 */
   --destructive-fg: #101418;
   /* 语义状态色：绿色只留给完成/达标，琥珀留给重要与需留意 */
@@ -119,6 +122,7 @@
   --accent: #e8efff;
   --accent-foreground: #1c2230;
   --destructive: #dc2626;
+  --destructive-strong: #b91c1c;
   --destructive-fg: #ffffff;
   --success: #0e7047;
   --warning: #a44c08;
@@ -163,6 +167,7 @@
     --accent: #e8efff;
     --accent-foreground: #1c2230;
     --destructive: #dc2626;
+    --destructive-strong: #b91c1c;
     --destructive-fg: #ffffff;
     --success: #0e7047;
     --warning: #a44c08;
@@ -243,58 +248,6 @@
 
 /* 展开/收起：高度过渡。220ms 是「侧栏分组展开」定下的档位，比一次视线移动短 */
 .anim-disclose { transition: height var(--dur-disclose) var(--ease-signature); }
-
-/* 子菜单逐项进场（原版是 motion 的 variant 编排）：整批延后 35ms、每项错开 45ms，
-   180ms 里从 -6px + 3px 模糊落清；收起时倒序、每项 25ms、140ms。
-   这里没搬它的 clip-path 揭开——空间已经由 Disclosure 在长高度，再叠一层裁切是重复的。
-   错开用 --i / --r 两个序号，收起走倒序所以视觉上像原路收回去。 */
-@keyframes nav-sub-in {
-  from {
-    opacity: 0;
-    translate: 0 -6px;
-    filter: blur(3px);
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-    filter: blur(0);
-  }
-}
-
-@keyframes nav-sub-out {
-  from {
-    opacity: 1;
-    translate: 0 0;
-    filter: blur(0);
-  }
-  to {
-    opacity: 0;
-    translate: 0 -6px;
-    filter: blur(3px);
-  }
-}
-
-.nav-sub[data-anim='true'][data-open='true'] .nav-sub-item {
-  animation: nav-sub-in 180ms var(--ease-decel) both;
-  animation-delay: calc(35ms + var(--i, 0) * 45ms);
-}
-
-.nav-sub[data-anim='true'][data-open='false'] .nav-sub-item {
-  animation: nav-sub-out 140ms var(--ease-decel) both;
-  animation-delay: calc(var(--r, 0) * 25ms);
-}
-
-/* 选中行的高亮是一枚独立的指示层，换页时从上一行滑到下一行（原版靠 motion 的
-   layoutId 共享布局，这里用测量 + top/宽高过渡）。它挂在分组列表内部，所以列表整体
-   被 Disclosure 推上推下时它跟着走，只有"换一行"才需要重新测。 */
-.nav-pill {
-  /* 只有位移走 spring —— 换页是"滑过去"。尺寸不过渡：指示块永远是同一副
-     145×32（所有子项等宽等高），给 width/height 挂回弹的结果是每翻一页
-     横向鼓出 6.2px 再缩回来（实测峰值 151.25 / 33.38）。 */
-  transition:
-    top 320ms var(--ease-spring),
-    left 320ms var(--ease-spring);
-}
 
 /* 搜索结果面板：跟下拉同一套 morph——高度从 0 长到实测值。开用零过冲的签名曲线
    （面板是 overflow-hidden 的，弹过头的那几像素就是把最后一行切掉再吐回来），
@@ -616,6 +569,7 @@ html[data-editor-open='true'] .toast-fixed {
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-strong: var(--destructive-strong);
   --color-destructive-foreground: var(--destructive-fg);
   --color-success: var(--success);
   --color-warning: var(--warning);

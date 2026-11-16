@@ -1148,6 +1148,24 @@ export function ColorPickerContent({ align = "start", className, children, ...pr
   const { id, open, setOpen, triggerRef } = usePickerContext("ColorPickerContent");
   const reduce = useReducedMotion() ?? false;
   const panelRef = useRef<HTMLDivElement>(null);
+  const [side, setSide] = useState<"bottom" | "top">("bottom");
+  const [maxHeight, setMaxHeight] = useState<number | null>(null);
+
+  // Pick the side with more room, then cap the height so the panel always
+  // scrolls instead of disappearing below a short settings window.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const panel = panelRef.current;
+    const trigger = triggerRef.current;
+    if (!panel || !trigger) return;
+    const triggerRect = trigger.getBoundingClientRect();
+    const desired = panel.scrollHeight;
+    const below = window.innerHeight - triggerRect.bottom - VIEWPORT_GUTTER * 2;
+    const above = triggerRect.top - VIEWPORT_GUTTER * 2;
+    const nextSide = below < desired && above > below ? "top" : "bottom";
+    setSide(nextSide);
+    setMaxHeight(Math.max(180, nextSide === "top" ? above : below));
+  }, [open, triggerRef]);
 
   // Keep the panel on screen horizontally. Written before paint, and before
   // motion measures the area, so the chip morphs to where the panel really is.
@@ -1161,10 +1179,31 @@ export function ColorPickerContent({ align = "start", className, children, ...pr
     if (rect.right > max) shift = max - rect.right;
     if (rect.left + shift < VIEWPORT_GUTTER) shift = VIEWPORT_GUTTER - rect.left;
     panel.style.marginLeft = `${shift}px`;
-  }, [open]);
+  }, [open, side, maxHeight]);
   useDismiss(open, () => setOpen(false), panelRef, {
     ignore: (target) => Boolean(triggerRef.current?.contains(target)),
   });
+
+  // 设置卡片为了圆角用了 overflow-hidden；弹层绝对定位在卡片内，不临时放行就会被裁掉。
+  // 只改 overflow: hidden/clip 的祖先，收起时逐个还原。
+  useEffect(() => {
+    if (!open) return;
+    const restore: Array<() => void> = [];
+    let node = panelRef.current?.parentElement ?? null;
+    while (node && node !== document.body) {
+      const current = node;
+      const overflow = getComputedStyle(current).overflow;
+      if (overflow === "hidden" || overflow === "clip") {
+        const previous = current.style.overflow;
+        current.style.overflow = "visible";
+        restore.push(() => {
+          current.style.overflow = previous;
+        });
+      }
+      node = node.parentElement;
+    }
+    return () => restore.forEach((fn) => fn());
+  }, [open]);
 
   // Hand focus in on open, and back to the trigger when it closes from inside.
   // Skipped on mount, so a picker that starts open does not steal page focus.
@@ -1173,11 +1212,11 @@ export function ColorPickerContent({ align = "start", className, children, ...pr
     if (wasOpen.current === open) return;
     wasOpen.current = open;
     if (open) {
-      panelRef.current
-        ?.querySelector<HTMLElement>(
-          '[role="slider"]:not([aria-disabled]), input:not(:disabled), button:not(:disabled)',
-        )
-        ?.focus({ preventScroll: true });
+      // 先落在色板/色相滑杆上；不要因为标题旁的“完成”按钮排在 DOM 前面就先抢焦点。
+      const target =
+        panelRef.current?.querySelector<HTMLElement>('[role="slider"]:not([aria-disabled]), input:not(:disabled)') ??
+        panelRef.current?.querySelector<HTMLElement>('button:not(:disabled)');
+      target?.focus({ preventScroll: true });
       return;
     }
     const active = document.activeElement;
@@ -1202,10 +1241,12 @@ export function ColorPickerContent({ align = "start", className, children, ...pr
               role="dialog"
               aria-label={props["aria-label"] ?? "Color picker"}
               className={cn(
-                "absolute top-full z-50 mt-2 flex w-72 flex-col gap-3 p-3",
+                "absolute z-50 flex w-72 flex-col p-3",
+                side === "top" ? "bottom-full mb-2" : "top-full mt-2",
                 align === "end" ? "right-0" : "left-0",
                 className,
               )}
+              style={{ ...(props.style ?? {}), maxHeight: maxHeight ?? undefined }}
             >
               {/* The surface fades on its own layer so the morphing area is never faded with it. */}
               <motion.div
@@ -1217,22 +1258,24 @@ export function ColorPickerContent({ align = "start", className, children, ...pr
                 transition={{ duration: 0.16, ease: EASE_OUT, delay: PANEL_DELAY }}
               />
               <MorphContext.Provider value>
-                {/* Children.map keys each wrapper from its child, stable across the exit render. */}
-                {Children.map(children, (child) => {
-                  if (isValidElement(child) && child.type === ColorPickerArea) return child;
-                  row += 1;
-                  const item = reduce ? PANEL_ITEM_REDUCED : PANEL_ITEM;
-                  return (
-                    <motion.div
-                      initial={item.initial}
-                      animate={item.animate}
-                      exit={PANEL_ITEM_EXIT}
-                      transition={{ ...SPRING_LAYOUT, delay: PANEL_DELAY + row * PANEL_STAGGER }}
-                    >
-                      {child}
-                    </motion.div>
-                  );
-                })}
+                <div className="relative z-0 flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain">
+                  {/* Children.map keys each wrapper from its child, stable across the exit render. */}
+                  {Children.map(children, (child) => {
+                    if (isValidElement(child) && child.type === ColorPickerArea) return child;
+                    row += 1;
+                    const item = reduce ? PANEL_ITEM_REDUCED : PANEL_ITEM;
+                    return (
+                      <motion.div
+                        initial={item.initial}
+                        animate={item.animate}
+                        exit={PANEL_ITEM_EXIT}
+                        transition={{ ...SPRING_LAYOUT, delay: PANEL_DELAY + row * PANEL_STAGGER }}
+                      >
+                        {child}
+                      </motion.div>
+                    );
+                  })}
+                </div>
               </MorphContext.Provider>
             </motion.div>
             );
