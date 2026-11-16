@@ -374,7 +374,21 @@ pub fn send_direct(app: &AppHandle, text: &str, sound: bool, volume: f64, voice_
     }
 }
 
-/// 听觉健康提醒：不出声、不朗读，弹幕优先，弹幕窗口不可用时回落到系统通知，并写入历史。
+/// 听觉健康提醒的语音：全局语音开启时使用内部 hearing clip（L1）。
+fn health_voice(cfg: &crate::config::Config) -> (Option<String>, Option<String>, Option<f64>, Option<u64>) {
+    if cfg.voice_enabled {
+        (
+            Some("hearing".into()),
+            Some("L1".into()),
+            Some(cfg.voice_volume),
+            Some(cfg.voice_gap_ms),
+        )
+    } else {
+        (None, None, None, None)
+    }
+}
+
+/// 听觉健康提醒：弹幕优先；全局语音开启时追加 internal hearing 语音。
 pub fn send_health(app: &AppHandle, text: &str) {
     let cfg = app
         .state::<AppState>()
@@ -383,6 +397,7 @@ pub fn send_health(app: &AppHandle, text: &str) {
         .unwrap()
         .config
         .clone();
+    let (voice_clip_id, voice_level, voice_volume, voice_gap_ms) = health_voice(&cfg);
     let payload = ReminderPayload {
         text: text.to_string(),
         sound: false,
@@ -393,10 +408,10 @@ pub fn send_health(app: &AppHandle, text: &str) {
         name: Some("听觉健康".into()),
         priority: None,
         sound_preset: None,
-        voice_clip_id: None,
-        voice_level: None,
-        voice_volume: None,
-        voice_gap_ms: None,
+        voice_clip_id,
+        voice_level,
+        voice_volume,
+        voice_gap_ms,
         strict: None,
         escalate: None,
         strong: None,
@@ -429,7 +444,7 @@ pub fn send_health(app: &AppHandle, text: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_strong, notification_id, resolve_voice_clip, voice_clip_id, voice_level_for};
+    use super::{health_voice, is_strong, notification_id, resolve_voice_clip, voice_clip_id, voice_level_for};
 
     #[test]
     fn notification_id_is_stable_per_item() {
@@ -514,6 +529,27 @@ mod tests {
         assert_eq!(voice_level_for(false, 2, false), Some("L1".into()));
         assert_eq!(voice_level_for(true, 4, true), None);
         assert_eq!(voice_level_for(true, 2, true), None);
+    }
+
+    #[test]
+    fn health_voice_follows_global_voice() {
+        let mut cfg: crate::config::Config =
+            serde_json::from_value(serde_json::json!({})).unwrap();
+        cfg.voice_enabled = false;
+        assert_eq!(health_voice(&cfg), (None, None, None, None));
+
+        cfg.voice_enabled = true;
+        cfg.voice_volume = 0.7;
+        cfg.voice_gap_ms = 250;
+        assert_eq!(
+            health_voice(&cfg),
+            (
+                Some("hearing".into()),
+                Some("L1".into()),
+                Some(0.7),
+                Some(250)
+            )
+        );
     }
 }
 

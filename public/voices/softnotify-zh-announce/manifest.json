@@ -4,7 +4,7 @@
   "language": "zh-CN",
   "generator": "Qwen3-TTS-12Hz-1.7B-CustomVoice / Serena",
   "model_license": "Apache-2.0",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "tone": {
     "L1": "温柔",
     "L2": "calm 中性"
@@ -28,6 +28,7 @@
     "todo__L2": "有件事快到点啦，看一眼吧",
     "posture__L2": "坐得有点久啦，起来走两步吧",
     "rest__L2": "休息五分钟",
-    "generic__L2": "有条提醒，看一眼吧"
+    "generic__L2": "有条提醒，看一眼吧",
+    "hearing__L1": "听了一阵子啦，耳朵该休息了"
   }
 }
