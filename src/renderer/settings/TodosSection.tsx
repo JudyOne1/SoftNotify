@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BellOff, ChevronRight, ListChecks, Pencil, Trash2 } from 'lucide-react'
+import { BellOff, ChevronRight, ListChecks, Pencil } from 'lucide-react'
 import type { TodoItem, VoiceClipChoice } from '@shared/types'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Disclosure } from '@/components/disclosure'
@@ -75,9 +75,8 @@ const LEADS = [
 
 type TodoCreate = 'blank' | 'hour' | 'tomorrow'
 
-type PendingUndo =
-  | { kind: 'delete'; todo: TodoItem; index: number }
-  | { kind: 'complete'; id: string; name: string }
+/** 勾选动效约 0.6 秒；等它播完再把行移进已完成区 */
+const COMPLETION_MS = 620
 
 /** 和提醒/日程共用一套「新建 + 模板」入口，模板按待办的时间语义来 */
 const CREATE_OPTIONS: Array<CreateMenuOption<TodoCreate>> = [
@@ -104,16 +103,19 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
   /* 页面可能开着一整天：倒计时/过期状态要自己走，不能停在首次 render 的时刻 */
   const [now, setNow] = useState(() => Date.now())
   const [showCompleted, setShowCompleted] = useState(false)
-  const [pendingUndo, setPendingUndo] = useState<PendingUndo | null>(null)
-  const undoTimer = useRef<number | null>(null)
-  const listRef = useRef<HTMLDivElement | null>(null)
-  const completedToggleRef = useRef<HTMLButtonElement | null>(null)
+  const [completingIds, setCompletingIds] = useState<Set<string>>(() => new Set())
+  const completionTimers = useRef<Map<string, number>>(new Map())
+  const todosRef = useRef(todos)
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000)
     return () => window.clearInterval(timer)
   }, [])
+  useEffect(() => {
+    todosRef.current = todos
+  }, [todos])
   useEffect(() => () => {
-    if (undoTimer.current !== null) window.clearTimeout(undoTimer.current)
+    for (const timer of completionTimers.current.values()) window.clearTimeout(timer)
+    completionTimers.current.clear()
   }, [])
 
   /* 活动项仍走同一批 key，勾掉只影响自己；已完成单独按勾掉时间倒序。 */
@@ -138,50 +140,17 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
     onChange(todos.map((todo) => (todo.id === id ? { ...todo, ...patch } : todo)))
   }
 
-  function armUndo(next: PendingUndo): void {
-    if (undoTimer.current !== null) window.clearTimeout(undoTimer.current)
-    setPendingUndo(next)
-    undoTimer.current = window.setTimeout(() => {
-      setPendingUndo(null)
-      undoTimer.current = null
-    }, 8000)
+  function cancelCompleting(id: string): void {
+    const timer = completionTimers.current.get(id)
+    if (timer === undefined) return
+    window.clearTimeout(timer)
+    completionTimers.current.delete(id)
+    setCompletingIds((prev) => {
+      const next = new Set(prev)
+      next.delete(id)
+      return next
+    })
   }
-
-  function clearUndo(): void {
-    if (undoTimer.current !== null) {
-      window.clearTimeout(undoTimer.current)
-      undoTimer.current = null
-    }
-    setPendingUndo(null)
-  }
-
-  function undoPending(): void {
-    if (!pendingUndo) return
-    if (pendingUndo.kind === 'delete') {
-      if (!todos.some((todo) => todo.id === pendingUndo.todo.id)) {
-        const next = [...todos]
-        next.splice(Math.min(pendingUndo.index, next.length), 0, pendingUndo.todo)
-        onChange(next)
-      }
-    } else {
-      update(pendingUndo.id, { doneAt: undefined })
-    }
-    clearUndo()
-    window.setTimeout(() => listRef.current?.focus({ preventScroll: true }), 0)
-  }
-
-  useEffect(() => {
-    if (!pendingUndo || selectedId) return
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') return
-      const target = event.target as HTMLElement | null
-      if (target?.closest('input, textarea, [contenteditable="true"]')) return
-      event.preventDefault()
-      undoPending()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [pendingUndo, selectedId, todos, undoPending])
 
   const draftSignature = (todo: TodoItem): string => JSON.stringify({
     name: todo.name,
@@ -201,33 +170,37 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
 
   function deleteSelected(): void {
     if (!selected) return
-    clearUndo()
+    cancelCompleting(selected.id)
     onChange(todos.filter((todo) => todo.id !== selected.id))
     setDraft(null)
     setSelectedId(null)
   }
 
-  function deleteTodo(item: TodoItem): void {
-    const index = todos.findIndex((todo) => todo.id === item.id)
-    if (index < 0) return
-    onChange(todos.filter((todo) => todo.id !== item.id))
-    if (selectedId === item.id) {
-      setDraft(null)
-      setSelectedId(null)
-    }
-    armUndo({ kind: 'delete', todo: item, index })
-    window.setTimeout(() => listRef.current?.focus({ preventScroll: true }), 0)
-  }
-
   function toggleDone(item: TodoItem, done: boolean): void {
-    update(item.id, { doneAt: done ? Date.now() : undefined })
     if (done) {
-      armUndo({ kind: 'complete', id: item.id, name: item.name })
-      window.setTimeout(() => completedToggleRef.current?.focus({ preventScroll: true }), 0)
+      if (completionTimers.current.has(item.id)) return
+      setCompletingIds((prev) => new Set(prev).add(item.id))
+      const timer = window.setTimeout(() => {
+        completionTimers.current.delete(item.id)
+        setCompletingIds((prev) => {
+          const next = new Set(prev)
+          next.delete(item.id)
+          return next
+        })
+        const current = todosRef.current.find((todo) => todo.id === item.id)
+        if (!current) return
+        onChange(todosRef.current.map((todo) => (
+          todo.id === item.id ? { ...todo, doneAt: Date.now() } : todo
+        )))
+      }, COMPLETION_MS)
+      completionTimers.current.set(item.id, timer)
       return
     }
-    if (pendingUndo?.kind === 'complete' && pendingUndo.id === item.id) clearUndo()
-    window.setTimeout(() => listRef.current?.focus({ preventScroll: true }), 0)
+    if (completionTimers.current.has(item.id)) {
+      cancelCompleting(item.id)
+      return
+    }
+    update(item.id, { doneAt: undefined })
   }
 
   function add(preset: TodoCreate): void {
@@ -301,13 +274,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
         待办按你定的时刻提醒，不受模式影响，默认不播语音；要临时全部安静请用暂停。
       </p>
 
-      <div
-        ref={listRef}
-        role="group"
-        aria-label="待办列表"
-        tabIndex={-1}
-        className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-      >
+      <div role="group" aria-label="待办列表">
         {todos.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border px-5 py-10 text-center">
             <ListChecks className="mx-auto size-5 text-muted-foreground" />
@@ -328,7 +295,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
                       divided={index > 0}
                       onToggleDone={(done) => toggleDone(item, done)}
                       onEdit={() => setSelectedId(item.id)}
-                      onDelete={() => deleteTodo(item)}
+                      completing={completingIds.has(item.id)}
                     />
                   </Disclosure>
                 ))}
@@ -345,7 +312,6 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
                 active.length > 0 && 'mt-3'
               )}>
                 <button
-                  ref={completedToggleRef}
                   type="button"
                   aria-expanded={showCompleted}
                   aria-controls="todos-completed"
@@ -371,7 +337,6 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
                           divided={index > 0}
                           onToggleDone={(done) => toggleDone(item, done)}
                           onEdit={() => setSelectedId(item.id)}
-                          onDelete={() => deleteTodo(item)}
                         />
                       ))}
                     </div>
@@ -382,20 +347,6 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
           </>
         )}
       </div>
-
-      {pendingUndo && (
-        <div
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          className="mt-3 flex items-center gap-3 rounded-lg border border-border bg-muted/50 px-3 py-2 text-note"
-        >
-          <span className="min-w-0 flex-1 truncate">
-            {pendingUndo.kind === 'delete' ? `已删除「${pendingUndo.todo.name}」` : `已完成「${pendingUndo.name}」`}
-          </span>
-          <Button type="button" variant="ghost" size="sm" onClick={undoPending}>撤销</Button>
-        </div>
-      )}
 
       {selected && (
         <TodoEditor
@@ -410,52 +361,54 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
   )
 }
 
-function TodoRow({ item, now, divided, onToggleDone, onEdit, onDelete }: {
+function TodoRow({ item, now, divided, onToggleDone, onEdit, completing = false }: {
   item: TodoItem
   now: number
   divided: boolean
   onToggleDone: (done: boolean) => void
   onEdit: () => void
-  onDelete: () => void
+  completing?: boolean
 }): React.JSX.Element {
   const finished = !!item.doneAt
+  const visuallyDone = finished || completing
   const grade = item.priority ?? 'P1'
-  const overdue = !finished && item.dueAt < now
+  const overdue = !visuallyDone && item.dueAt < now
   const minutesLeft = Math.round((item.dueAt - now) / 60_000)
   /* 右侧那一小列：平时是发生时刻，临近一小时换成倒计时，过期就只说过期。
      提前量、勾掉时间、是否提醒过都收进悬停说明里 —— 行不靠第二行说话。 */
-  const when = finished
+  const when = visuallyDone
     ? describeDue(item.dueAt, now)
     : overdue
       ? '已过期'
       : minutesLeft <= 60
         ? `还剩 ${Math.max(minutesLeft, 0)} 分`
         : describeDue(item.dueAt, now)
-  const tone = overdue ? 'text-warning' : minutesLeft <= 60 && !finished ? 'text-primary' : 'text-muted-foreground'
+  const tone = overdue ? 'text-warning' : minutesLeft <= 60 && !visuallyDone ? 'text-primary' : 'text-muted-foreground'
   const detail = [
     `${describeDue(item.dueAt, now)} · 提前 ${item.leadMinutes} 分钟提醒`,
     item.notified ? '已经提醒过' : '还没提醒',
-    finished ? `已于 ${describeDue(item.doneAt ?? now, now)} 勾掉` : null
+    completing ? '正在完成' : finished ? `已于 ${describeDue(item.doneAt ?? now, now)} 勾掉` : null
   ].filter(Boolean).join(' · ')
 
   return (
     <div
       data-item-id={item.id}
-      data-done={finished}
+      data-done={visuallyDone}
+      data-static={finished ? 'true' : undefined}
       title={detail}
       className={cn(
-        'group flex items-center gap-2.5 px-4 py-2 text-sm transition-colors',
+        'flex items-center gap-2.5 px-4 py-2 text-sm transition-colors',
         divided && 'border-t border-border'
       )}
     >
       <Checkbox
-        checked={finished}
-        aria-label={finished ? `取消完成「${item.name}」` : `完成「${item.name}」`}
+        checked={visuallyDone}
+        aria-label={visuallyDone ? `取消完成「${item.name}」` : `完成「${item.name}」`}
         onCheckedChange={(value) => onToggleDone(Boolean(value))}
       />
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <span className="todo-label min-w-0">
-          <span className={cn('block truncate font-medium', finished && 'text-muted-foreground')} title={item.name}>{item.name}</span>
+          <span className={cn('block truncate font-medium', visuallyDone && 'text-muted-foreground')} title={item.name}>{item.name}</span>
         </span>
         {grade !== 'P1' && (
           <span
@@ -468,20 +421,10 @@ function TodoRow({ item, now, divided, onToggleDone, onEdit, onDelete }: {
           </span>
         )}
       </span>
-      {!finished && item.notified && <BellOff className="size-3.5 flex-none text-muted-foreground" aria-label="已提醒过" />}
+      {!visuallyDone && item.notified && <BellOff className="size-3.5 flex-none text-muted-foreground" aria-label="已提醒过" />}
       <span className={cn('flex-none text-note tabular-nums', tone)}>{when}</span>
       <Button variant="ghost" size="icon" aria-label={`编辑「${item.name}」`} onClick={onEdit}>
         <Pencil />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label={`删除「${item.name}」`}
-        className="pointer-events-none text-muted-foreground opacity-0 transition-opacity duration-150 hover:text-destructive group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
-        onClick={onDelete}
-      >
-        <Trash2 />
       </Button>
     </div>
   )

@@ -1212,6 +1212,31 @@ body.native-material {
   100% { width: 100%; left: 0; }
 }
 
+/* 已完成区里的行是静态成品：展开时只动容器高度，不重播勾选、划线、火星 */
+[data-static='true'] [role='checkbox'][data-state='checked'] .ck-short {
+  top: 70%;
+  width: 5px;
+  transform: rotate(45deg);
+  animation: none;
+}
+
+[data-static='true'] [role='checkbox'][data-state='checked'] .ck-long {
+  top: 70%;
+  width: 10px;
+  transform: rotate(-45deg);
+  animation: none;
+}
+
+[data-static='true'] [role='checkbox'][data-state='checked'] .ck-spark {
+  display: none;
+}
+
+[data-done='true'][data-static='true'] .todo-label::before {
+  width: 100%;
+  left: 0;
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* 动画砍掉，但结果要留住：两笔直接停在成品宽度上，
      否则横杠会一直躺在那里，勾永远画不出来 */
