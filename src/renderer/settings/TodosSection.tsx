@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { BellOff, ChevronRight, ListChecks, Pencil } from 'lucide-react'
 import type { TodoItem, VoiceClipChoice } from '@shared/types'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -17,6 +17,7 @@ import SegmentedControl from '@/components/arc/segmented-control/segmented-contr
 import { SettingsRow } from './SettingsGroup'
 import { VOICE_CLIP_OPTIONS } from '../audio/voice-options'
 import { useArrivedIds } from '@/lib/arrived'
+import { motionMs } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { newId } from './util'
 
@@ -104,7 +105,10 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
   const [now, setNow] = useState(() => Date.now())
   const [showCompleted, setShowCompleted] = useState(false)
   const [completingIds, setCompletingIds] = useState<Set<string>>(() => new Set())
+  const [flyingId, setFlyingId] = useState<string | null>(null)
   const completionTimers = useRef<Map<string, number>>(new Map())
+  const flightQueue = useRef<string[]>([])
+  const flightRef = useRef<{ id: string; clone: HTMLElement; animation?: Animation } | null>(null)
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000)
     return () => window.clearInterval(timer)
@@ -112,7 +116,58 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
   useEffect(() => () => {
     for (const timer of completionTimers.current.values()) window.clearTimeout(timer)
     completionTimers.current.clear()
+    const flight = flightRef.current
+    if (flight) {
+      flight.animation?.cancel()
+      flight.clone.remove()
+      flightRef.current = null
+    }
+    flightQueue.current = []
   }, [])
+  useLayoutEffect(() => {
+    if (!flyingId) return
+    const flight = flightRef.current
+    if (!flight || flight.id !== flyingId) return
+    const timer = window.setTimeout(() => {
+      if (flightRef.current !== flight) return
+      const header = document.querySelector<HTMLElement>('[aria-controls="todos-completed"]')
+      const expanded = header?.getAttribute('aria-expanded') === 'true'
+      const destination = expanded ? findRow(flyingId) : null
+      const target = destination?.closest('#todos-completed') ? destination : header
+      if (!target) {
+        finishFlight()
+        return
+      }
+      const targetRect = target.getBoundingClientRect()
+      const sourceRect = flight.clone.getBoundingClientRect()
+      if (targetRect.width === 0 || targetRect.height === 0) {
+        finishFlight()
+        return
+      }
+      const toRow = Boolean(destination && target === destination)
+      const dx = toRow
+        ? targetRect.left - sourceRect.left
+        : targetRect.left + targetRect.width / 2 - (sourceRect.left + sourceRect.width / 2)
+      const dy = toRow
+        ? targetRect.top - sourceRect.top
+        : targetRect.top + targetRect.height / 2 - (sourceRect.top + sourceRect.height / 2)
+      const easing = getComputedStyle(document.documentElement).getPropertyValue('--ease-signature').trim() || 'ease'
+      const animation = flight.clone.animate(
+        [
+          { transform: 'translate(0, 0)', opacity: 1 },
+          toRow
+            ? { transform: `translate(${dx}px, ${dy}px)`, opacity: 1 }
+            : { transform: `translate(${dx}px, ${dy}px) scale(0.92)`, opacity: 0 }
+        ],
+        { duration: motionMs('--dur-complete', 280), easing, fill: 'forwards' }
+      )
+      flight.animation = animation
+      animation.onfinish = () => {
+        if (flightRef.current === flight) finishFlight()
+      }
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [flyingId])
 
   /* 完成状态先落盘；等原地动效播完，再把行从活动的 key 里移到已完成区。 */
   const { active, completed } = useMemo(() => {
@@ -136,16 +191,112 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
     onChange(todos.map((todo) => (todo.id === id ? { ...todo, ...patch } : todo)))
   }
 
-  function cancelCompleting(id: string): void {
-    const timer = completionTimers.current.get(id)
-    if (timer === undefined) return
-    window.clearTimeout(timer)
-    completionTimers.current.delete(id)
+  function findRow(id: string): HTMLElement | null {
+    return document.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`)
+  }
+
+  function removeCompleting(id: string): void {
     setCompletingIds((prev) => {
+      if (!prev.has(id)) return prev
       const next = new Set(prev)
       next.delete(id)
       return next
     })
+  }
+
+  function cancelCompleting(id: string): void {
+    const timer = completionTimers.current.get(id)
+    if (timer !== undefined) {
+      window.clearTimeout(timer)
+      completionTimers.current.delete(id)
+    }
+    flightQueue.current = flightQueue.current.filter((queued) => queued !== id)
+    const flight = flightRef.current
+    if (flight?.id === id) {
+      flight.animation?.cancel()
+      flight.clone.remove()
+      flightRef.current = null
+      setFlyingId(null)
+      const next = flightQueue.current.shift()
+      if (next) startFlight(next)
+    }
+    removeCompleting(id)
+  }
+
+  function makeFlightClone(id: string): HTMLElement | null {
+    const source = findRow(id)
+    if (!source) return null
+    const rect = source.getBoundingClientRect()
+    const clone = source.cloneNode(true) as HTMLElement
+    clone.removeAttribute('data-item-id')
+    clone.setAttribute('data-static', 'true')
+    clone.setAttribute('data-flight', 'true')
+    clone.setAttribute('aria-hidden', 'true')
+    clone.setAttribute('inert', '')
+    Object.assign(clone.style, {
+      position: 'fixed',
+      left: `${rect.left}px`,
+      top: `${rect.top}px`,
+      width: `${rect.width}px`,
+      height: `${rect.height}px`,
+      margin: '0',
+      boxSizing: 'border-box',
+      border: '0',
+      borderRadius: '8px',
+      background: 'var(--card)',
+      boxShadow: 'var(--neu-raised-sm)',
+      zIndex: '60',
+      pointerEvents: 'none',
+      willChange: 'transform, opacity'
+    })
+    document.body.appendChild(clone)
+    return clone
+  }
+
+  function finishFlight(): void {
+    const flight = flightRef.current
+    if (!flight) return
+    flight.animation = undefined
+    flight.clone.remove()
+    flightRef.current = null
+    setFlyingId(null)
+    const next = flightQueue.current.shift()
+    if (next) startFlight(next)
+  }
+
+  function startFlight(id: string): void {
+    if (flightRef.current) {
+      flightQueue.current.push(id)
+      return
+    }
+    const source = findRow(id)
+    if (!source || source.closest('#todos-completed') || source.getAttribute('data-done') !== 'true') {
+      removeCompleting(id)
+      const next = flightQueue.current.shift()
+      if (next) startFlight(next)
+      return
+    }
+    const header = document.querySelector<HTMLElement>('[aria-controls="todos-completed"]')
+    const clone = makeFlightClone(id)
+    if (!clone) {
+      removeCompleting(id)
+      const next = flightQueue.current.shift()
+      if (next) startFlight(next)
+      return
+    }
+    flightRef.current = { id, clone }
+    if (!header) setShowCompleted(true)
+    setFlyingId(id)
+    removeCompleting(id)
+  }
+
+  function queueFlight(id: string): void {
+    completionTimers.current.delete(id)
+    flightQueue.current.push(id)
+    if (!flightRef.current) {
+      const next = flightQueue.current.shift()
+      if (next) startFlight(next)
+    }
   }
 
   const draftSignature = (todo: TodoItem): string => JSON.stringify({
@@ -175,20 +326,18 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
   function toggleDone(item: TodoItem, done: boolean): void {
     if (done) {
       if (completionTimers.current.has(item.id)) return
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        update(item.id, { doneAt: Date.now() })
+        if (!document.querySelector('[aria-controls="todos-completed"]')) setShowCompleted(true)
+        return
+      }
       update(item.id, { doneAt: Date.now() })
       setCompletingIds((prev) => new Set(prev).add(item.id))
-      const timer = window.setTimeout(() => {
-        completionTimers.current.delete(item.id)
-        setCompletingIds((prev) => {
-          const next = new Set(prev)
-          next.delete(item.id)
-          return next
-        })
-      }, COMPLETION_MS)
+      const timer = window.setTimeout(() => queueFlight(item.id), COMPLETION_MS)
       completionTimers.current.set(item.id, timer)
       return
     }
-    if (completionTimers.current.has(item.id)) cancelCompleting(item.id)
+    cancelCompleting(item.id)
     update(item.id, { doneAt: undefined })
   }
 
@@ -326,6 +475,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
                           divided={index > 0}
                           onToggleDone={(done) => toggleDone(item, done)}
                           onEdit={() => setSelectedId(item.id)}
+                          flying={flyingId === item.id}
                         />
                       ))}
                     </div>
@@ -350,13 +500,14 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
   )
 }
 
-function TodoRow({ item, now, divided, onToggleDone, onEdit, completing = false }: {
+function TodoRow({ item, now, divided, onToggleDone, onEdit, completing = false, flying = false }: {
   item: TodoItem
   now: number
   divided: boolean
   onToggleDone: (done: boolean) => void
   onEdit: () => void
   completing?: boolean
+  flying?: boolean
 }): React.JSX.Element {
   const finished = !!item.doneAt
   const visuallyDone = finished || completing
@@ -385,6 +536,7 @@ function TodoRow({ item, now, divided, onToggleDone, onEdit, completing = false 
       data-done={visuallyDone}
       data-static={finished && !completing ? 'true' : undefined}
       title={detail}
+      style={flying ? { visibility: 'hidden' } : undefined}
       className={cn(
         'flex items-center gap-2.5 px-4 py-2 text-sm transition-colors',
         divided && 'border-t border-border'
