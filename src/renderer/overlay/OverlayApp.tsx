@@ -166,6 +166,8 @@ export default function OverlayApp(): React.JSX.Element {
   const configRef = useRef<Config | null>(null)
   const [style, setStyle] = useState<DanmakuStyle>(DEFAULT_STYLE)
   const [hoverEnabled, setHoverEnabled] = useState(true)
+  /** 浮层自己也要跟随 themeMode：否则强提醒栈和角落卡片按系统主题画，和主窗口对不上 */
+  const [themeMode, setThemeMode] = useState<Config['themeMode']>('system')
   const [hoveredId, setHoveredId] = useState<number | null>(null)
   /** 各弹幕交互区元素引用，用于向主进程上报可点击区域 */
   const wrapperRefs = useRef(new Map<number, HTMLElement>())
@@ -176,15 +178,29 @@ export default function OverlayApp(): React.JSX.Element {
   const mergedId = useRef<number | null>(null)
 
   useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: light)')
+    const apply = (): void => {
+      document.documentElement.dataset.theme = themeMode === 'system'
+        ? media.matches ? 'light' : 'dark'
+        : themeMode
+    }
+    apply()
+    media.addEventListener('change', apply)
+    return () => media.removeEventListener('change', apply)
+  }, [themeMode])
+
+  useEffect(() => {
     void window.notifyAPI.getConfig().then((c) => {
       configRef.current = c
       if (c.danmaku) setStyle(c.danmaku)
       setHoverEnabled(c.hoverInteraction !== false)
+      setThemeMode(c.themeMode)
     })
     const offConfig = window.notifyAPI.onConfigChanged((c) => {
       configRef.current = c
       if (c.danmaku) setStyle(c.danmaku)
       setHoverEnabled(c.hoverInteraction !== false)
+      setThemeMode(c.themeMode)
     })
     // 应用重启/浮层重建后，后端把还没处理的强提醒送回来；
     // 两个监听都挂好再报 ready，避免重放事件比监听先到而丢失

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Bell, Coffee, Droplet, HardDrive, Moon, Play, Power, Waves, type LucideIcon } from 'lucide-react'
+import { AlarmClock, ArrowRight, Bell, Coffee, Droplet, HardDrive, Moon, Pin, Play, Power, Waves, type LucideIcon } from 'lucide-react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { Config, ScheduleItem } from '@shared/types'
 import { REMINDER_PRESETS } from '@shared/templates'
@@ -248,10 +248,15 @@ export default function WelcomeApp(): React.JSX.Element {
   }
 
   return (
-    <div className="h-screen overflow-hidden">
+    <div className="content-ambient h-screen overflow-hidden">
       <main className="mx-auto flex h-full min-h-0 w-full max-w-[440px] flex-col px-8 py-6 text-foreground">
-        <h1 className="mb-2 text-xl font-bold">{tour ? 'SoftNotify 使用引导' : '欢迎使用 SoftNotify'}</h1>
-        <p className="mb-3 text-ui leading-relaxed text-muted-foreground">
+        <div className="mb-2 flex items-center gap-2.5">
+          <span aria-hidden="true" className="flex size-7 flex-none items-center justify-center rounded-md bg-primary/15 text-primary">
+            <AlarmClock className="size-4" />
+          </span>
+          <h1 className="text-xl font-bold">{tour ? 'SoftNotify 使用引导' : '欢迎使用 SoftNotify'}</h1>
+        </div>
+        <p className="mb-2 text-ui leading-relaxed text-muted-foreground">
           {tour
             ? '再看一遍它怎么提醒你、用到系统哪些地方。这个窗口是只读的，不会改动现有设置。'
             : '到点提醒你喝水、护眼、活动一下。普通提醒不弹窗、不抢焦点；强提醒只在屏幕右下角排队，也不会把你从当前事情里拽出来。'}
@@ -260,32 +265,43 @@ export default function WelcomeApp(): React.JSX.Element {
         {/* 内容区吃掉页头和页脚之间的全部空间并从顶部起排，
             所以三页等高、标题和页脚都在同一个位置 */}
         <div key={page} className={cn('min-h-0 flex-1 overflow-y-auto', dir > 0 ? 'welcome-page-fwd' : 'welcome-page-back')}>
-        <h2 ref={headingRef} tabIndex={-1} className="mb-3 text-ui font-semibold outline-none">{pages[page]}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="mb-2 text-ui font-semibold outline-none">{pages[page]}</h2>
         {page === 0 && (<>
-        <div className="welcome-demo-track relative mb-1 h-[54px] overflow-hidden rounded-lg border border-dashed border-border bg-muted/40">
+        <div className="welcome-demo-track relative mb-1 h-[46px] overflow-hidden rounded-lg border border-dashed border-border bg-muted/40">
           {/* 演示胶囊永远是深底，所以图标取弹幕配色的主色而不是界面色板 */}
           <span className="welcome-demo-capsule">
             <Droplet className="size-[15px]" style={{ color: '#79a7ff' }} aria-hidden />
             起来喝口水吧
           </span>
         </div>
-        <p className="mb-4 text-note leading-relaxed text-muted-foreground">
+        <p className="mb-2 text-note leading-relaxed text-muted-foreground">
           这就是弹幕：一段轻音效，加一条从屏幕一侧飘到另一侧的字。鼠标停在上面，它会等你。也可以让它说出来（可选，最后一页决定）。
         </p>
 
-        <dl className="flex flex-col gap-3">
-          {[
-            { t: '什么时候响', d: '按你设的间隔（比如每 60 分钟），或者每天的固定时间（比如 23:00 该睡了）。' },
-            { t: '什么时候不响', d: '安静时段（默认 22:00 到次日 08:00）、你手动暂停的时候。全屏应用里也可以选择安静。' },
-            { t: '普通提醒会飘走', d: '点一下算打卡，不点也就飘走了；打卡只汇成本机的统计和热力图。' },
-            { t: '强提醒会等你', d: '严格模式，或开了「追到点」的重要提醒，会停在右下角常驻栈；完成、贪睡或忽略才消失。' }
-          ].map((row) => (
-            <div key={row.t}>
-              <dt className="text-ui font-semibold">{row.t}</dt>
-              <dd className="mt-0.5 text-note leading-relaxed text-muted-foreground">{row.d}</dd>
-            </div>
-          ))}
-        </dl>
+        {/* 四条说明收进一张卡：和主窗口同一套「卡片 + 图标锚点 + 分隔线」，不再是一屏散文字 */}
+        <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+          <dl className="divide-y divide-border px-3.5">
+            {[
+              { t: '什么时候响', d: '按你设的间隔（比如每 60 分钟），或者每天的固定时间（比如 23:00 该睡了）。', icon: AlarmClock },
+              { t: '什么时候不响', d: '安静时段（默认 22:00 到次日 08:00）、你手动暂停的时候。全屏应用里也可以选择安静。', icon: Moon },
+              { t: '普通提醒会飘走', d: '点一下算打卡，不点也就飘走了；打卡只汇成本机的统计和热力图。', icon: Waves },
+              { t: '强提醒会等你', d: '严格模式，或开了「追到点」的重要提醒，会停在右下角常驻栈；完成、贪睡或忽略才消失。', icon: Pin }
+            ].map((row) => {
+              const Icon = row.icon
+              return (
+                <div key={row.t} className="py-1">
+                  <dt className="flex items-center gap-1.5 text-ui font-semibold">
+                    <span aria-hidden="true" className="flex size-5 flex-none items-center justify-center rounded-md bg-primary/12 text-primary">
+                      <Icon className="size-3" />
+                    </span>
+                    {row.t}
+                  </dt>
+                  <dd className="mt-0.5 pl-6 text-note leading-relaxed text-muted-foreground">{row.d}</dd>
+                </div>
+              )
+            })}
+          </dl>
+        </div>
         </>)}
 
         {page === 1 && (<>
@@ -324,10 +340,8 @@ export default function WelcomeApp(): React.JSX.Element {
                 aria-pressed={picked === b.id}
                 onClick={() => setPicked(b.id)}
                 className={cn(
-                  'flex cursor-pointer items-center gap-3 rounded-lg bg-card p-3 text-left shadow-[var(--neu-raised-sm)] transition-[filter,box-shadow] duration-[150ms] ease-[var(--ease-signature)]',
-                  picked === b.id
-                    ? 'ring-1 ring-primary'
-                    : 'border border-border hover:brightness-110'
+                  'flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-card p-3 text-left shadow-[var(--neu-raised-sm)] transition-[filter,box-shadow] duration-[150ms] ease-[var(--ease-signature)]',
+                  picked === b.id ? 'ring-1 ring-primary' : 'hover:brightness-110'
                 )}
               >
                 <span

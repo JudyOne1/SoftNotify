@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { BellOff, CheckCircle2, ChevronRight, Clock3, ListChecks, Pencil } from 'lucide-react'
+import { Bell, BellOff, CheckCircle2, ChevronRight, Clock3, ListChecks, Pencil } from 'lucide-react'
 import type { TodoItem, VoiceClipChoice } from '@shared/types'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Disclosure } from '@/components/disclosure'
@@ -625,7 +625,7 @@ function TodoEditor({ item, onChange, onClose, onDelete }: {
         onConfirm: onDelete
       }}
     >
-      <EditorSection title="事情">
+      <EditorSection icon={<ListChecks />} title="事情">
         <Field label="名称" hint="最多 20 字">
           <Input
             value={name}
@@ -643,7 +643,7 @@ function TodoEditor({ item, onChange, onClose, onDelete }: {
         </Field>
       </EditorSection>
 
-      <EditorSection title="提醒" hint="弹幕文案按这两项自动算，例如「接孩子」还有 15 分钟">
+      <EditorSection icon={<Bell />} title="提醒" hint="弹幕文案按这两项自动算，例如「接孩子」还有 15 分钟">
         <EditorRow label="提前提醒">
           <SegmentedControl
             label="提前提醒"
@@ -695,7 +695,7 @@ function TodoEditor({ item, onChange, onClose, onDelete }: {
         </EditorRow>
       </EditorSection>
 
-      <EditorSection title="状态">
+      <EditorSection icon={<CheckCircle2 />} title="状态">
         <EditorRow label="已完成" hint="留多久看页角齿轮里的「已完成保留 30 天」">
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">

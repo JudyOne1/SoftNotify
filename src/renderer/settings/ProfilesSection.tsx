@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Layers3, Pencil, Plus, Trash2 } from 'lucide-react'
+import { CalendarDays, Check, Clock3, Layers3, Pencil, Plus, Tag, Trash2, TriangleAlert } from 'lucide-react'
 import type { Profile, ProfileAuto, ProfileAutoRule, ReminderItem, ScheduleItem } from '@shared/types'
 import { profileInEffect } from '@shared/profile-core'
 import { EditorSection, EditorSheet, Field } from '@/components/editor-sheet'
@@ -444,7 +444,7 @@ function ProfileEditor({ profile, active, reminders, schedules, onUpdateItems, o
         </div>
       )}
 
-      <EditorSection title="名称">
+      <EditorSection icon={<Tag />} title="名称">
         <Field label="模式名称" hint="最多 20 字" error={renameError || undefined}>
           <Input
             value={name}
@@ -461,16 +461,16 @@ function ProfileEditor({ profile, active, reminders, schedules, onUpdateItems, o
         </Field>
       </EditorSection>
 
-      <EditorSection title="间隔提醒" hint="勾选 = 这个模式下参与响；不勾的切过来会停响">
+      <EditorSection icon={<Clock3 />} title="间隔提醒" hint="勾选 = 这个模式下参与响；不勾的切过来会停响">
         <ItemList items={reminders} selectedIds={profile.itemIds} onToggle={toggleItem} empty="还没有可选的间隔提醒" />
       </EditorSection>
 
-      <EditorSection title="定时日程" hint="勾选 = 这个模式下参与响；不勾的切过来会停响">
+      <EditorSection icon={<CalendarDays />} title="定时日程" hint="勾选 = 这个模式下参与响；不勾的切过来会停响">
         <ItemList items={schedules} selectedIds={profile.itemIds} onToggle={toggleItem} empty="还没有可选的定时日程" />
       </EditorSection>
 
       {ghostIds.length > 0 && (
-        <EditorSection title="失效引用" hint="这些成员对应的提醒或日程已经被删除">
+        <EditorSection icon={<TriangleAlert />} title="失效引用" hint="这些成员对应的提醒或日程已经被删除">
           <div className="flex flex-wrap items-center gap-2 py-1">
             {ghostIds.map((id) => (
               <span key={id} className="rounded-md border border-border px-2 py-0.5 text-note text-muted-foreground line-through">

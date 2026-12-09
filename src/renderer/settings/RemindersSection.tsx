@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
-import { Bell, Clock3, Flag, HelpCircle, Lock, Pencil, Play, Plus, Target } from 'lucide-react'
+import { Bell, Clock3, Flag, HelpCircle, Lock, MessageSquareText, Pencil, Play, Plus, Settings2, SlidersHorizontal, Target } from 'lucide-react'
 import type { ReminderItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { builtinTextsForReminder, REMINDER_PRESETS } from '@shared/templates'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
@@ -356,7 +356,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
         onConfirm: onDelete
       }}
     >
-      <EditorSection title="基础">
+      <EditorSection icon={<Settings2 />} title="基础">
         <Field label="名称">
           <Input
             value={name}
@@ -399,7 +399,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
         </Disclosure>
       </EditorSection>
 
-      <EditorSection title="内容" hint="每行一条，触发时随机选取；留空则使用内置文案">
+      <EditorSection icon={<MessageSquareText />} title="内容" hint="每行一条，触发时随机选取；留空则使用内置文案">
         <div data-setting="普通文案" className="flex flex-col gap-1.5 py-2.5">
           <span className="flex items-center gap-1.5 text-sm">
             普通文案
@@ -419,7 +419,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
         </Field>
       </EditorSection>
 
-      <EditorSection title="目标与提醒方式">
+      <EditorSection icon={<Target />} title="目标与提醒方式">
         <EditorRow
           label="每日目标"
           hint={item.dailyGoal ? '达到后今天这一项算完成' : '关闭后仍会记录打卡，只是不统计目标'}
@@ -465,7 +465,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
         </EditorRow>
       </EditorSection>
 
-      <EditorSection title="高级" hint="少用的排程与送达细节">
+      <EditorSection icon={<SlidersHorizontal />} title="高级" hint="少用的排程与送达细节">
         <EditorRow label="严格模式" hint="强提醒：进右下角常驻栈，只能完成或贪睡">
           <SettingsSwitch checked={item.strict ?? false} onCheckedChange={(value) => onChange({ strict: value || undefined })} />
         </EditorRow>

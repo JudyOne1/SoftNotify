@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, CalendarDays, Flag, Pencil, Play, Repeat2, Target } from 'lucide-react'
+import { Bell, CalendarDays, Flag, MessageSquareText, Pencil, Play, Repeat2, Settings2, SlidersHorizontal, Target } from 'lucide-react'
 import type { ScheduleItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { SCHEDULE_PRESETS } from '@shared/templates'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
@@ -305,7 +305,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
         onConfirm: onDelete
       }}
     >
-      <EditorSection title="基础">
+      <EditorSection icon={<Settings2 />} title="基础">
         <Field label="名称">
           <Input
             value={name}
@@ -360,7 +360,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
         )}
       </EditorSection>
 
-      <EditorSection title="内容" hint="每行一条，触发时随机选取；留空则使用内置文案">
+      <EditorSection icon={<MessageSquareText />} title="内容" hint="每行一条，触发时随机选取；留空则使用内置文案">
         <Field label="普通文案">
           <Textarea rows={4} value={texts} placeholder="例如：该准备出发了" onChange={(event) => setTexts(event.target.value)} onBlur={commitDrafts} />
         </Field>
@@ -369,7 +369,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
         </Field>
       </EditorSection>
 
-      <EditorSection title="目标与提醒方式">
+      <EditorSection icon={<Target />} title="目标与提醒方式">
         <EditorRow
           label="每日目标"
           hint={item.dailyGoal ? '达到后今天这一项算完成' : '关闭后仍会记录打卡，只是不统计目标'}
@@ -415,7 +415,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
         </EditorRow>
       </EditorSection>
 
-      <EditorSection title="高级">
+      <EditorSection icon={<SlidersHorizontal />} title="高级">
         <EditorRow label="忽略安静时段" hint="适合睡觉、服药等必须触发的日程">
           <SettingsSwitch checked={item.ignoreQuiet} onCheckedChange={(value) => onChange({ ignoreQuiet: value })} />
         </EditorRow>

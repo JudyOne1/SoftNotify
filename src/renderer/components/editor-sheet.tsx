@@ -147,16 +147,18 @@ function EditorSheet({ open, title, description, onClose, deletion, children }: 
 function EditorSection({
   title,
   hint,
+  icon,
   children,
   className
 }: {
   title: string
   hint?: string
+  icon?: React.ReactNode
   children: React.ReactNode
   className?: string
 }): React.JSX.Element {
   return (
-    <SectionCard title={title} hint={hint} className={className}>
+    <SectionCard title={title} hint={hint} icon={icon} className={className}>
       {children}
     </SectionCard>
   )
