@@ -17,7 +17,7 @@ export interface SettingEntry {
 }
 
 export const SETTING_INDEX: SettingEntry[] = [
-  { label: '今天', leaf: 'overview', page: true, keywords: '概览 状态 下个提醒' },
+  { label: '大盘', leaf: 'overview', page: true, keywords: '今天 概览 状态 下个提醒' },
   { label: '统计', leaf: 'stats', page: true, keywords: '打卡 活跃 年' },
   { label: '历史', leaf: 'history', page: true, keywords: '记录 日志' },
   { label: '间隔提醒', leaf: 'reminders', page: true, keywords: '周期 每几分钟' },
@@ -107,7 +107,7 @@ export const SETTING_INDEX: SettingEntry[] = [
 
 /** leaf → 所属页面标题，搜索结果里标出「在哪个页面」 */
 export const LEAF_PAGE: Record<string, string> = {
-  overview: '今天',
+  overview: '大盘',
   stats: '统计',
   history: '历史',
   reminders: '间隔提醒',

@@ -200,7 +200,7 @@ function ScheduleRow({ item, done, selected, divided, onChange, onEdit, onTest }
 }): React.JSX.Element {
   return (
     <article data-item-id={item.id} className={cn(
-      'group flex min-h-[70px] items-center gap-3 px-3.5 py-2.5 transition-colors',
+      'group/row flex min-h-[70px] items-center gap-3 px-3.5 py-2.5 transition-colors',
       divided && 'border-t border-border',
       !selected && 'hover:bg-accent/40',
       selected && 'bg-accent/55'
@@ -237,7 +237,7 @@ function ScheduleRow({ item, done, selected, divided, onChange, onEdit, onTest }
           )}
         </span>
       </button>
-      <div className={cn('flex shrink-0 items-center opacity-60 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100', selected && 'opacity-100')}>
+      <div className={cn('flex shrink-0 items-center opacity-60 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100', selected && 'opacity-100')}>
         <Tooltip label="测试这条">
           <Button variant="ghost" size="icon" aria-label={`测试${item.name}`} onClick={onTest}>
             <Play />

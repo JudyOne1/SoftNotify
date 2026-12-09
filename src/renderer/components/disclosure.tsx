@@ -57,10 +57,15 @@ export function Disclosure({
     return () => window.clearTimeout(timer)
   }, [open, grown])
 
+  /* 挂载时不能先给 0 高度：contentHeight 还没量出来，写 0 会让浏览器把「0 → 实测值」
+     当成一次高度过渡，于是页面一进来整块内容就从上往下弹一遍（实测 0→70px 约 220ms）。
+     只有显式要 animateOnMount（新插入的一块）才从 0 长起来。 */
+  const height = !grown ? 0 : contentHeight > 0 ? contentHeight : undefined
+
   return (
     <div
       className={`anim-disclose overflow-hidden ${className ?? ''}`}
-      style={{ display: inFlow ? undefined : 'none', height: grown ? contentHeight : 0 }}
+      style={{ display: inFlow ? undefined : 'none', height }}
       inert={!open}
       aria-hidden={!open}
       onTransitionEnd={(event) => {

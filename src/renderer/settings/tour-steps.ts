@@ -7,7 +7,7 @@ export const MAIN_TOUR_STEPS: MainTourStep[] = [
   {
     target: '[data-tour="nav"]',
     title: '左侧导航',
-    body: '今天、回顾、提醒、设置四组。点组名展开或收起，点下面的条目切换页面。',
+    body: '大盘、回顾、提醒、设置四组。点组名展开或收起，点下面的条目切换页面。',
     placement: 'right'
   },
   {

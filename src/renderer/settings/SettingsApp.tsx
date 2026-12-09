@@ -63,9 +63,9 @@ interface NavGroup {
 const NAV: NavGroup[] = [
   {
     icon: House,
-    label: '今天',
+    label: '大盘',
     leaves: [
-      { key: 'overview', label: '概览', title: '今天', hint: '当前状态与今天要做的事' }
+      { key: 'overview', label: '概览', title: '大盘', hint: '当前状态与今天要做的事' }
     ]
   },
   {

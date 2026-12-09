@@ -551,7 +551,7 @@ function TodoRow({ item, now, divided, onToggleDone, onEdit, completing = false,
       title={detail}
       style={flying ? { visibility: 'hidden' } : undefined}
       className={cn(
-        'group flex items-center gap-2.5 px-4 py-2 text-sm transition-colors hover:bg-accent/40',
+        'group/row flex items-center gap-2.5 px-4 py-2 text-sm transition-colors hover:bg-accent/40',
         divided && 'border-t border-border'
       )}
     >
@@ -577,7 +577,7 @@ function TodoRow({ item, now, divided, onToggleDone, onEdit, completing = false,
       </span>
       {!visuallyDone && item.notified && <BellOff className="size-3.5 flex-none text-muted-foreground" aria-label="已提醒过" />}
       <span className={cn('flex-none text-note tabular-nums', tone)}>{when}</span>
-      <Button variant="ghost" size="icon" aria-label={`编辑「${item.name}」`} onClick={onEdit} className="opacity-60 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+      <Button variant="ghost" size="icon" aria-label={`编辑「${item.name}」`} onClick={onEdit} className="opacity-60 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100">
         <Pencil />
       </Button>
     </div>
