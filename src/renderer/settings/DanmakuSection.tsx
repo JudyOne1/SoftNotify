@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { MessageSquareText, Monitor, MousePointerClick } from 'lucide-react'
 import type { Config } from '@shared/types'
 import { cn } from '@/lib/utils'
 import { ErrorBlock } from '@/components/error-block'
@@ -137,7 +138,7 @@ export default function DanmakuSection({
         className="mb-4"
       />
       {tab === 'style' && (
-      <SettingsGroup title="弹幕样式" hint="普通提醒的外观；严格模式/重要追到点的强提醒固定用右下角常驻卡片，不受这里的形态和角落设置影响">
+      <SettingsGroup icon={<MessageSquareText />} title="弹幕样式" hint="普通提醒的外观；严格模式/重要追到点的强提醒固定用右下角常驻卡片，不受这里的形态和角落设置影响">
         <SettingsRow label="呈现形态" hint={isCard ? '固定在屏幕角落出现，读完自动消失' : '从屏幕一侧横飘到另一侧'}>
           <SegmentedControl
             label="呈现形态"
@@ -304,7 +305,7 @@ export default function DanmakuSection({
 
       )}
       {tab === 'screen' && (
-      <SettingsGroup title="区域与屏幕" hint="控制弹幕出现在哪些屏幕和垂直区域">
+      <SettingsGroup icon={<Monitor />} title="区域与屏幕" hint="控制弹幕出现在哪些屏幕和垂直区域">
         <SettingsRow label="输出屏幕">
           <Select value={config.displayMode} onValueChange={(v) => void actions.patch({ displayMode: v as Config['displayMode'] })}>
             <SelectTrigger className="min-w-32">
@@ -385,7 +386,7 @@ export default function DanmakuSection({
 
       )}
       {tab === 'interaction' && (
-      <SettingsGroup title="交互与提醒">
+      <SettingsGroup icon={<MousePointerClick />} title="交互与提醒">
         <SettingsRow label="悬停操作" hint="鼠标移入时暂停飘动并显示打卡操作">
           <SettingsSwitch checked={config.hoverInteraction} onCheckedChange={(v) => void actions.patch({ hoverInteraction: v })} />
         </SettingsRow>

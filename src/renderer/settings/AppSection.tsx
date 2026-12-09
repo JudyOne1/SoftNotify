@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, GitFork, RefreshCw, Trash2 } from 'lucide-react'
+import { Database, Download, GitFork, HelpCircle, RefreshCw, Settings2, Trash2 } from 'lucide-react'
 import type { Config, UpdateEvent, UpdateStatus } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -132,7 +132,7 @@ export default function AppSection({
           </div>
         </PageMenu>
       </div>
-      <SettingsGroup title="应用与权限" hint="明暗主题、开机自启与通知权限；其余都在应用内完成">
+      <SettingsGroup icon={<Settings2 />} title="应用与权限" hint="明暗主题、开机自启与通知权限；其余都在应用内完成">
         <SettingsRow label="明暗主题">
           <Select value={config.themeMode} onValueChange={(v) => void actions.patch({ themeMode: v as Config['themeMode'] })}>
             <SelectTrigger className="min-w-32">
@@ -176,7 +176,7 @@ export default function AppSection({
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup title="帮助" hint="随时可以回看，不会改动现有条目">
+      <SettingsGroup icon={<HelpCircle />} title="帮助" hint="随时可以回看，不会改动现有条目">
         <SettingsRow label="托盘面板" hint="左键托盘图标打开状态、暂停、补打卡、专注和最近记录；右键是系统菜单">
           <span className="text-note text-muted-foreground">左键打开</span>
         </SettingsRow>
@@ -187,7 +187,7 @@ export default function AppSection({
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup title="本机数据" hint="统计与提醒历史仅保存在当前设备；提醒历史只保留最近 50 条">
+      <SettingsGroup icon={<Database />} title="本机数据" hint="统计与提醒历史仅保存在当前设备；提醒历史只保留最近 50 条">
         <SettingsRow label="使用数据" hint="查看统计、导出 JSON 或浏览最近提醒">
           <Button variant="secondary" size="sm" onClick={() => onOpenReview('stats')}>
             查看统计

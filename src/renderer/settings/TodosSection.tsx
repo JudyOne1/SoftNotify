@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { BellOff, ChevronRight, ListChecks, Pencil } from 'lucide-react'
+import { BellOff, CheckCircle2, ChevronRight, Clock3, ListChecks, Pencil } from 'lucide-react'
 import type { TodoItem, VoiceClipChoice } from '@shared/types'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Disclosure } from '@/components/disclosure'
@@ -20,6 +20,8 @@ import { useArrivedIds } from '@/lib/arrived'
 import { motionMs } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { newId } from './util'
+import { nextTodo } from '@shared/todo-core'
+import SummaryStrip from '@/components/summary-strip'
 
 const DAY_MS = 86_400_000
 
@@ -372,8 +374,19 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
     setSelectedId(todo.id)
   }
 
+  const upcoming = nextTodo(todos, now)
+
   return (
     <>
+      {todos.length > 0 && (
+        <SummaryStrip
+          items={[
+            { label: '未完成', value: `${active.length} 条`, icon: <ListChecks /> },
+            { label: '已完成', value: `${completed.length} 条`, icon: <CheckCircle2 /> },
+            { label: '最近到期', value: upcoming ? describeDue(upcoming.todo.dueAt, now) : '暂无', tone: upcoming ? 'primary' : 'default', icon: <Clock3 /> }
+          ]}
+        />
+      )}
       <div className="mb-3 flex items-center gap-2">
         <CreateMenu
           label="新建待办"
@@ -538,7 +551,7 @@ function TodoRow({ item, now, divided, onToggleDone, onEdit, completing = false,
       title={detail}
       style={flying ? { visibility: 'hidden' } : undefined}
       className={cn(
-        'flex items-center gap-2.5 px-4 py-2 text-sm transition-colors',
+        'group flex items-center gap-2.5 px-4 py-2 text-sm transition-colors hover:bg-accent/40',
         divided && 'border-t border-border'
       )}
     >
@@ -564,7 +577,7 @@ function TodoRow({ item, now, divided, onToggleDone, onEdit, completing = false,
       </span>
       {!visuallyDone && item.notified && <BellOff className="size-3.5 flex-none text-muted-foreground" aria-label="已提醒过" />}
       <span className={cn('flex-none text-note tabular-nums', tone)}>{when}</span>
-      <Button variant="ghost" size="icon" aria-label={`编辑「${item.name}」`} onClick={onEdit}>
+      <Button variant="ghost" size="icon" aria-label={`编辑「${item.name}」`} onClick={onEdit} className="opacity-60 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
         <Pencil />
       </Button>
     </div>

@@ -85,10 +85,12 @@
   /* 兼容现有类名：双向拟物阴影改为单向投影与细描边。 */
   --neu-light: rgba(255, 255, 255, 0.07);
   --neu-dark: rgba(0, 0, 0, 0.32);
-  --neu-raised: 0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 24px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.07);
-  --neu-raised-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 3px 8px rgba(0, 0, 0, 0.24), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --neu-raised: 0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 24px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.07), inset 0 1px 0 var(--card-highlight);
+  --neu-raised-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 3px 8px rgba(0, 0, 0, 0.24), 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 var(--card-highlight);
   --neu-inset: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 2px rgba(0, 0, 0, 0.4);
   --neu-inset-sm: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  /* 卡片上沿那一道 1px 高光：暗色靠它把卡片从背景里"托"出来，亮色不需要 */
+  --card-highlight: rgba(255, 255, 255, 0.045);
 
   /* 滑块手柄：用清晰明度差代替凸起拟物。 */
   --thumb: #d7deea;
@@ -132,10 +134,11 @@
 
   --neu-light: rgba(255, 255, 255, 0.8);
   --neu-dark: rgba(15, 23, 42, 0.08);
-  --neu-raised: 0 1px 2px rgba(15, 23, 42, 0.07), 0 8px 24px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(15, 23, 42, 0.055);
-  --neu-raised-sm: 0 1px 2px rgba(15, 23, 42, 0.065), 0 3px 8px rgba(15, 23, 42, 0.05), 0 0 0 1px rgba(15, 23, 42, 0.05);
+  --neu-raised: 0 1px 2px rgba(15, 23, 42, 0.07), 0 8px 24px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(15, 23, 42, 0.055), inset 0 1px 0 var(--card-highlight);
+  --neu-raised-sm: 0 1px 2px rgba(15, 23, 42, 0.065), 0 3px 8px rgba(15, 23, 42, 0.05), 0 0 0 1px rgba(15, 23, 42, 0.05), inset 0 1px 0 var(--card-highlight);
   --neu-inset: inset 0 0 0 1px rgba(15, 23, 42, 0.13), inset 0 1px 2px rgba(15, 23, 42, 0.045);
   --neu-inset-sm: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
+  --card-highlight: transparent;
 
   --thumb: #ffffff;
   --thumb-ring: rgba(15, 23, 42, 0.18);
@@ -177,10 +180,11 @@
 
     --neu-light: rgba(255, 255, 255, 0.8);
     --neu-dark: rgba(15, 23, 42, 0.08);
-    --neu-raised: 0 1px 2px rgba(15, 23, 42, 0.07), 0 8px 24px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(15, 23, 42, 0.055);
-    --neu-raised-sm: 0 1px 2px rgba(15, 23, 42, 0.065), 0 3px 8px rgba(15, 23, 42, 0.05), 0 0 0 1px rgba(15, 23, 42, 0.05);
+    --neu-raised: 0 1px 2px rgba(15, 23, 42, 0.07), 0 8px 24px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(15, 23, 42, 0.055), inset 0 1px 0 var(--card-highlight);
+    --neu-raised-sm: 0 1px 2px rgba(15, 23, 42, 0.065), 0 3px 8px rgba(15, 23, 42, 0.05), 0 0 0 1px rgba(15, 23, 42, 0.05), inset 0 1px 0 var(--card-highlight);
     --neu-inset: inset 0 0 0 1px rgba(15, 23, 42, 0.13), inset 0 1px 2px rgba(15, 23, 42, 0.045);
     --neu-inset-sm: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
+    --card-highlight: transparent;
 
     --thumb: #ffffff;
     --thumb-ring: rgba(15, 23, 42, 0.18);
@@ -195,6 +199,48 @@
   }
 }
 
+
+/* ============ 表面与焦点 ============
+   这三条只补背景，不碰 box-shadow：焦点环（ring-*）也是 box-shadow，
+   在这里写阴影会把键盘焦点环顶掉。 */
+
+/* 内容区顶部一层极淡的品牌光：侧栏保持纯色，视线自然落在内容上。
+   Mica / vibrancy 下不叠加，否则和系统材质混成脏灰。 */
+.content-ambient {
+  background-image: radial-gradient(
+    1100px 520px at 28% -8%,
+    color-mix(in srgb, var(--primary) 11%, transparent),
+    transparent 62%
+  );
+}
+
+body.native-material .content-ambient {
+  background-image: none;
+}
+
+/* 侧栏选中项：从一块实色改成左→右渐隐，选中感更强 */
+.nav-active-surface {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--primary) 18%, transparent),
+    color-mix(in srgb, var(--primary) 4%, transparent)
+  );
+}
+
+/* 主按钮：纵向渐变，让它比纯色填充更像一个可以按下去的面 */
+.btn-primary-surface {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--primary) 100%, white 10%),
+    var(--primary) 55%
+  );
+}
+
+/* 亮色下 card(#fff) 叠在 background(#f3f5f8) 上几乎同色，侧栏和内容区只差一条边线；
+   改用 --muted 让主次一眼分明。暗色保持原来的 card/40。 */
+:root[data-theme='light'] .sidebar-surface {
+  background-color: var(--muted);
+}
 
 /* ============ 动效：入场范式 = 淡入 + 短距位移，落点缓出，全程零回弹 ============ */
 @keyframes overlay-in {
@@ -594,6 +640,8 @@ html[data-editor-open='true'] .toast-fixed {
   --text-ui: 13px;
   --text-note: 11px;
   --text-micro: 10px;
+  /* 关键读数（下一个提醒、倒计时、今日打卡）比正文大一档，让"该看的数字"先被看到 */
+  --text-value: 15px;
 }
 
 html,

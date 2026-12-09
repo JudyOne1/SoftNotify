@@ -71,7 +71,7 @@ export function AnimatedSidebar({
       transition={reduce ? { duration: 0 } : SIDEBAR_MORPH}
       className={cn('relative flex h-full min-h-0 shrink-0 flex-col', className)}
     >
-      <div className="flex h-full min-h-0 w-full flex-col border-r border-border bg-card/40">
+      <div className="sidebar-surface flex h-full min-h-0 w-full flex-col border-r border-border bg-card/40">
         {children}
       </div>
     </motion.aside>
@@ -225,7 +225,7 @@ export function AnimatedSidebarMenuSubButton({
           aria-hidden="true"
           layoutId={layoutId}
           transition={reduce ? { duration: 0 } : SPRING_LAYOUT}
-          className="pointer-events-none absolute inset-0 rounded-md bg-primary/10 before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
+          className="nav-active-surface pointer-events-none absolute inset-0 rounded-md before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
         />
       )}
       <span

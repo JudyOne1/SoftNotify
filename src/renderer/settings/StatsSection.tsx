@@ -95,7 +95,7 @@ export default function StatsSection(): React.JSX.Element {
         )}
       </div>
 
-      <div className="rounded-lg bg-card p-4 shadow-[var(--neu-raised)]">
+      <div className="rounded-lg border border-border bg-card p-4 shadow-[var(--neu-raised)]">
         {stats ? (
           <>
             <ActivityHeatmap
@@ -137,43 +137,51 @@ export default function StatsSection(): React.JSX.Element {
             没有启用中的提醒 · 启用一条后即可在此查看进度
           </div>
         )}
-        {goalItems.map((r) => {
-          const done = stats?.todayByItem[r.id] ?? 0
-          const pct = Math.min(100, Math.round((done / (r.dailyGoal ?? 1)) * 100))
-          const streak = computeStreak(stats?.itemDaily[r.id] ?? {}, r.dailyGoal ?? 1)
-          return (
-            <div key={r.id} className="flex items-center gap-3 rounded-lg bg-card px-3 py-2.5 shadow-[var(--neu-raised-sm)]">
-              <span className="min-w-0 flex-1 truncate text-ui">
-                {r.name}
-                {streak > 0 && (
-                  <span className="ml-1.5 inline-flex items-center gap-0.5 align-middle text-warning">
-                    <Flame className="size-3" />
-                    {streak}
-                  </span>
-                )}
-              </span>
-              <div className="h-1.5 w-28 flex-none overflow-hidden rounded-full bg-muted">
-                <div className={cn('h-full rounded-full transition-[width] duration-[400ms] ease-[var(--ease-signature)]', pct >= 100 ? 'bg-success' : 'bg-primary')} style={{ width: `${pct}%` }} />
-              </div>
-              <span className={cn('w-10 flex-none text-right text-xs tabular-nums', pct >= 100 ? 'text-success' : 'text-muted-foreground')}>
-                {done}/{r.dailyGoal}
-              </span>
+        {/* 与概览页「今日目标」同一份数据、同一套呈现：一张卡 + 分隔线，
+            不要每条进度各占一张卡把页面拉长 */}
+        {config && !configFailed && (goalItems.length > 0 || otherItems.length > 0) && (
+          <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+            <div className="divide-y divide-border px-4">
+              {goalItems.map((r) => {
+                const done = stats?.todayByItem[r.id] ?? 0
+                const pct = Math.min(100, Math.round((done / (r.dailyGoal ?? 1)) * 100))
+                const streak = computeStreak(stats?.itemDaily[r.id] ?? {}, r.dailyGoal ?? 1)
+                return (
+                  <div key={r.id} className="flex items-center gap-3 py-2.5">
+                    <span className="min-w-0 flex-1 truncate text-ui">
+                      {r.name}
+                      {streak > 0 && (
+                        <span className="ml-1.5 inline-flex items-center gap-0.5 align-middle text-warning">
+                          <Flame className="size-3" />
+                          {streak}
+                        </span>
+                      )}
+                    </span>
+                    <div className="h-2 w-28 flex-none overflow-hidden rounded-full bg-muted">
+                      <div className={cn('h-full rounded-full transition-[width] duration-[400ms] ease-[var(--ease-signature)]', pct >= 100 ? 'bg-success' : 'bg-primary')} style={{ width: `${pct}%` }} />
+                    </div>
+                    <span className={cn('w-10 flex-none text-right text-xs tabular-nums', pct >= 100 ? 'text-success' : 'text-muted-foreground')}>
+                      {done}/{r.dailyGoal}
+                    </span>
+                  </div>
+                )
+              })}
+              {otherItems.length > 0 && (
+                <>
+                  <p className="py-2 text-xs text-muted-foreground">其他已启用的提醒</p>
+                  {otherItems.map((item) => (
+                    <div key={item.id} className="flex items-center justify-between gap-3 py-2 text-ui">
+                      <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                      <span className="flex-none tabular-nums text-muted-foreground">{stats?.todayByItem[item.id] ?? 0} 次</span>
+                    </div>
+                  ))}
+                </>
+              )}
             </div>
-          )
-        })}
-        {otherItems.length > 0 && (
-          <div className="rounded-lg bg-card px-3 py-1 shadow-[var(--neu-raised-sm)]">
-            <p className="py-2 text-xs text-muted-foreground">其他已启用的提醒</p>
-            {otherItems.map((item) => (
-              <div key={item.id} className="flex items-center justify-between gap-3 border-t border-border py-2 text-ui">
-                <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                <span className="flex-none tabular-nums text-muted-foreground">{stats?.todayByItem[item.id] ?? 0} 次</span>
-              </div>
-            ))}
           </div>
         )}
         {stats && stats.todayFocus > 0 && (
-          <div className="flex items-center gap-2 rounded-lg bg-card p-3 text-ui text-muted-foreground shadow-[var(--neu-raised-sm)]">
+          <div className="flex items-center gap-2 rounded-lg border border-border bg-card p-3 text-ui text-muted-foreground shadow-[var(--neu-raised-sm)]">
             <Timer className="size-4 text-primary" />
             今日专注 {stats.todayFocus} 个
           </div>

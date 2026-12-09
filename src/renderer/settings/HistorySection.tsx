@@ -143,12 +143,12 @@ export default function HistorySection({ onOpenSource }: {
               type="button"
               onClick={() => { if (itemId && onOpenSource) onOpenSource(itemId) }}
               title="回到产生这条记录的提醒"
-              className="flex w-full cursor-pointer flex-col gap-0.5 rounded-lg bg-card px-3 py-2 text-left shadow-[var(--neu-raised-sm)] transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              className="flex w-full cursor-pointer flex-col gap-0.5 rounded-lg border border-border bg-card px-3 py-2 text-left shadow-[var(--neu-raised-sm)] transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
             >
               {body}
             </button>
           ) : (
-            <div key={`${it.at}-${i}`} className="flex flex-col gap-0.5 rounded-lg bg-card px-3 py-2 shadow-[var(--neu-raised-sm)]">
+            <div key={`${it.at}-${i}`} className="flex flex-col gap-0.5 rounded-lg border border-border bg-card px-3 py-2 shadow-[var(--neu-raised-sm)]">
               {body}
             </div>
           )

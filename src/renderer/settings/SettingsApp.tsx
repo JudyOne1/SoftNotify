@@ -768,7 +768,7 @@ export default function SettingsApp(): React.JSX.Element {
         </AnimatedSidebarFooter>
       </AnimatedSidebar>
 
-      <div className="relative flex min-w-0 flex-1 flex-col">
+      <div className="content-ambient relative flex min-w-0 flex-1 flex-col">
         <Disclosure open={!!pomodoro.state?.active} className="shrink-0">
           {pomodoro.state && <FocusStatusBar state={pomodoro.state} onStop={() => void pomodoro.stop()} />}
         </Disclosure>

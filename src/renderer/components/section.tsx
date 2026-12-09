@@ -9,19 +9,29 @@ import { cn } from '@/lib/utils'
 function SectionCard({
   title,
   hint,
+  icon,
   children,
   className
 }: {
   title: string
   hint?: string
+  /** 标题左侧的小图标：给每张卡一个视觉锚点，页面不再是一堆同款标题 */
+  icon?: ReactNode
   children: ReactNode
   className?: string
 }): React.JSX.Element {
   return (
     <section className={cn('mb-4 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]', className)}>
       <div className="border-b border-border px-4 py-2.5">
-        <h2 className="text-ui font-semibold">{title}</h2>
-        {hint && <p className="mt-0.5 text-xs leading-normal text-muted-foreground">{hint}</p>}
+        <div className="flex items-center gap-2">
+          {icon && (
+            <span aria-hidden="true" className="flex size-5 flex-none items-center justify-center rounded-md bg-primary/12 text-primary [&_svg]:size-3">
+              {icon}
+            </span>
+          )}
+          <h2 className="text-sm font-semibold">{title}</h2>
+        </div>
+        {hint && <p className={cn('mt-0.5 text-xs leading-normal text-muted-foreground', icon && 'pl-7')}>{hint}</p>}
       </div>
       <div className="divide-y divide-border px-4">{children}</div>
     </section>

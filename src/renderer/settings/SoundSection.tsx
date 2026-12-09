@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Config, HeadphoneStatus } from '@shared/types'
-import { BellRing, Play, Volume2, VolumeX } from 'lucide-react'
+import { AlarmClock, BellRing, Headphones, Mic, Music, Play, Volume2, VolumeX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DebouncedSlider } from '@/components/debounced-slider'
@@ -97,7 +97,7 @@ export default function SoundSection({
         className="mb-4"
       />
       {tab === 'sound' && (<>
-      <SettingsGroup title="提醒声音" hint="关闭后所有提醒保持静音，弹幕仍会正常显示">
+      <SettingsGroup icon={<Volume2 />} title="提醒声音" hint="关闭后所有提醒保持静音，弹幕仍会正常显示">
         <SettingsRow label="声音提醒">
           <SettingsSwitch checked={config.soundEnabled} onCheckedChange={(v) => void actions.patch({ soundEnabled: v })} />
         </SettingsRow>
@@ -110,7 +110,7 @@ export default function SoundSection({
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup title="音源" hint="选择内置合成音色，或使用本机音频文件">
+      <SettingsGroup icon={<Music />} title="音源" hint="选择内置合成音色，或使用本机音频文件">
         <SettingsRow label="提示音来源">
           <Select value={config.audioMode} onValueChange={(v) => void actions.patch({ audioMode: v as Config['audioMode'] })}>
             <SelectTrigger className="min-w-32">
@@ -163,7 +163,7 @@ export default function SoundSection({
 
       </>)}
       {tab === 'voice' && (
-      <SettingsGroup title="语音提醒" hint="提示音播放完成后，再播放预生成的语音片段；语音默认关闭">
+      <SettingsGroup icon={<Mic />} title="语音提醒" hint="提示音播放完成后，再播放预生成的语音片段；语音默认关闭">
         <SettingsRow label="启用语音提醒">
           <SettingsSwitch checked={config.voiceEnabled} onCheckedChange={(v) => void actions.patch({ voiceEnabled: v })} />
         </SettingsRow>
@@ -246,7 +246,7 @@ export default function SoundSection({
 
       )}
       {tab === 'notice' && (<>
-      <SettingsGroup title="系统通知" hint="弹幕之外的第二通道：重要提醒可同时发；弹幕失败时也会兜底">
+      <SettingsGroup icon={<BellRing />} title="系统通知" hint="弹幕之外的第二通道：重要提醒可同时发；弹幕失败时也会兜底">
         <SettingsRow
           label="重要提醒系统通知"
           hint="标为重要的提醒同时发系统通知；单条开关在编辑面板里，满足其一即发送"
@@ -282,7 +282,7 @@ export default function SoundSection({
           </Button>
         </SettingsRow>
       </SettingsGroup>
-      <SettingsGroup title="强提醒" hint="严格模式，或重要提醒开启「追到点」——处理完之前一直留在右下角">
+      <SettingsGroup icon={<AlarmClock />} title="强提醒" hint="严格模式，或重要提醒开启「追到点」——处理完之前一直留在右下角">
         <SettingsRow
           label="重要提醒追到点"
           hint="进右下角常驻栈，每 2 分钟追一次，最多 3 次；完成、贪睡或忽略才移除"
@@ -295,7 +295,7 @@ export default function SoundSection({
       </SettingsGroup>
       </>)}
       {tab === 'health' && (
-      <SettingsGroup title="耳机与听觉健康" hint="默认开启；累计实际耳机播放时间，几分钟的停顿不清零">
+      <SettingsGroup icon={<Headphones />} title="耳机与听觉健康" hint="默认开启；累计实际耳机播放时间，几分钟的停顿不清零">
         <HearingRows config={config} actions={actions} />
       </SettingsGroup>
       )}

@@ -17,7 +17,8 @@ import { Switch } from '@/components/ui/switch'
 import { SettingsSwitch } from '@/components/settings-switch'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import { formatClock } from '@/lib/format'
+import { formatClock, formatDistance } from '@/lib/format'
+import SummaryStrip from '@/components/summary-strip'
 import { SOUND_PRESETS } from '../audio/chime'
 import { VOICE_CLIP_OPTIONS } from '../audio/voice-options'
 import { newId, splitLines } from './util'
@@ -65,6 +66,33 @@ export default function RemindersSection({ todayByItem = {}, limit, reminders, o
   const [draft, setDraft] = useState<{ id: string; signature: string } | null>(null)
   const selected = reminders.find((item) => item.id === selectedId) ?? null
   const arrived = useArrivedIds(reminders.map((item) => item.id))
+  /** 摘要条要的两个数：今天已经打卡多少次、下一条什么时候响 */
+  const [nextAt, setNextAt] = useState<number | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    let alive = true
+    const enabled = reminders.filter((item) => item.enabled)
+    const refresh = (): void => {
+      setNow(Date.now())
+      if (enabled.length === 0) {
+        setNextAt(null)
+        return
+      }
+      void Promise.all(enabled.map((item) => window.notifyAPI.nextFireFor(item.id).catch(() => null))).then((times) => {
+        if (!alive) return
+        const soonest = times
+          .filter((time): time is number => typeof time === 'number' && time > Date.now())
+          .sort((a, b) => a - b)[0]
+        setNextAt(soonest ?? null)
+      })
+    }
+    refresh()
+    const timer = setInterval(refresh, 60_000)
+    return () => {
+      alive = false
+      clearInterval(timer)
+    }
+  }, [reminders])
   const createOptions = CREATE_OPTIONS.map((option) => {
     if (typeof option.value !== 'number') return option
     const preset = REMINDER_PRESETS[option.value]
@@ -118,6 +146,15 @@ export default function RemindersSection({ todayByItem = {}, limit, reminders, o
 
   return (
     <>
+      {reminders.length > 0 && (
+        <SummaryStrip
+          items={[
+            { label: '已启用', value: `${reminders.filter((item) => item.enabled).length}/${reminders.length}`, icon: <Bell /> },
+            { label: '今日打卡', value: `${reminders.reduce((sum, item) => sum + (todayByItem[item.id] ?? 0), 0)} 次`, icon: <Target /> },
+            { label: '下一个', value: nextAt ? formatDistance(nextAt, now) : '暂无', tone: nextAt ? 'primary' : 'default', icon: <Clock3 /> }
+          ]}
+        />
+      )}
       <div className="mb-3 flex items-center justify-end gap-2.5">
         {reminders.length >= limit && (
           <span className="text-note text-muted-foreground">已达上限 {limit} 条</span>
@@ -197,8 +234,9 @@ function ReminderRow({ item, done, selected, divided, onChange, onEdit, onTest }
 
   return (
     <article data-item-id={item.id} className={cn(
-      'flex min-h-[70px] items-center gap-3 px-3.5 py-2.5 transition-colors',
+      'group flex min-h-[70px] items-center gap-3 px-3.5 py-2.5 transition-colors',
       divided && 'border-t border-border',
+      !selected && 'hover:bg-accent/40',
       selected && 'bg-accent/55'
     )}>
       <Switch
@@ -235,7 +273,7 @@ function ReminderRow({ item, done, selected, divided, onChange, onEdit, onTest }
           )}
         </span>
       </button>
-      <div className="flex shrink-0 items-center">
+      <div className={cn('flex shrink-0 items-center opacity-60 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100', selected && 'opacity-100')}>
         <Tooltip label="测试这条">
           <Button variant="ghost" size="icon" aria-label={`测试${item.name}`} onClick={onTest}>
             <Play />

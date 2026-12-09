@@ -9,7 +9,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-primary text-primary-foreground shadow-[var(--neu-raised-sm)] hover:brightness-110 active:shadow-[var(--neu-inset-sm)]',
+          'btn-primary-surface bg-primary text-primary-foreground shadow-[var(--neu-raised-sm)] hover:brightness-110 active:shadow-[var(--neu-inset-sm)]',
         secondary:
           'bg-card text-foreground shadow-[var(--neu-raised-sm)] hover:text-foreground hover:brightness-110 active:shadow-[var(--neu-inset-sm)]',
         ghost: 'text-muted-foreground hover:bg-accent hover:text-foreground',

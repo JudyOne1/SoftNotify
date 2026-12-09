@@ -17,6 +17,9 @@ import { Switch } from '@/components/ui/switch'
 import { SettingsSwitch } from '@/components/settings-switch'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
+import { computeScheduleAt } from '@shared/schedule-core'
+import { formatDistance } from '@/lib/format'
+import SummaryStrip from '@/components/summary-strip'
 import { WEEKDAYS, describeRepeat } from '@/lib/weekday'
 import { SOUND_PRESETS } from '../audio/chime'
 import { VOICE_CLIP_OPTIONS } from '../audio/voice-options'
@@ -47,6 +50,17 @@ export default function SchedulesSection({ todayByItem = {}, limit, schedules, o
   const [draft, setDraft] = useState<{ id: string; signature: string } | null>(null)
   const arrived = useArrivedIds(schedules.map((item) => item.id))
   const selected = schedules.find((item) => item.id === selectedId) ?? null
+  /** 摘要条要的两个数：今天已经打卡多少次、下一条什么时候响 */
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
+  const nextAt = schedules
+    .filter((item) => item.enabled)
+    .map((item) => computeScheduleAt(item, new Date(now)))
+    .filter((at) => at > now)
+    .sort((a, b) => a - b)[0] ?? null
   const createOptions = CREATE_OPTIONS.map((option) => {
     if (typeof option.value !== 'number') return option
     const preset = SCHEDULE_PRESETS[option.value]
@@ -117,6 +131,15 @@ export default function SchedulesSection({ todayByItem = {}, limit, schedules, o
 
   return (
     <>
+      {schedules.length > 0 && (
+        <SummaryStrip
+          items={[
+            { label: '已启用', value: `${schedules.filter((item) => item.enabled).length}/${schedules.length}`, icon: <Bell /> },
+            { label: '今日打卡', value: `${schedules.reduce((sum, item) => sum + (todayByItem[item.id] ?? 0), 0)} 次`, icon: <Target /> },
+            { label: '下一个', value: nextAt ? formatDistance(nextAt, now) : '暂无', tone: nextAt ? 'primary' : 'default', icon: <CalendarDays /> }
+          ]}
+        />
+      )}
       <div className="mb-3 flex items-center justify-end gap-2.5">
         {schedules.length >= limit && (
           <span className="text-note text-muted-foreground">已达上限 {limit} 条</span>
@@ -177,8 +200,9 @@ function ScheduleRow({ item, done, selected, divided, onChange, onEdit, onTest }
 }): React.JSX.Element {
   return (
     <article data-item-id={item.id} className={cn(
-      'flex min-h-[70px] items-center gap-3 px-3.5 py-2.5 transition-colors',
+      'group flex min-h-[70px] items-center gap-3 px-3.5 py-2.5 transition-colors',
       divided && 'border-t border-border',
+      !selected && 'hover:bg-accent/40',
       selected && 'bg-accent/55'
     )}>
       <Switch
@@ -213,7 +237,7 @@ function ScheduleRow({ item, done, selected, divided, onChange, onEdit, onTest }
           )}
         </span>
       </button>
-      <div className="flex shrink-0 items-center">
+      <div className={cn('flex shrink-0 items-center opacity-60 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100', selected && 'opacity-100')}>
         <Tooltip label="测试这条">
           <Button variant="ghost" size="icon" aria-label={`测试${item.name}`} onClick={onTest}>
             <Play />

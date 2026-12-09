@@ -1,3 +1,4 @@
+import { AlarmClock, BellOff, Moon } from 'lucide-react'
 import type { Config } from '@shared/types'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TimeField } from '@/components/time-picker'
@@ -16,7 +17,7 @@ export default function QuietSection({
   const crossesMidnight = !sameBounds && config.quietStart > config.quietEnd
   return (
     <>
-      <SettingsGroup title="安静时段">
+      <SettingsGroup icon={<Moon />} title="安静时段">
         <SettingsRow label="启用安静时段">
           <SettingsSwitch checked={config.quietEnabled} onCheckedChange={(v) => void actions.patch({ quietEnabled: v })} />
         </SettingsRow>
@@ -31,7 +32,7 @@ export default function QuietSection({
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup title="自动静默" hint="检测到这些使用场景时暂时不打扰你">
+      <SettingsGroup icon={<BellOff />} title="自动静默" hint="检测到这些使用场景时暂时不打扰你">
         <SettingsRow label="会议进行中" hint="摄像头或麦克风被占用时自动静默，仅 Windows">
           <SettingsSwitch checked={config.meetingDetect} onCheckedChange={(v) => void actions.patch({ meetingDetect: v })} />
         </SettingsRow>
@@ -40,7 +41,7 @@ export default function QuietSection({
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup title="唤醒策略">
+      <SettingsGroup icon={<AlarmClock />} title="唤醒策略">
         <SettingsRow label="休眠错过的提醒">
           <Select value={config.missedPolicy} onValueChange={(v) => void actions.patch({ missedPolicy: v as Config['missedPolicy'] })}>
             <SelectTrigger className="min-w-32">
