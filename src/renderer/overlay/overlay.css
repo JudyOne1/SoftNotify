@@ -29,7 +29,7 @@ html.overlay-document #root {
   z-index: 20;
   width: min(360px, calc(100vw - 40px));
   pointer-events: auto;
-  filter: drop-shadow(0 18px 48px rgba(0, 0, 0, 0.46));
+  filter: drop-shadow(0 18px 48px var(--stack-shadow));
 }
 
 .strong-stack .strong-actions {
@@ -52,13 +52,22 @@ html.overlay-document #root {
   white-space: nowrap;
 }
 
+/* 栈底那层投影：46% 的黑压在白桌面上会显脏，亮色下收一半 */
+:root {
+  --stack-shadow: rgba(0, 0, 0, 0.46);
+}
+
+:root[data-theme='light'] {
+  --stack-shadow: rgba(15, 23, 42, 0.2);
+}
+
 .strong-actions button {
   flex: 1;
   height: 26px;
-  border: 1px solid rgba(226, 232, 240, 0.14);
+  border: 1px solid var(--border);
   border-radius: 7px;
-  background: rgba(9, 12, 18, 0.94);
-  color: #cbd5e1;
+  background: var(--card);
+  color: var(--foreground);
   font-size: 11px;
   font-weight: 500;
   line-height: 1;
@@ -67,14 +76,14 @@ html.overlay-document #root {
 }
 
 .strong-actions button:hover {
-  background: rgba(30, 36, 48, 0.96);
-  color: #f8fafc;
+  background: var(--accent);
+  color: var(--foreground);
 }
 
 .strong-actions .strong-done {
   border-color: color-mix(in srgb, var(--primary) 42%, transparent);
-  background: color-mix(in srgb, var(--primary) 16%, rgba(9, 12, 18, 0.94));
-  color: color-mix(in srgb, var(--primary) 82%, white);
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
 }
 
 /* 多条积压时的批量出口：不抢单条操作的位置，贴在栈底 */
@@ -84,10 +93,10 @@ html.overlay-document #root {
   gap: 6px;
   margin-top: 6px;
   padding: 6px 8px;
-  border: 1px solid rgba(226, 232, 240, 0.1);
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: rgba(9, 12, 18, 0.9);
-  color: #94a3b8;
+  background: color-mix(in srgb, var(--muted) 92%, transparent);
+  color: var(--muted-foreground);
   font-size: 11px;
   line-height: 1;
   backdrop-filter: blur(14px);
@@ -101,10 +110,10 @@ html.overlay-document #root {
 .strong-bulk button {
   height: 24px;
   padding: 0 8px;
-  border: 1px solid rgba(226, 232, 240, 0.14);
+  border: 1px solid var(--border);
   border-radius: 7px;
-  background: rgba(9, 12, 18, 0.94);
-  color: #cbd5e1;
+  background: var(--card);
+  color: var(--foreground);
   font-size: 11px;
   font-weight: 500;
   line-height: 1;
@@ -113,14 +122,14 @@ html.overlay-document #root {
 }
 
 .strong-bulk button:hover {
-  background: rgba(30, 36, 48, 0.96);
-  color: #f8fafc;
+  background: var(--accent);
+  color: var(--foreground);
 }
 
 .strong-bulk button:first-of-type {
   border-color: color-mix(in srgb, var(--primary) 42%, transparent);
-  background: color-mix(in srgb, var(--primary) 16%, rgba(9, 12, 18, 0.94));
-  color: color-mix(in srgb, var(--primary) 82%, white);
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
 }
 
 /* 角落卡片形态：不飘，贴在选定角落纵向堆叠 */
