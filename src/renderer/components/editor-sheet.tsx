@@ -94,7 +94,7 @@ function EditorSheet({ open, title, description, onClose, deletion, children }: 
   return createPortal(
     <div className="fixed inset-0 z-40">
       <div
-        className="anim-overlay-in absolute inset-0 bg-black/45 backdrop-blur-[1px]"
+        className="anim-overlay-in absolute inset-0 bg-black/45"
         aria-hidden="true"
         onMouseDown={(event) => {
           if (event.target === event.currentTarget) requestClose()

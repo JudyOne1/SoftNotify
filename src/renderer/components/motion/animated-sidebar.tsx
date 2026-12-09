@@ -106,6 +106,7 @@ export function AnimatedSidebarGroup({
   label,
   active = false,
   expanded = false,
+  tourId,
   onSelect,
   children
 }: {
@@ -113,6 +114,8 @@ export function AnimatedSidebarGroup({
   label: string
   active?: boolean
   expanded?: boolean
+  /** 新手引导要指的位置；写进 data-tour */
+  tourId?: string
   onSelect: () => void
   children: ReactNode
 }): React.JSX.Element {
@@ -122,6 +125,7 @@ export function AnimatedSidebarGroup({
     <li data-slot="sidebar-group" className="relative min-w-0">
       <button
         type="button"
+        data-tour={tourId}
         onClick={onSelect}
         aria-expanded={collapsed ? undefined : expanded}
         aria-label={collapsed ? label : undefined}

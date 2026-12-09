@@ -52,6 +52,8 @@ interface NavLeaf {
 interface NavGroup {
   icon: LucideIcon
   label: string
+  /** 新手引导要指向这一组时写这里 */
+  tourId?: string
   leaves: NavLeaf[]
 }
 
@@ -77,6 +79,7 @@ const NAV: NavGroup[] = [
   {
     icon: BellRing,
     label: '提醒',
+    tourId: 'remind-group',
     leaves: [
       { key: 'reminders', label: '间隔提醒', title: '间隔提醒', hint: '按固定间隔反复提醒，可以设每天做几次' },
       { key: 'schedules', label: '定时日程', title: '定时日程', hint: '在每天或某一天的固定时刻提醒你' },
@@ -177,6 +180,9 @@ export default function SettingsApp(): React.JSX.Element {
   const tourAutoTried = useRef(false)
   /** 本窗口自己发起的写请求数；用于区分 config:changed 是别人改的还是自己改的 */
   const inflight = useRef(0)
+  /** 上一次轮询拿到的快照指纹：内容没变就不触发重渲染 */
+  const statusSig = useRef('')
+  const todaySig = useRef('')
 
   useEffect(() => {
     try {
@@ -252,8 +258,20 @@ export default function SettingsApp(): React.JSX.Element {
 
   /** 状态标签与今日进度：托盘快照是权威来源，所以它一变我们就要重读 */
   const refreshStatus = useCallback((): void => {
-    void window.notifyAPI.getTrayPanelState().then(setStatusSnapshot).catch(() => undefined)
-    void window.notifyAPI.getStats().then((next) => setTodayByItem(next.todayByItem)).catch(() => undefined)
+    /* 轮询每 3 秒一次：数据没变就不 setState。
+       否则整棵设置树会白渲染一遍——统计页上就是热力图那 445 个单元。 */
+    void window.notifyAPI.getTrayPanelState().then((next) => {
+      const sig = JSON.stringify(next)
+      if (sig === statusSig.current) return
+      statusSig.current = sig
+      setStatusSnapshot(next)
+    }).catch(() => undefined)
+    void window.notifyAPI.getStats().then((next) => {
+      const sig = JSON.stringify(next.todayByItem)
+      if (sig === todaySig.current) return
+      todaySig.current = sig
+      setTodayByItem(next.todayByItem)
+    }).catch(() => undefined)
   }, [])
 
   useEffect(() => {
@@ -674,6 +692,7 @@ export default function SettingsApp(): React.JSX.Element {
                 return (
                   <AnimatedSidebarGroup
                     key={item.label}
+                    tourId={item.tourId}
                     icon={<Icon className="size-3.5" />}
                     label={item.label}
                     active={holdsActive}
