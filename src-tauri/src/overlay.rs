@@ -270,7 +270,7 @@ pub fn start_hover_polling(app: &AppHandle) {
                 .ok()
                 .map(|p| (p.x as i32, p.y as i32));
             #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-            let cursor = None;
+            let cursor: Option<(i32, i32)> = None;
             let Some((cx, cy)) = cursor else {
                 continue;
             };

@@ -1183,10 +1183,18 @@ mod tests {
         assert!(config.item_in_effect("r:a", true, chrono::Local::now()));
     }
 
+    /// 测试里的时刻按「本地墙上时间」解释。
+    /// 之前固定写成 +08:00 再换算成本地时区，在 UTC 的 CI 上 09:00 会变成 01:00，
+    /// 规则窗口于是永远不命中；这里直接用本地时区构造，测试才与运行环境无关。
     fn at(ymd_hm: &str) -> chrono::DateTime<chrono::Local> {
-        chrono::DateTime::parse_from_rfc3339(&format!("{ymd_hm}:00+08:00"))
-            .unwrap()
-            .with_timezone(&chrono::Local)
+        use chrono::TimeZone;
+        let naive =
+            chrono::NaiveDateTime::parse_from_str(&format!("{ymd_hm}:00"), "%Y-%m-%dT%H:%M:%S")
+                .unwrap();
+        chrono::Local
+            .from_local_datetime(&naive)
+            .earliest()
+            .expect("本地时间可构造")
     }
 
     fn auto_config() -> Config {
