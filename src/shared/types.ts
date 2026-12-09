@@ -218,6 +218,8 @@ export interface Config {
   zoneEnd: number
   /** 界面主题：跟随系统 / 亮色 / 暗色 */
   themeMode: 'system' | 'light' | 'dark'
+  /** 弹幕胶囊与角落卡片是否跟随明暗主题；关闭时固定深底白字（默认关） */
+  danmakuFollowTheme: boolean
   /** 设置窗口尺寸记忆 */
   settingsWindow?: { width: number; height: number }
   /** 提示音来源：合成 / 自定义音频文件 */

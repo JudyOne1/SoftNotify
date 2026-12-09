@@ -301,6 +301,12 @@ export default function DanmakuSection({
         <SettingsRow label="半透明胶囊" hint="关闭后改为随机彩色裸文字，没有底色衬底">
           <SettingsSwitch checked={d.capsule} onCheckedChange={(v) => void actions.patch({ danmaku: { ...d, capsule: v } })} />
         </SettingsRow>
+        <SettingsRow
+          label="弹幕外观跟随主题"
+          hint="关闭时胶囊与角落卡片固定深底白字，飘在任意桌面上都清晰；开启后跟随明暗主题，亮色下裸文字会换成深色字。自定义弹幕颜色不会自动调整，亮色下请选深一点的颜色"
+        >
+          <SettingsSwitch checked={config.danmakuFollowTheme} onCheckedChange={(v) => void actions.patch({ danmakuFollowTheme: v })} />
+        </SettingsRow>
       </SettingsGroup>
 
       )}

@@ -61,6 +61,7 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '字号缩放', leaf: 'danmaku', keywords: '字号 大小' },
   { label: '文字描边', leaf: 'danmaku', keywords: '边框 描边 清晰' },
   { label: '半透明胶囊', leaf: 'danmaku', keywords: '胶囊 气泡 样式' },
+  { label: '弹幕外观跟随主题', leaf: 'danmaku', keywords: '深色 浅色 亮色 暗色 主题 白字 黑字 胶囊 角落卡片' },
   { label: '输出屏幕', leaf: 'danmaku', keywords: '多屏 显示器 副屏' },
   { label: '显示区域', leaf: 'danmaku', keywords: '区域 上半屏 位置' },
   { label: '悬停操作', leaf: 'danmaku', keywords: '悬停 鼠标' },

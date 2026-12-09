@@ -43,6 +43,8 @@ interface DanmakuItem {
 
 /** 默认弹幕：白/灰三档，保留原来的随机层次 */
 const DEFAULT_DANMAKU_COLORS = ['#f9fafb', '#e5e7eb', '#d1d5db']
+/** 开启「跟随主题」且当前是亮色时，裸文字弹幕换成深色字，否则白字压在浅色壁纸上会消失 */
+const LIGHT_DANMAKU_COLORS = ['#111827', '#1f2937', '#374151']
 
 /** 强提醒常驻栈在命中区里的虚拟 id；真实弹幕 id 从 0 递增 */
 const STRONG_HIT_ID = -1_000_000
@@ -119,8 +121,12 @@ function randomItem(
   source?: 'reminder' | 'schedule' | 'todo'
 ): DanmakuItem {
   const theme = config?.theme ?? 'default'
+  /* 跟随主题时读文档上的实际主题：这里在 onReminder 回调里跑，闭包拿不到最新 state */
+  const lightText = config?.danmakuFollowTheme === true && document.documentElement.dataset.theme === 'light'
   /* 自定义就只用用户选的那一支颜色；默认仍是原来的白/灰随机 */
-  const colors = theme === 'custom' ? [themeAccent('custom', config?.danmakuColor)] : DEFAULT_DANMAKU_COLORS
+  const colors = theme === 'custom'
+    ? [themeAccent('custom', config?.danmakuColor)]
+    : lightText ? LIGHT_DANMAKU_COLORS : DEFAULT_DANMAKU_COLORS
   const isCard = (config?.danmaku?.form ?? 'danmaku') === 'card'
   // speedSeconds 为遍历基准秒，实际区间在其 ±25% 内浮动
   const sec = config?.speedSeconds ?? 11
@@ -168,6 +174,8 @@ export default function OverlayApp(): React.JSX.Element {
   const [hoverEnabled, setHoverEnabled] = useState(true)
   /** 浮层自己也要跟随 themeMode：否则强提醒栈和角落卡片按系统主题画，和主窗口对不上 */
   const [themeMode, setThemeMode] = useState<Config['themeMode']>('system')
+  /** 胶囊与角落卡片是否跟随主题；关闭时固定深底白字 */
+  const [followTheme, setFollowTheme] = useState(false)
   const [hoveredId, setHoveredId] = useState<number | null>(null)
   /** 各弹幕交互区元素引用，用于向主进程上报可点击区域 */
   const wrapperRefs = useRef(new Map<number, HTMLElement>())
@@ -195,12 +203,14 @@ export default function OverlayApp(): React.JSX.Element {
       if (c.danmaku) setStyle(c.danmaku)
       setHoverEnabled(c.hoverInteraction !== false)
       setThemeMode(c.themeMode)
+      setFollowTheme(c.danmakuFollowTheme === true)
     })
     const offConfig = window.notifyAPI.onConfigChanged((c) => {
       configRef.current = c
       if (c.danmaku) setStyle(c.danmaku)
       setHoverEnabled(c.hoverInteraction !== false)
       setThemeMode(c.themeMode)
+      setFollowTheme(c.danmakuFollowTheme === true)
     })
     // 应用重启/浮层重建后，后端把还没处理的强提醒送回来；
     // 两个监听都挂好再报 ready，避免重放事件比监听先到而丢失
@@ -450,7 +460,7 @@ export default function OverlayApp(): React.JSX.Element {
     // 弹幕窗口是非激活窗口（NonactivatingPanel），永远拿不到键盘焦点，
     // 所以这里只提供指针交互；键盘打卡走主窗口与托盘面板。
     <div
-      className={`overlay-root${cardForm ? ` dm-form-card corner-${style.cardCorner}` : ''}`}
+      className={`overlay-root${cardForm ? ` dm-form-card corner-${style.cardCorner}` : ''}${followTheme ? ' dm-follow-theme' : ''}`}
       role="main"
       aria-label="SoftNotify 提醒浮层"
     >

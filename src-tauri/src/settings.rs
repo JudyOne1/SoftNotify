@@ -5,7 +5,15 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, Windo
 
 use crate::state::AppState;
 
-fn open_hash_window(app: &AppHandle, label: &str, hash: &str, width: f64, height: f64) {
+fn open_hash_window(
+    app: &AppHandle,
+    label: &str,
+    hash: &str,
+    width: f64,
+    height: f64,
+    min_width: f64,
+    min_height: f64,
+) {
     if let Some(win) = app.get_webview_window(label) {
         let _ = win.unminimize();
         let _ = win.set_focus();
@@ -15,7 +23,7 @@ fn open_hash_window(app: &AppHandle, label: &str, hash: &str, width: f64, height
     if let Ok(win) = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
         .title("SoftNotify")
         .inner_size(width, height)
-        .min_inner_size(580.0, 640.0)
+        .min_inner_size(min_width, min_height)
         .build()
     {
         let _ = win.set_focus();
@@ -63,7 +71,7 @@ pub fn open_settings(app: &AppHandle) {
             None => (680.0, 700.0),
         }
     };
-    open_hash_window(app, "settings", "/settings", w, h);
+    open_hash_window(app, "settings", "/settings", w, h, 580.0, 640.0);
 }
 
 /// 打开主窗口并切到指定分区。首次创建时把目标写进 URL，避免前端监听尚未注册导致事件丢失。
@@ -88,14 +96,18 @@ pub fn open_settings_to(app: &AppHandle, section: &str) {
         &format!("/settings?section={section}"),
         w,
         h,
+        580.0,
+        640.0,
     );
 }
 
+/// 欢迎窗 580×720：第三页（预设 + 语音 + 托盘）在 640 高度下要滚动 73px，
+/// 最小高度跟着抬到 720，用户把窗口缩回去也仍然放得下。
 pub fn open_welcome(app: &AppHandle) {
-    open_hash_window(app, "welcome", "/welcome", 580.0, 640.0);
+    open_hash_window(app, "welcome", "/welcome", 580.0, 720.0, 580.0, 720.0);
 }
 
 /// 从设置里重看引导：独立窗口、只读，不写配置，也不覆盖现有条目
 pub fn open_welcome_tour(app: &AppHandle) {
-    open_hash_window(app, "welcome-tour", "/welcome?tour=1", 580.0, 640.0);
+    open_hash_window(app, "welcome-tour", "/welcome?tour=1", 580.0, 720.0, 580.0, 720.0);
 }

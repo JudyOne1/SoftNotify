@@ -545,3 +545,61 @@ html.overlay-document #root {
     transform: none !important;
   }
 }
+
+/* ══ 跟随主题（danmakuFollowTheme，默认关）══════════════════════
+   关闭时胶囊与角落卡片固定深底白字：弹幕飘在任意桌面内容上，深底才保证可读。
+   开启后改用主题令牌；裸文字弹幕在亮色下换成深色字 + 浅色描边，
+   否则白字压在浅色壁纸上会直接消失。 */
+.dm-follow-theme .danmaku {
+  --dm-outline: rgba(255, 255, 255, 0.92);
+}
+
+.dm-follow-theme .danmaku-nostroke {
+  text-shadow: 0 1px 3px rgba(255, 255, 255, 0.7), 0 0 10px rgba(255, 255, 255, 0.5);
+}
+
+.dm-follow-theme .danmaku-capsule {
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--popover) 88%, transparent);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+  color: var(--foreground);
+}
+
+.dm-follow-theme .danmaku-capsule time {
+  color: var(--muted-foreground);
+}
+
+.dm-follow-theme .danmaku-escalated {
+  background: color-mix(in srgb, var(--popover) 96%, transparent);
+}
+
+.dm-follow-theme .dm-card {
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--popover) 94%, transparent);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  color: var(--foreground);
+}
+
+.dm-follow-theme .dm-card-head {
+  color: var(--muted-foreground);
+}
+
+.dm-follow-theme .dm-card-escalated {
+  background: color-mix(in srgb, var(--popover) 98%, transparent);
+}
+
+.dm-follow-theme .dm-form-card .dm-actions {
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--popover) 94%, transparent);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+.dm-follow-theme .dm-form-card .dm-card-close {
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--foreground);
+}
+
+.dm-follow-theme .dm-form-card .dm-card-close:hover {
+  background: var(--accent);
+}

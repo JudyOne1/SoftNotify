@@ -57,6 +57,7 @@ const baseConfig: Config = {
   zoneStart: 0,
   zoneEnd: 30,
   themeMode: 'dark',
+  danmakuFollowTheme: false,
   audioMode: 'synth',
   audioFileName: '',
   soundPreset: 'classic',
@@ -450,6 +451,8 @@ if (q.get('auto') === '1') {
   }
 }
 if (q.get('mode')) config = { ...config, themeMode: q.get('mode') as Config['themeMode'] }
+/** 预览用：follow=1 打开「弹幕外观跟随主题」，用来在浏览器里验收胶囊/角落卡片的明暗两套 */
+if (q.get('follow') === '1') config = { ...config, danmakuFollowTheme: true }
 if (q.get('fail') === 'displays') config = { ...config, displayMode: 'custom' }
 
 window.notifyAPI = mock as unknown as typeof window.notifyAPI

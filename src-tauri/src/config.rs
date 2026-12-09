@@ -407,6 +407,9 @@ pub struct Config {
     pub zone_end: u32,
     #[serde(default = "default_theme_mode")]
     pub theme_mode: String,
+    /// 弹幕胶囊与角落卡片是否跟随明暗主题；默认关（固定深底白字，飘在任意桌面上都清晰）
+    #[serde(default)]
+    pub danmaku_follow_theme: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settings_window: Option<SettingsWindow>,
     #[serde(default = "default_audio_mode")]
