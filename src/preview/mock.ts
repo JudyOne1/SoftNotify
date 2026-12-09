@@ -451,6 +451,13 @@ if (q.get('auto') === '1') {
   }
 }
 if (q.get('mode')) config = { ...config, themeMode: q.get('mode') as Config['themeMode'] }
+/** 预览默认把主窗口引导标成已看（否则每次打开都自动播，挡住要验收的页面）；?tour=1 时清掉标记让它自动播 */
+try {
+  if (q.get('tour') === '1') window.localStorage.removeItem('softnotify.tour')
+  else window.localStorage.setItem('softnotify.tour', 'done')
+} catch {
+  // 存储被禁用时忽略：只是预览壳
+}
 /** 预览用：follow=1 打开「弹幕外观跟随主题」，用来在浏览器里验收胶囊/角落卡片的明暗两套 */
 if (q.get('follow') === '1') config = { ...config, danmakuFollowTheme: true }
 if (q.get('fail') === 'displays') config = { ...config, displayMode: 'custom' }

@@ -155,7 +155,7 @@ export default function RemindersSection({ todayByItem = {}, limit, reminders, o
           ]}
         />
       )}
-      <div className="mb-3 flex items-center justify-end gap-2.5">
+      <div data-tour="create" className="mb-3 flex items-center justify-end gap-2.5">
         {reminders.length >= limit && (
           <span className="text-note text-muted-foreground">已达上限 {limit} 条</span>
         )}
@@ -169,7 +169,7 @@ export default function RemindersSection({ todayByItem = {}, limit, reminders, o
       </div>
 
       {reminders.length > 0 ? (
-        <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+        <div data-tour="reminders" className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
           {reminders.map((item, index) => (
             <Disclosure key={item.id} open animateOnMount={arrived.has(item.id)}>
               <ReminderRow

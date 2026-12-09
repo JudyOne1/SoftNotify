@@ -73,6 +73,7 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '弹幕浮层', leaf: 'app', keywords: '权限 辅助功能 屏幕' },
   { label: '托盘面板', leaf: 'app', keywords: '托盘 右键 左键 菜单 面板' },
   { label: '新手引导', leaf: 'app', keywords: '引导 教程 欢迎 帮助 重看' },
+  { label: '主界面引导', leaf: 'app', keywords: '新手 教程 教学 聚光灯 高亮 带我认识 怎么用' },
   { label: '使用数据', leaf: 'app', keywords: '统计 历史 导出' },
   { label: '配置备份', leaf: 'app', keywords: '导出 导入 备份 恢复 迁移' },
   { label: '启用提醒', leaf: 'reminders', inEditor: true, keywords: '开关 停用' },

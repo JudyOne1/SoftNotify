@@ -175,7 +175,7 @@ export default function TodaySection({
 
   return (
     <>
-<section className="mb-3 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+<section data-tour="overview" className="mb-3 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
               <div className="flex items-center gap-3 px-4 py-3">
                 <span className={cn('flex size-8 flex-none items-center justify-center rounded-md bg-primary/10', tone.text)}>
                   {pauseActive ? <CirclePause className="size-4.5" /> : <BellRing className="size-4.5" />}

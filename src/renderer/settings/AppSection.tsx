@@ -29,7 +29,8 @@ export default function AppSection({
   appVersion,
   update,
   onCheckUpdate,
-  onOpenReview
+  onOpenReview,
+  onOpenTour
 }: {
   config: Config
   actions: SettingsActions
@@ -37,6 +38,7 @@ export default function AppSection({
   update: UpdateEvent
   onCheckUpdate: () => void
   onOpenReview: (view: 'stats' | 'history') => void
+  onOpenTour: () => void
 }): React.JSX.Element {
   const checking = update.status === 'checking'
   const updateHint = update.status === 'available' && update.version
@@ -183,6 +185,11 @@ export default function AppSection({
         <SettingsRow label="新手引导" hint="重新看一遍弹幕、权限和托盘的说明">
           <Button variant="secondary" size="sm" onClick={() => void window.notifyAPI.openWelcomeTour()}>
             重新查看
+          </Button>
+        </SettingsRow>
+        <SettingsRow label="主界面引导" hint="逐个高亮主窗口里的关键位置，约 30 秒">
+          <Button variant="secondary" size="sm" onClick={onOpenTour}>
+            开始引导
           </Button>
         </SettingsRow>
       </SettingsGroup>

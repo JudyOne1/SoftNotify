@@ -20,6 +20,8 @@ import { useSettingsActions } from './useSettingsActions'
 import { Toast, useToast } from '@/components/toast'
 import { Disclosure } from '@/components/disclosure'
 import { SettingsSearch } from '@/components/settings-search'
+import { ProductTour, type TourCloseReason } from '@/components/product-tour'
+import { MAIN_TOUR_STEPS } from './tour-steps'
 import type { SettingEntry } from '@/lib/settings-index'
 import { Button } from '@/components/ui/button'
 import { statusTone } from '@/lib/status'
@@ -99,6 +101,9 @@ const FOOTER_ICON_BUTTON =
 
 const LEAVES = NAV.flatMap((group) => group.leaves)
 
+/** 主窗口引导看过没有；和侧栏折叠一样是纯界面偏好，放 localStorage 不进用户配置 */
+const TOUR_KEY = 'softnotify.tour'
+
 /** 搜索跳到某一行后，焦点交给行里的第一个控件；纯说明行则让行本身接住 */
 function focusSettingRow(row: HTMLElement): void {
   // 先找真正承载设置值的控件；音量行里还有一个静音按钮，别让焦点落到它上面
@@ -167,6 +172,9 @@ export default function SettingsApp(): React.JSX.Element {
     }
   })
   const [searchFocusSignal, setSearchFocusSignal] = useState(0)
+  /** 主窗口聚光灯引导：首次进入自动播一次，之后可从「应用与数据」重看 */
+  const [tourOpen, setTourOpen] = useState(false)
+  const tourAutoTried = useRef(false)
   /** 本窗口自己发起的写请求数；用于区分 config:changed 是别人改的还是自己改的 */
   const inflight = useRef(0)
 
@@ -177,6 +185,34 @@ export default function SettingsApp(): React.JSX.Element {
       // 隐私模式/存储被禁用时只影响偏好记忆，不影响使用
     }
   }, [sidebarOpen])
+
+  /** 引导里前两步指向侧栏，侧栏收着时搜索框不在，所以开演前先展开并回到概览 */
+  const startTour = useCallback((): void => {
+    setSidebarOpen(true)
+    setLeaf('overview')
+    setTourOpen(true)
+  }, [])
+
+  const closeTour = useCallback((_reason: TourCloseReason): void => {
+    setTourOpen(false)
+    try {
+      window.localStorage.setItem(TOUR_KEY, 'done')
+    } catch {
+      // 存不了就下次再播一次，不影响使用
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!config || tourAutoTried.current) return
+    tourAutoTried.current = true
+    let seen = true
+    try {
+      seen = window.localStorage.getItem(TOUR_KEY) === 'done'
+    } catch {
+      seen = true
+    }
+    if (!seen) startTour()
+  }, [config, startTour])
 
   const groupLabel = NAV.find((item) => item.leaves.some((child) => child.key === leaf))?.label
 
@@ -560,6 +596,7 @@ export default function SettingsApp(): React.JSX.Element {
             update={update}
             onCheckUpdate={() => void checkUpdate()}
             onOpenReview={(view) => setLeaf(view)}
+            onOpenTour={startTour}
           />
         )
     }
@@ -628,7 +665,7 @@ export default function SettingsApp(): React.JSX.Element {
         </AnimatedSidebarHeader>
 
         <AnimatedSidebarContent>
-          <nav id="settings-sidebar-nav" aria-label="主导航">
+          <nav id="settings-sidebar-nav" data-tour="nav" aria-label="主导航">
             <AnimatedSidebarMenu>
               {NAV.map((item) => {
                 const Icon = item.icon
@@ -816,6 +853,16 @@ export default function SettingsApp(): React.JSX.Element {
           />
         )}
       </div>
+
+      <ProductTour
+        open={tourOpen}
+        steps={MAIN_TOUR_STEPS}
+        onClose={closeTour}
+        onStepChange={(index) => {
+          const next = MAIN_TOUR_STEPS[index]?.leaf
+          if (next) setLeaf(next)
+        }}
+      />
 
       <Toast toast={toast} onDismiss={dismiss} />
     </div>
