@@ -12,8 +12,18 @@ use crate::config::Config;
 use crate::pomodoro::Phase;
 use crate::state::AppState;
 
-const TRAY_ICON: &[u8] = include_bytes!("../resources/tray.png");
-const TRAY_ICON_PAUSED: &[u8] = include_bytes!("../resources/tray-paused.png");
+/* 菜单栏图标：白铃 + 深色描边，右上角用颜色表状态——绿=正常运行，红=暂停。
+   不用模板图：模板图能自动反色，但不允许有颜色，状态点就没了；
+   也不按系统外观切黑白：macOS 会按壁纸给菜单栏上色，系统外观与实际栏底色可以不一致
+   （浅色模式下深色壁纸的菜单栏是深色的），照着 appearance 选黑铃会直接看不见。
+   白填充 + 深描边在浅、中、深三种栏底色上都成立，一对图走全平台。 */
+const TRAY_RUN: &[u8] = include_bytes!("../resources/tray-run.png");
+const TRAY_PAUSE: &[u8] = include_bytes!("../resources/tray-pause.png");
+
+fn tray_icon_bytes(paused: bool) -> &'static [u8] {
+    if paused { TRAY_PAUSE } else { TRAY_RUN }
+}
+
 const PANEL_WIDTH: f64 = 360.0;
 const PANEL_HEIGHT: f64 = 460.0;
 
@@ -155,7 +165,7 @@ fn build_menu(
 
 pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     create_panel(app)?;
-    let icon = Image::from_bytes(TRAY_ICON).expect("bad tray icon");
+    let icon = Image::from_bytes(TRAY_RUN).expect("bad tray icon");
     let state: State<AppState> = app.state();
     let cfg = state.store.lock().unwrap().config.clone();
     TrayIconBuilder::with_id("main")
@@ -533,11 +543,7 @@ pub fn refresh_tray(app: &AppHandle) {
         || cfg
             .paused_until
             .is_some_and(|until| until > chrono::Local::now().timestamp_millis());
-    let icon_bytes = if pause_active {
-        TRAY_ICON_PAUSED
-    } else {
-        TRAY_ICON
-    };
+    let icon_bytes = tray_icon_bytes(pause_active);
     if let Ok(icon) = Image::from_bytes(icon_bytes) {
         let _ = tray.set_icon(Some(icon));
     }

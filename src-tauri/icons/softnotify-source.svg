@@ -1,7 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect x="24" y="24" width="464" height="464" rx="112" fill="#121722"/>
-  <path d="M168 318v-82c0-55 36-101 88-101s88 46 88 101v82l34 39c10 12 2 31-14 31H148c-16 0-24-19-14-31l34-39Z" fill="#F4F7FF"/>
-  <path d="M217 405c8 22 22 33 39 33s31-11 39-33h-78Z" fill="#5B8CFF"/>
-  <circle cx="361" cy="151" r="46" fill="#63DFC3"/>
-  <circle cx="361" cy="151" r="17" fill="#121722"/>
+  <!-- 母版：这里的形状即最终图标，渲染成 1024 PNG 后跑 `npm run tauri icon` 生成全套尺寸 -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#212B3D"/>
+      <stop offset="1" stop-color="#0E131C"/>
+    </linearGradient>
+  </defs>
+  <rect x="32" y="32" width="448" height="448" rx="104" fill="url(#bg)"/>
+  <!-- 铃 + 点作为一组上移左移，视觉重心落在画布中心 -->
+  <g transform="translate(-11,-14)">
+    <path d="M170 322v-84c0-53 38-96 86-96s86 43 86 96v84l33 38c11 13 2 34-16 34H153c-18 0-27-21-16-34l33-38Z" fill="#F3F6FD"/>
+    <path d="M219 404c8 21 21 32 37 32s29-11 37-32h-74Z" fill="#5B8CFF"/>
+    <circle cx="350" cy="152" r="46" fill="#111823"/>
+    <circle cx="350" cy="152" r="35" fill="#63DFC3"/>
+  </g>
 </svg>
