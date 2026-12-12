@@ -33,7 +33,7 @@ export default function QuietSection({
       </SettingsGroup>
 
       <SettingsGroup icon={<BellOff />} title="自动静默" hint="检测到这些使用场景时暂时不打扰你">
-        <SettingsRow label="会议进行中" hint="摄像头或麦克风被占用时自动静默，仅 Windows">
+        <SettingsRow label="会议进行中" hint="有应用在占用麦克风时自动静默（不录音，只读设备占用状态）">
           <SettingsSwitch checked={config.meetingDetect} onCheckedChange={(v) => void actions.patch({ meetingDetect: v })} />
         </SettingsRow>
         <SettingsRow label="全屏应用" hint="观看视频、演示或游戏时自动静默">

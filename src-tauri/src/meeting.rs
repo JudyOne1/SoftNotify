@@ -2,10 +2,16 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager};
 
 /**
- * 会议状态：手动开关（托盘）+ 摄像头/麦克风占用自动检测（仅 Windows）。
- * 检测原理：轮询 CapabilityAccessManager ConsentStore 注册表，任一应用
- * LastUsedTimeStart > LastUsedTimeStop 即占用中（无需管理员）。
- * 检测失败（键不存在/新系统迁移存储）静默视为不在会议。
+ * 会议状态：手动开关（托盘）+ 摄像头/麦克风占用自动检测。
+ *
+ * - Windows：轮询 CapabilityAccessManager ConsentStore 注册表，任一应用
+ *   LastUsedTimeStart > LastUsedTimeStop 即占用中（无需管理员）。
+ * - macOS：读 CoreAudio 的输入设备表，任一输入设备 DeviceIsRunningSomewhere
+ *   就说明有进程正在采音。只读设备状态，不录音、也不要麦克风权限 ——
+ *   和听觉健康读输出设备是同一路信号。摄像头的占用状态 macOS 没有公开 API，
+ *   但开会一定用麦，所以只认麦克风就够。
+ *
+ * 检测失败（键不存在/新系统迁移存储/取属性报错）静默视为不在会议。
  */
 static MANUAL: AtomicBool = AtomicBool::new(false);
 static AUTO: AtomicBool = AtomicBool::new(false);
@@ -85,8 +91,25 @@ fn probe_in_use() -> bool {
     })
 }
 
-/// 注册表读法只有 Windows 有；不给个同签名的替身，macOS 上每 15 秒就会白起一个失败的 reg 进程
-#[cfg(not(windows))]
+/**
+ * macOS：任一输入设备「正在被某个进程使用」= 有应用在采音（通话/录音/会议）。
+ * 只查输入设备，输出设备播歌时也是 running，混进来会一直误判成会议。
+ */
+#[cfg(target_os = "macos")]
+fn probe_in_use() -> bool {
+    use coreaudio::{AudioObject, Scope, System, DEVICE_IS_RUNNING_SOMEWHERE};
+
+    let system = AudioObject::<System>::default();
+    let Ok(devices) = system.devices_with_scope(Scope::Input) else {
+        return false;
+    };
+    devices
+        .iter()
+        .any(|device| device.get_property(DEVICE_IS_RUNNING_SOMEWHERE).unwrap_or(false))
+}
+
+/// 其余平台没有等价的只读信号；不留同签名替身的话，每 15 秒会白起一个失败的 reg 进程
+#[cfg(not(any(windows, target_os = "macos")))]
 fn probe_in_use() -> bool {
     false
 }
@@ -127,5 +150,13 @@ mod tests {
     fn detects_idle() {
         let out = "HKEY_CURRENT_USER\\...\\AppA\n    LastUsedTimeStart    REG_QWORD    0x1000\n    LastUsedTimeStop    REG_QWORD    0x1d00\n";
         assert!(!parse_in_use(out));
+    }
+
+    /** 手动诊断：开会时跑一次，应该打印 in_use=true */
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore = "需要真实输入设备，手动诊断用"]
+    fn macos_input_probe_smoke() {
+        println!("meeting probe in_use={}", super::probe_in_use());
     }
 }
