@@ -267,10 +267,24 @@ export function SelectContent({ className, children }: { className?: string; chi
   // 但"焦点跑到触发器上"不算走开：再点一次触发器时，浏览器会先把焦点从列表项
   // 移走，那一刻如果就把它收起，随后的 click 读到的还是"已关闭"，会立刻再展开，
   // 一次点击翻两次状态，看上去就是点不动。
+  //
+  // WebKit 上还有另一半：Safari 点按钮不把焦点给按钮，焦点会掉到 body，
+  // relatedTarget 既不是触发器也拿不到，于是 mousedown 时先收起、click 再展开，
+  // 表现同样是"点第二下收不回来"。所以指针按下期间一律不靠 focusout 收面板：
+  // 点触发器由 click 自己翻、点选项由 select() 收、点外面有全局 pointerdown，
+  // focusout 只负责键盘 Tab 走开这一种。
   useEffect(() => {
     if (!ctx.open) return
     const node = rootRef.current
+    let pointerDown = false
+    const onPointerDown = (): void => {
+      pointerDown = true
+    }
+    const onPointerUp = (): void => {
+      pointerDown = false
+    }
     const onBlur = (event: FocusEvent): void => {
+      if (pointerDown) return
       const to = event.relatedTarget
       // 再点触发器的那一下由 click 自己负责，这里不能抢
       if (to instanceof HTMLElement && to.id === ctx.triggerId) return
@@ -279,8 +293,16 @@ export function SelectContent({ className, children }: { className?: string; chi
       if (to === node || node?.contains(to)) return
       ctx.setOpen(false)
     }
+    window.addEventListener('pointerdown', onPointerDown, true)
+    window.addEventListener('pointerup', onPointerUp, true)
+    window.addEventListener('pointercancel', onPointerUp, true)
     node?.addEventListener('focusout', onBlur)
-    return () => node?.removeEventListener('focusout', onBlur)
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true)
+      window.removeEventListener('pointerup', onPointerUp, true)
+      window.removeEventListener('pointercancel', onPointerUp, true)
+      node?.removeEventListener('focusout', onBlur)
+    }
   }, [ctx.open, ctx])
 
   return (
