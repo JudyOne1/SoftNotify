@@ -92,12 +92,14 @@ export default function HistorySection({ onOpenSource }: {
             <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索提醒内容或名称" aria-label="搜索历史记录" className="h-9 pl-8" />
           </label>
           <div className="flex flex-wrap items-center gap-2">
+            {/* 与同一行的搜索框、结果下拉同高同面：都是 h-9 的扁平控件，
+                这里不要 h-8/带描边的紧凑版，否则筛选条里三种控件三种密度 */}
             <DateRangePicker
               value={range}
               onChange={setRange}
               label="历史时间范围"
               placeholder="全部时间"
-              className="h-9 max-w-full"
+              className="h-9 max-w-full border-0 text-sm shadow-[var(--neu-raised-sm)]"
             />
             <Select value={resultFilter} onValueChange={(value) => setResultFilter(value as ResultFilter)}>
               <SelectTrigger className="h-9 w-32" aria-label="历史处理结果"><SelectValue /></SelectTrigger>
