@@ -10,6 +10,7 @@
   --ease-standard: var(--ease-signature);
   --surface: var(--card);
   --shadow-resting: var(--neu-raised-sm);
+  position: relative;
   display: inline-flex;
   min-width: 0;
   max-width: 100%;
@@ -19,13 +20,28 @@
   background: var(--surface-muted);
 }
 /* The track owns the stacking context so the gliding highlight passes under every label, not over earlier ones. */
-.track { --fade-start: 0px; --fade-end: 0px; isolation: isolate; display: flex; min-width: 0; gap: 2px; overflow-x: auto; overscroll-behavior-x: contain; padding: 3px; border-radius: inherit; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent); }
+.track { isolation: isolate; display: flex; min-width: 0; gap: 2px; overflow-x: auto; overscroll-behavior-x: contain; padding: 3px; border-radius: inherit; scrollbar-width: none; }
 .track::-webkit-scrollbar { display: none; }
-.track[data-fade-start] { --fade-start: 20px; }
-.track[data-fade-end] { --fade-end: 20px; }
+/* 两端的渐隐不用 mask：mask 会把整条轨道推进一个合成层，WebKit 里文字随即失去
+   次像素抗锯齿，看着发虚（越长越明显）。改成盖在轨道上的两块渐变遮罩，
+   颜色就是轨道自己的底色 —— 视觉一样，字还是原来那层字。 */
+.fade {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 20px;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+.fade-start { left: 1px; background: linear-gradient(to right, var(--surface-muted), transparent); }
+.fade-end { right: 1px; background: linear-gradient(to left, var(--surface-muted), transparent); }
+.root:has(> .track[data-fade-start]) > .fade-start,
+.root:has(> .track[data-fade-end]) > .fade-end { opacity: 1; }
 /* 稠密表单：选项换行而不是横向滚走 */
 .root[data-wrap] { display: flex; width: 100%; }
-.root[data-wrap] .track { flex: 1; flex-wrap: wrap; overflow-x: visible; -webkit-mask-image: none; mask-image: none; }
+.root[data-wrap] .track { flex: 1; flex-wrap: wrap; overflow-x: visible; }
 /* Items never scale or change weight; only the highlight travels and the label color follows it. */
 /* 12px 内边距是 uiarc 演示的密度；这里按项目的紧凑设置行收到 8px，
    待办编辑里的 6 个提前提醒选项才不需要横向滚动 */

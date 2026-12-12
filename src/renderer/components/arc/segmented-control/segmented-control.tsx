@@ -65,6 +65,10 @@ export default function SegmentedControl({ options, value, onValueChange, label,
   };
 
   return <div className={`${styles.root} ${className ?? ""}`} role="group" aria-label={label} data-wrap={wrap || undefined}>
+    {/* 滚动到头时两端各淡出一截：用两块盖在轨道上的渐变，而不是给轨道加 mask
+        （mask 会让 WebKit 把整条轨道的文字栅格化到合成层里，字会发虚） */}
+    <span className={`${styles.fade} ${styles["fade-start"]}`} aria-hidden="true" />
+    <span className={`${styles.fade} ${styles["fade-end"]}`} aria-hidden="true" />
     <LayoutGroup id={id}><motion.div ref={track} layoutScroll className={styles.track}>
       {options.map((option, index) => <button key={option.value} id={`${id}-${option.value}`} className={styles.button} type="button" data-value={option.value} aria-pressed={value === option.value} tabIndex={index === selectedIndex ? 0 : -1} onClick={() => onValueChange(option.value)} onKeyDown={onKeyDown} onPointerEnter={onOptionIntent ? () => onOptionIntent(option.value) : undefined} onFocus={onOptionIntent ? () => onOptionIntent(option.value) : undefined}>
         {value === option.value && <motion.span className={styles.selection} layoutId="selection" layoutDependency={value} transition={reduced ? { duration: 0 } : motionTokens.spring.morph} aria-hidden="true" />}

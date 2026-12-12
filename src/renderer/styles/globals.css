@@ -447,16 +447,18 @@ body.native-material .content-ambient {
   border-bottom-right-radius: 0;
 }
 
+/* 入场只做位移 + 透明度，不用 filter: blur()。
+   WebKit 里长列表（提示音色这种 16 项的）排在后面的项会卡在动画起始态：
+   文字一直是 3px 模糊，每一行上还留一条品红色的合成层残影。
+   Chrome 上正常，所以只有 WKWebView 看得到。 */
 @keyframes sel-item-in {
   from {
     opacity: 0;
     transform: translateY(-6px);
-    filter: blur(3px);
   }
   to {
     opacity: 1;
     transform: none;
-    filter: blur(0);
   }
 }
 
@@ -464,12 +466,10 @@ body.native-material .content-ambient {
   from {
     opacity: 1;
     transform: none;
-    filter: blur(0);
   }
   to {
     opacity: 0;
     transform: translateY(-6px);
-    filter: blur(3px);
   }
 }
 
