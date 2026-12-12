@@ -9,7 +9,7 @@ on:
       tag:
         description: Existing release tag to build and upload
         required: true
-        default: v0.8.0
+        default: v0.8.1
 
 permissions:
   contents: write
@@ -65,12 +65,19 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      # Release 页面的正文直接取 CHANGELOG 里这一版的那一节，不再维护第二份文案
+      - name: Read release notes from CHANGELOG
+        id: notes
+        shell: bash
+        run: node scripts/release-notes.mjs "${{ inputs.tag || github.ref_name }}" >> "$GITHUB_OUTPUT"
+
       - name: Build and upload bundles
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ inputs.tag || github.ref_name }}
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
           retryAttempts: 2
