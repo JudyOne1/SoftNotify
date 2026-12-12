@@ -46,6 +46,7 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '提醒间隔', leaf: 'sound', keywords: '耳机 提醒间隔 多久' },
   { label: '免打扰时也提醒', leaf: 'sound', keywords: '免打扰 会议 全屏 安静时段' },
   { label: '当前识别', leaf: 'sound', keywords: '耳机 扬声器 输出设备 检测' },
+  { label: '设备识别', leaf: 'sound', keywords: '耳机 扬声器 认出 识别错 手动指定 输出设备' },
   { label: '启用安静时段', leaf: 'quiet', keywords: '夜间 免打扰 安静时段' },
   { label: '时段范围', leaf: 'quiet', keywords: '夜间 免打扰 跨零点' },
   { label: '会议进行中', leaf: 'quiet', keywords: '会议 摄像头 麦克风' },

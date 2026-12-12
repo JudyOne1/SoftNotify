@@ -18,7 +18,12 @@ const MAX_TICK_SECS: u64 = 2 * 60;
 pub struct HearingStatus {
     pub supported: bool,
     pub device_name: Option<String>,
+    /// 最终判断（已叠加用户对这台设备的纠正）
     pub headphones: bool,
+    /// 自动判断的结果（未叠加纠正）；界面用它解释「为什么算耳机」
+    pub auto_headphones: bool,
+    /// 用户对这台设备的指定：auto / headphones / speakers
+    pub override_kind: String,
     pub playing: bool,
     pub accumulated_seconds: u64,
     pub interval_minutes: u32,
@@ -170,7 +175,25 @@ pub fn start(app: AppHandle) {
                 let cfg = state.store.lock().unwrap().config.clone();
                 cfg
             };
-            let probe = platform::probe();
+            let mut probe = platform::probe();
+            // 自动判断只认设备名与连接方式，认错的时候由用户逐台纠正；
+            // 纠正表挂在设备名上，换回别的设备自然回到自动判断。
+            let override_kind = probe
+                .device_name
+                .as_ref()
+                .and_then(|name| {
+                    cfg.headphone_devices
+                        .iter()
+                        .find(|device| &device.name == name)
+                        .map(|device| device.kind.clone())
+                })
+                .unwrap_or_else(|| "auto".into());
+            let auto_headphones = probe.headphones;
+            match override_kind.as_str() {
+                "headphones" => probe.headphones = true,
+                "speakers" => probe.headphones = false,
+                _ => {}
+            }
             if cfg.headphone_reminder {
                 tracker.tick(
                     elapsed,
@@ -195,6 +218,8 @@ pub fn start(app: AppHandle) {
                 supported: probe.supported,
                 device_name: probe.device_name,
                 headphones: probe.headphones,
+                auto_headphones,
+                override_kind,
                 playing: probe.playing,
                 accumulated_seconds: tracker.accumulated,
                 interval_minutes: cfg.headphone_interval_minutes,

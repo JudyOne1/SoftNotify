@@ -176,7 +176,7 @@ export interface Config {
   quietStart: string
   /** 安静时段结束 HH:MM */
   quietEnd: string
-  /** 检测到摄像头/麦克风使用时自动免打扰（仅 Windows） */
+  /** 检测到麦克风被占用时自动免打扰（Windows 读设备占用，macOS 读输入设备采音状态） */
   meetingDetect: boolean
   /** 前台应用全屏（观影/游戏）时自动免打扰 */
   fullscreenDetect: boolean
@@ -186,6 +186,8 @@ export interface Config {
   headphoneIntervalMinutes: number
   /** 安静时段/会议/专注/全屏时也提醒（默认关闭，跟随免打扰） */
   headphoneIgnoreDnd: boolean
+  /** 设备识别表：见过的输出设备 + 用户对「这台算不算耳机」的纠正 */
+  headphoneDevices: HeadphoneDevice[]
   /** 番茄钟：休息结束后自动开始下一轮专注 */
   pomodoroAutoLoop: boolean
   /** 休眠错过提醒的策略：补发 / 丢弃 */
@@ -307,13 +309,27 @@ export interface AudioChoiceResult {
   reason?: 'size' | 'ext' | 'io'
 }
 
+/** 一台「见过」的输出设备 */
+export interface HeadphoneDevice {
+  /** 设备名（系统 friendly name）；同名视为同一台 */
+  name: string
+  /** 用户对这台设备的判断：auto = 跟随自动识别 */
+  kind: 'auto' | 'headphones' | 'speakers'
+  /** 最近一次见到的时刻（Unix 毫秒），列表按它倒序 */
+  seenAt: number
+}
+
 /** 听觉健康探测器当前快照（设置页诊断用） */
 export interface HeadphoneStatus {
   /** 当前平台是否支持探测（仅 Windows / macOS） */
   supported: boolean
   deviceName: string | null
-  /** 当前默认输出是否被识别为耳机 */
+  /** 最终判断：已叠加用户对这台设备的纠正 */
   headphones: boolean
+  /** 自动识别结果（未叠加纠正），用来解释「为什么算耳机」 */
+  autoHeadphones: boolean
+  /** 用户对当前设备的指定：auto / headphones / speakers */
+  overrideKind: 'auto' | 'headphones' | 'speakers'
   /** 设备是否正在播放音频 */
   playing: boolean
   /** 当前累计的耳机播放秒数 */

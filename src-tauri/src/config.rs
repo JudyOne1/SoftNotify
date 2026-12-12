@@ -311,6 +311,24 @@ pub struct SettingsWindow {
     pub height: u32,
 }
 
+/// 一台见过的输出设备。
+#[derive(Serialize, Deserialize, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct HeadphoneDevice {
+    /// 设备名（系统报的 friendly name）；同名视为同一台，够用且不怕驱动换 id
+    pub name: String,
+    /// auto / headphones / speakers：用户可以把自动判断改掉
+    #[serde(default = "default_device_kind")]
+    pub kind: String,
+    /// 最近一次见到的时刻（Unix 毫秒），列表按它倒序，常用的排前面
+    #[serde(default)]
+    pub seen_at: i64,
+}
+
+fn default_device_kind() -> String {
+    "auto".into()
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Config {
@@ -358,6 +376,7 @@ pub struct Config {
     pub quiet_start: String,
     #[serde(default = "default_quiet_end")]
     pub quiet_end: String,
+    /// 检测到麦克风被占用时自动免打扰（Windows 读设备占用，macOS 读输入设备采音状态）
     #[serde(default)]
     pub meeting_detect: bool,
     #[serde(default = "default_true")]
@@ -371,6 +390,11 @@ pub struct Config {
     /// 安静时段/会议/专注/全屏时也提醒（默认关闭，跟随免打扰）
     #[serde(default)]
     pub headphone_ignore_dnd: bool,
+    /// 设备识别表：见过的输出设备 + 用户对「这台算不算耳机」的纠正。
+    /// 系统只告诉我们「当前默认输出是哪台」，所以这里不做监听目标选择器，
+    /// 只让用户逐台纠正自动判断——判断错的那台插上就会出现在这里。
+    #[serde(default)]
+    pub headphone_devices: Vec<HeadphoneDevice>,
     #[serde(default)]
     pub pomodoro_auto_loop: bool,
     #[serde(default = "default_missed_policy")]
@@ -643,6 +667,20 @@ impl Config {
         self.speed_seconds = self.speed_seconds.clamp(3.0, 30.0);
         self.volume = self.volume.clamp(0.0, 1.0);
         self.headphone_interval_minutes = self.headphone_interval_minutes.clamp(10, 180);
+        // 设备识别表：清掉空名与非法取值，同名只留最近见到的那条，最多记 12 台
+        self.headphone_devices
+            .retain(|device| !device.name.trim().is_empty());
+        for device in &mut self.headphone_devices {
+            device.name = device.name.trim().chars().take(120).collect();
+            if !["auto", "headphones", "speakers"].contains(&device.kind.as_str()) {
+                device.kind = default_device_kind();
+            }
+        }
+        self.headphone_devices.sort_by(|a, b| b.seen_at.cmp(&a.seen_at));
+        let mut seen_names = std::collections::HashSet::new();
+        self.headphone_devices
+            .retain(|device| seen_names.insert(device.name.clone()));
+        self.headphone_devices.truncate(12);
         if self
             .paused_until
             .is_some_and(|until| until <= chrono::Local::now().timestamp_millis())
@@ -1043,6 +1081,32 @@ mod tests {
         assert_eq!(todo.priority, None, "P7 不在 P0/P1/P2 里，不认");
         assert!(!todo.id.is_empty());
         assert!(todo.created_at > 0, "创建时间补上，排序要用");
+    }
+
+    /** 设备识别表：空名丢掉、同名留最近那条、非法取值回落 auto */
+    #[test]
+    fn headphone_devices_are_cleaned() {
+        let now = chrono::Local::now().timestamp_millis();
+        let mut config: Config = serde_json::from_value(serde_json::json!({
+            "headphoneDevices": [
+                { "name": "  小尾巴  ", "kind": "headphones", "seenAt": now },
+                { "name": "小尾巴", "kind": "speakers", "seenAt": now - 1000 },
+                { "name": "   ", "kind": "headphones" },
+                { "name": "显示器音箱", "kind": "nonsense", "seenAt": 0 }
+            ]
+        }))
+        .unwrap();
+        config.normalize();
+        assert_eq!(config.headphone_devices.len(), 2, "空名与重名都该收掉");
+        assert_eq!(config.headphone_devices[0].name, "小尾巴");
+        assert_eq!(
+            config.headphone_devices[0].kind, "headphones",
+            "同名保留最近见到的那条"
+        );
+        assert!(config
+            .headphone_devices
+            .iter()
+            .any(|d| d.name == "显示器音箱" && d.kind == "auto"));
     }
 
     /** 勾掉的待办：默认只留当天，开了保留开关才留 30 天 */

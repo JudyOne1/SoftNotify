@@ -41,6 +41,10 @@ const baseConfig: Config = {
   headphoneReminder: true,
   headphoneIntervalMinutes: 60,
   headphoneIgnoreDnd: false,
+  headphoneDevices: [
+    { name: 'AirPods Pro', kind: 'auto' as const, seenAt: Date.now() },
+    { name: 'TANCHJIM-ZERO ULTIMA DSP', kind: 'headphones' as const, seenAt: Date.now() - 86_400_000 }
+  ],
   pomodoroAutoLoop: false,
   missedPolicy: 'skip',
   theme: 'default',
@@ -347,6 +351,8 @@ const mock = {
     supported: q.get('fail') !== 'headphone',
     deviceName: 'AirPods Pro',
     headphones: true,
+    autoHeadphones: true,
+    overrideKind: 'auto',
     playing: true,
     accumulatedSeconds: 23 * 60,
     intervalMinutes: config.headphoneIntervalMinutes,
