@@ -1,9 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <!-- 菜单栏字形（暂停）：同一套形状，右上角换成红点 -->
-  <g transform="translate(32 32) scale(0.86) translate(-32 -32)">
-    <path d="M18 36V26.5C18 17.5 24.5 11 32 11s14 6.5 14 15.5V36l5 6.5H13L18 36Z" fill="#FFFFFF" stroke="#1A1A1C" stroke-width="3.2" stroke-linejoin="round"/>
-    <path d="M25 46c1 5.5 4 8 7 8s6-2.5 7-8H25Z" fill="#FFFFFF" stroke="#1A1A1C" stroke-width="3.2" stroke-linejoin="round"/>
-    <circle cx="52" cy="17" r="8.5" fill="#FFFFFF" stroke="#1A1A1C" stroke-width="3.2"/>
-    <circle cx="52" cy="17" r="6" fill="#E03E3E"/>
+  <g transform="translate(32 32) scale(1.14) translate(-32 -32)">
+    <mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <rect x="0" y="0" width="64" height="64" fill="#FFFFFF"/>
+      <circle cx="52" cy="15" r="8.4" fill="#000000"/>
+    </mask>
+    <g mask="url(#gap)" fill="#FFFFFF">
+      <path d="M18 36V26.5C18 17.5 24.5 11 32 11s14 6.5 14 15.5V36l5 6.5H13L18 36Z"/>
+      <path d="M26 43c1 7.5 4 10.5 6 10.5s5-3 6-10.5H26Z"/>
+    </g>
+    <circle cx="52" cy="15" r="6.2" fill="#E03E3E"/>
   </g>
 </svg>

@@ -12,11 +12,12 @@ use crate::config::Config;
 use crate::pomodoro::Phase;
 use crate::state::AppState;
 
-/* 菜单栏图标：白铃 + 深色描边，右上角用颜色表状态——绿=正常运行，红=暂停。
+/* 菜单栏图标：纯白剪影，右上角用颜色表状态——绿=正常运行，红=暂停。
    不用模板图：模板图能自动反色，但不允许有颜色，状态点就没了；
    也不按系统外观切黑白：macOS 会按壁纸给菜单栏上色，系统外观与实际栏底色可以不一致
    （浅色模式下深色壁纸的菜单栏是深色的），照着 appearance 选黑铃会直接看不见。
-   白填充 + 深描边在浅、中、深三种栏底色上都成立，一对图走全平台。 */
+   所以用的是纯白剪影（和系统图标一致）+ 右上角色点，点周围挖一圈透明缝做分离。
+   代价是浅色菜单栏下对比度偏低，先按深色栏优先。 */
 const TRAY_RUN: &[u8] = include_bytes!("../resources/tray-run.png");
 const TRAY_PAUSE: &[u8] = include_bytes!("../resources/tray-pause.png");
 
