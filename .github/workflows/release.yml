@@ -77,6 +77,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ inputs.tag || github.ref_name }}
+          # 新建 Release 时 releaseName 是必填；没有它 action 会直接报
+          # 「"releaseName" not set but required to create release」并让整个 job 失败
+          releaseName: SoftNotify ${{ inputs.tag || github.ref_name }}
           releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
