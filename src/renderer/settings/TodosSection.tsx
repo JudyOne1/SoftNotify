@@ -1,10 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Bell, BellOff, CheckCircle2, ChevronRight, Clock3, ListChecks, Pencil } from 'lucide-react'
+import { Bell, BellOff, CheckCircle2, ChevronRight, Clock3, ListChecks, Minus, Pencil, Plus } from 'lucide-react'
 import type { TodoItem, VoiceClipChoice } from '@shared/types'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Disclosure } from '@/components/disclosure'
 import { PageMenu } from '@/components/page-menu'
-import { DragStepper } from '@/components/drag-stepper'
 import { EditorRow, EditorSection, EditorSheet, Field } from '@/components/editor-sheet'
 import { DatePicker } from '@/components/date-picker'
 import { TimeField } from '@/components/time-picker'
@@ -81,11 +80,14 @@ type TodoCreate = 'blank' | 'hour' | 'tomorrow'
 /** 勾选动效约 0.6 秒；等它播完再把行移进已完成区 */
 const COMPLETION_MS = 620
 
-/** 和提醒/日程共用一套「新建 + 模板」入口，模板按待办的时间语义来 */
+/** 和提醒/日程共用一套「新建 + 模板」入口，模板按待办的时间语义来。
+    预设只回答「几点」，名字与提前量留默认值。第三条原先是「明天上午 9:00」：
+    9 点对没有固定作息的人等于凭空冒出来的，还和「一小时后」抢同一类需求，
+    改成「明天这个时间」——同一时刻顺延一天，才是「明天再提醒我一次」。 */
 const CREATE_OPTIONS: Array<CreateMenuOption<TodoCreate>> = [
   { value: 'blank', label: '空白待办', hint: '落在下一个整点，提前 15 分钟提醒' },
   { value: 'hour', label: '一小时后', hint: '现在 +1 小时，提前 15 分钟提醒' },
-  { value: 'tomorrow', label: '明天上午 9:00', hint: '明天 09:00，提前 15 分钟提醒' }
+  { value: 'tomorrow', label: '明天这个时间', hint: '现在 +24 小时，提前 15 分钟提醒' }
 ]
 
 interface Props {
@@ -349,9 +351,9 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
     if (preset === 'hour') {
       dueAt = Date.now() + 60 * 60_000
     } else if (preset === 'tomorrow') {
+      // 本地日期 +1 而不是 +24h：夏令时切换那天 +24h 会把 9:00 变成 10:00
       const tomorrow = new Date()
       tomorrow.setDate(tomorrow.getDate() + 1)
-      tomorrow.setHours(9, 0, 0, 0)
       dueAt = tomorrow.getTime()
     } else {
       // 空白待办默认落在「下一个整点」，填名字就能用，不用先挑时间
@@ -457,11 +459,10 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
               </div>
             ) : null}
 
+            {/* 已完成永远接在「活跃列表」或「都清空了」那块下面，所以恒留 3 个单位；
+                之前只在 active 非空时才留，两个待办都勾掉后两块会贴在一起 */}
             {completed.length > 0 && (
-              <div className={cn(
-                'overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]',
-                active.length > 0 && 'mt-3'
-              )}>
+              <div className="mt-3 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
                 <button
                   type="button"
                   aria-expanded={showCompleted}
@@ -584,6 +585,71 @@ function TodoRow({ item, now, divided, onToggleDone, onEdit, completing = false,
   )
 }
 
+/**
+ * 自定义提前量：一个能直接敲的数字 + 一对 ±5。
+ * 原来用的是按住 260ms 才变滑轨的步进器——手势藏在时间里，扫一下和点一下
+ * 走的是两套逻辑，改次数还行，改 0–1440 分钟这种跨度就纯靠运气了。
+ * 这里换回最熟的那套：想输就输，想微调就按，不猜手势。
+ */
+function LeadMinutesInput({ value, onChange }: {
+  value: number
+  onChange: (next: number) => void
+}): React.JSX.Element {
+  const [draft, setDraft] = useState(String(value))
+  // 外部改动（换条目、套用模板）要把草稿跟上
+  useEffect(() => {
+    setDraft(String(value))
+  }, [value])
+
+  const commit = (raw: string): void => {
+    const parsed = Math.round(Number(raw))
+    const next = Number.isFinite(parsed) ? Math.min(1440, Math.max(0, parsed)) : value
+    setDraft(String(next))
+    if (next !== value) onChange(next)
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <Button
+        variant="secondary"
+        size="icon"
+        aria-label="提前时间减少 5 分钟"
+        disabled={value <= 0}
+        onClick={() => commit(String(value - 5))}
+      >
+        <Minus />
+      </Button>
+      <div className="relative">
+        <Input
+          value={draft}
+          inputMode="numeric"
+          maxLength={4}
+          aria-label="提前多少分钟"
+          className="w-24 pr-10 text-center tabular-nums"
+          onChange={(event) => setDraft(event.target.value.replace(/\D/g, ''))}
+          onBlur={() => commit(draft)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              commit(draft)
+              event.currentTarget.blur()
+            }
+          }}
+        />
+        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground">分钟</span>
+      </div>
+      <Button
+        variant="secondary"
+        size="icon"
+        aria-label="提前时间增加 5 分钟"
+        disabled={value >= 1440}
+        onClick={() => commit(String(value + 5))}
+      >
+        <Plus />
+      </Button>
+    </div>
+  )
+}
+
 function TodoEditor({ item, onChange, onClose, onDelete }: {
   item: TodoItem
   onChange: (patch: Partial<TodoItem>) => void
@@ -661,14 +727,10 @@ function TodoEditor({ item, onChange, onClose, onDelete }: {
           />
         </EditorRow>
         {customLead && (
-          <Field label="提前多少分钟" hint="0 到 1440 分钟，按住 −/＋ 横扫可快速改">
-            <DragStepper
-              label="提前分钟"
-              allowEmpty={false}
+          <Field label="提前多少分钟" hint="0 到 1440 分钟，可以直接输入，也可以按 ±5 调">
+            <LeadMinutesInput
               value={item.leadMinutes}
-              min={0}
-              max={1440}
-              onChange={(value) => onChange({ leadMinutes: value ?? 0, notified: false })}
+              onChange={(value) => onChange({ leadMinutes: value, notified: false })}
             />
           </Field>
         )}

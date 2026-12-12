@@ -8,15 +8,17 @@ import { Button } from '@/components/ui/button'
  * 给「只有一两条、摊在列表下面反而跟列表抢位置」的项用。
  * 行仍用 SettingsRow —— 设置搜索的索引是从它的 label 抽的，换成别的控件这条就搜不到了。
  */
-function PageMenu({ label, children, icon: Icon = Settings }: {
+function PageMenu({ label, children, icon: Icon = Settings, className }: {
   label: string
   children: ReactNode
   icon?: LucideIcon
+  /** 齿轮偶尔要跟同一行里的别的控件对齐（如 ml-auto 推到最右） */
+  className?: string
 }): React.JSX.Element {
   return (
     <PopoverPrimitive.Root>
       <PopoverPrimitive.Trigger asChild>
-        <Button variant="ghost" size="icon" aria-label={label} title={label}>
+        <Button variant="ghost" size="icon" aria-label={label} title={label} className={className}>
           <Icon />
         </Button>
       </PopoverPrimitive.Trigger>

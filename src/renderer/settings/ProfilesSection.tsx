@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CalendarDays, Check, Clock3, Layers3, Pencil, Plus, Tag, Trash2, TriangleAlert } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, Clock3, Layers3, Plus, Tag, Trash2, TriangleAlert } from 'lucide-react'
 import type { Profile, ProfileAuto, ProfileAutoRule, ReminderItem, ScheduleItem } from '@shared/types'
 import { profileInEffect } from '@shared/profile-core'
 import { EditorSection, EditorSheet, Field } from '@/components/editor-sheet'
@@ -58,11 +58,11 @@ export default function ProfilesSection({
   onAutoChange
 }: Props): React.JSX.Element {
   const [name, setName] = useState('')
+  const [creating, setCreating] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [awaitingCreate, setAwaitingCreate] = useState(false)
   const [createError, setCreateError] = useState('')
   const [enableAllArmed, setEnableAllArmed] = useState(false)
-  const [previewId, setPreviewId] = useState<string | null>(null)
   /** 「现在生效的是哪个」会随时间自己变，30 秒重新看一次表 */
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
@@ -97,6 +97,12 @@ export default function ProfilesSection({
     patchAuto({ rules: profileAuto.rules.filter((rule) => rule.id !== id) })
   }
 
+  function cancelCreate(): void {
+    setCreating(false)
+    setName('')
+    setCreateError('')
+  }
+
   async function save(): Promise<void> {
     const nextName = name.trim()
     if (!nextName) {
@@ -112,6 +118,8 @@ export default function ProfilesSection({
     try {
       await onSave(nextName)
       setName('')
+      // 建完直接进编辑面板：空的模式没有意义，下一步一定是勾选
+      setCreating(false)
     } catch {
       // 失败后必须把等待态放掉，否则创建按钮会一直灰着
       setAwaitingCreate(false)
@@ -136,46 +144,6 @@ export default function ProfilesSection({
 
   return (
     <>
-      <div className="mb-3 flex gap-2">
-        <Input
-          value={name}
-          maxLength={20}
-          placeholder="模式名，如：工作"
-          aria-label="新模式名称"
-          onChange={(event) => {
-            setName(event.target.value)
-            if (createError === '先给模式起个名字') setCreateError('')
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') void save()
-          }}
-        />
-        <Button
-          variant="default"
-          size="sm"
-          disabled={!name.trim() || awaitingCreate || profiles.length >= limit}
-          title={profiles.length >= limit ? `最多 ${limit} 个模式` : !name.trim() ? '先输入模式名称' : undefined}
-          className="disabled:opacity-40 disabled:shadow-none"
-          onClick={() => void save()}
-        >
-          <Plus />新建模式
-        </Button>
-        <PageMenu label="模式设置">
-          <SettingsRow
-            label="什么时候自动切换"
-            hint="到点自己换模式，开着时手动切换只维持到下一个时间点"
-          >
-            <SettingsSwitch checked={profileAuto.enabled} onCheckedChange={(v) => patchAuto({ enabled: v })} />
-          </SettingsRow>
-        </PageMenu>
-      </div>
-
-      {(createError || profiles.length >= limit) && (
-        <p role={createError ? 'alert' : undefined} className="mb-3 text-note leading-relaxed text-destructive">
-          {createError || `已达上限 ${limit} 个模式`}
-        </p>
-      )}
-
       <p className="mb-3 text-note leading-relaxed text-muted-foreground">
         模式是一组参与提醒的清单，切换它不会改动任何提醒自己的开关。待办提醒不在清单里，它按你定的时刻走。
       </p>
@@ -240,67 +208,53 @@ export default function ProfilesSection({
             const itemCount = memberCount(allRefs, profile.itemIds)
             const active = activeProfile === profile.id
             const preview = profilePreview(allRefs, profile.itemIds)
-            const previewing = previewId === profile.id
+            // 「会停响哪几项」放进悬停说明：原来它是一整块展开的预览，点一次「应用」
+            // 会先把列表撑开、再让你去找「确认应用」，两步操作外加一次布局跳动。
+            const muteHint = preview.mutes.length > 0
+              ? `应用后会停响：${preview.mutes.map((item) => item.name).join('、')}`
+              : '应用后所有勾选项都会响'
             return (
               <Disclosure key={profile.id} open animateOnMount={arrived.has(profile.id)}
                 className={index > 0 ? 'border-t border-border' : undefined}>
-                <article className={cn('flex min-h-[70px] items-center gap-3 px-3.5 py-2.5', previewing && 'bg-accent/40')}>
-                  <span className={cn(
-                    'flex size-9 shrink-0 items-center justify-center rounded-md',
-                    active ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
-                  )}>
-                    {active ? <Check className="size-4" /> : <Layers3 className="size-4" />}
-                  </span>
-                  <button type="button" className="min-w-0 flex-1 cursor-pointer text-left" onClick={() => setSelectedId(profile.id)}>
-                    <span className="block truncate text-sm font-medium">{profile.name}</span>
-                    <span className="mt-1 block text-note text-muted-foreground">
-                      {active
-                        ? `当前使用 · 包含 ${itemCount} 项`
-                        : `共 ${itemCount} 项 · 应用后 ${preview.mutes.length} 项停响`}
+                <article className="group/profile flex min-h-[70px] items-center gap-2 py-2.5 pr-3.5 pl-1.5">
+                  {/* 整行就是「编辑这个模式」的入口：图标、名字、说明都在里面，
+                      右边只留一个动作按钮（应用 / 当前）。 */}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(profile.id)}
+                    title={muteHint}
+                    aria-label={`编辑${profile.name}：共 ${itemCount} 项`}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]"
+                  >
+                    <span className={cn(
+                      'flex size-9 shrink-0 items-center justify-center rounded-md',
+                      active ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
+                    )}>
+                      {active ? <Check className="size-4" /> : <Layers3 className="size-4" />}
                     </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{profile.name}</span>
+                      <span className="mt-1 block text-note text-muted-foreground">
+                        {active
+                          ? `当前使用 · 包含 ${itemCount} 项`
+                          : `共 ${itemCount} 项 · 应用后 ${preview.mutes.length} 项停响`}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      className="size-4 flex-none text-muted-foreground opacity-0 transition-opacity group-hover/profile:opacity-100 group-focus-within/profile:opacity-100"
+                      aria-hidden="true"
+                    />
                   </button>
                   <Button
                     variant={active ? 'ghost' : 'secondary'}
                     size="sm"
                     disabled={active}
-                    aria-expanded={previewing}
-                    onClick={() => setPreviewId(previewing ? null : profile.id)}
+                    title={active ? undefined : muteHint}
+                    onClick={() => onApply(profile.id)}
                   >
                     {active ? '当前' : '应用'}
                   </Button>
-                  <Button variant="ghost" size="icon" title="编辑模式" aria-label={`编辑${profile.name}`} onClick={() => setSelectedId(profile.id)}>
-                    <Pencil />
-                  </Button>
                 </article>
-
-                {previewing && !active && (
-                  <div className="border-t border-border bg-muted/40 px-3.5 py-3">
-                    <p className="text-xs text-muted-foreground">
-                      模式只决定哪些提醒参与，不会改动它们各自的开关；切回来就恢复。
-                    </p>
-                    <div className="mt-2 flex flex-col gap-2">
-                      <NameRow title="继续响" names={preview.keeps.map((item) => item.name)} tone="text-success" />
-                      {preview.mutes.length > 0 && (
-                        <NameRow title="会停响" names={preview.mutes.map((item) => item.name)} tone="text-warning" />
-                      )}
-                      {preview.silent.length > 0 && (
-                        <NameRow title="本就关着" names={preview.silent.map((item) => item.name)} tone="text-muted-foreground" />
-                      )}
-                    </div>
-                    <div className="mt-3 flex justify-end gap-2">
-                      <Button variant="ghost" size="sm" onClick={() => setPreviewId(null)}>取消</Button>
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          setPreviewId(null)
-                          onApply(profile.id)
-                        }}
-                      >
-                        确认应用
-                      </Button>
-                    </div>
-                  </div>
-                )}
               </Disclosure>
             )
           })}
@@ -310,6 +264,71 @@ export default function ProfilesSection({
           <p className="text-sm font-medium">还没有模式</p>
           <p className="mt-1 text-xs text-muted-foreground">为常用的提醒组合创建一个模式</p>
         </div>
+      )}
+
+      {/* 新建收在列表末尾：平时只占一行「＋ 新建模式」，点开才出现输入框。
+          常驻一个空输入框更像一张表单，也把「当前模式」挤到了第二屏。 */}
+      <div className="mt-2 flex items-center gap-2">
+        {creating ? (
+          <>
+            <Input
+              autoFocus
+              value={name}
+              maxLength={20}
+              placeholder="模式名，如：工作"
+              aria-label="新模式名称"
+              onChange={(event) => {
+                setName(event.target.value)
+                if (createError === '先给模式起个名字') setCreateError('')
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') void save()
+                if (event.key === 'Escape') cancelCreate()
+              }}
+            />
+            <Button
+              variant="default"
+              size="sm"
+              disabled={!name.trim() || awaitingCreate || profiles.length >= limit}
+              title={profiles.length >= limit ? `最多 ${limit} 个模式` : !name.trim() ? '先输入模式名称' : undefined}
+              className="disabled:opacity-40 disabled:shadow-none"
+              onClick={() => void save()}
+            >
+              创建
+            </Button>
+            <Button variant="ghost" size="sm" onClick={cancelCreate}>
+              取消
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="justify-start"
+              disabled={profiles.length >= limit}
+              title={profiles.length >= limit ? `最多 ${limit} 个模式` : undefined}
+              onClick={() => setCreating(true)}
+            >
+              <Plus />
+              新建模式
+            </Button>
+            <PageMenu label="模式设置" className="ml-auto">
+              <SettingsRow
+                label="什么时候自动切换"
+                hint="到点自己换模式，开着时手动切换只维持到下一个时间点"
+              >
+                <SettingsSwitch checked={profileAuto.enabled} onCheckedChange={(v) => patchAuto({ enabled: v })} />
+              </SettingsRow>
+            </PageMenu>
+          </>
+        )}
+      </div>
+
+      {(createError || profiles.length >= limit) && (
+        <p role={createError ? 'alert' : undefined} className="mt-1 text-note leading-relaxed text-destructive">
+          {createError || `已达上限 ${limit} 个模式`}
+        </p>
       )}
 
       {/* 开关收进齿轮后，这块要自己说清楚是什么；卡片表面与上面的模式列表同一套。
@@ -599,11 +618,4 @@ function RuleRow({ rule, profiles, onChange, onDelete }: {
   )
 }
 
-function NameRow({ title, names, tone }: { title: string; names: string[]; tone: string }): React.JSX.Element {
-  return (
-    <div className="flex items-start gap-2 text-ui">
-      <span className={cn('w-16 flex-none text-xs leading-5', tone)}>{title}</span>
-      <span className="min-w-0 flex-1 leading-5 text-muted-foreground">{names.length > 0 ? names.join('、') : '无'}</span>
-    </div>
-  )
-}
+
