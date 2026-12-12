@@ -556,21 +556,18 @@ mod tests {
 /// 按 id 提醒（托盘「立即提醒」），自动识别来源
 pub fn remind_by_id(app: &AppHandle, item_id: &str, manual: bool) -> usize {
     let state: State<AppState> = app.state();
-    let source = match state.store.lock().unwrap().config.find_item(item_id) {
-        Some(item) if item.is_todo() => Source::Todo,
-        _ => {
-            let is_reminder = state
-                .store
-                .lock()
-                .unwrap()
-                .config
-                .reminders
-                .iter()
-                .any(|r| r.id == item_id);
-            if is_reminder {
-                Source::Reminder
-            } else {
-                Source::Schedule
+    // 只锁一次：match 的临时代（MutexGuard）会活到 match 结束，
+    // 在分支里再 lock 同一把 std::sync::Mutex 会自死锁（主线程卡住 = 整个 App 卡死）。
+    let source = {
+        let store = state.store.lock().unwrap();
+        match store.config.find_item(item_id) {
+            Some(item) if item.is_todo() => Source::Todo,
+            _ => {
+                if store.config.reminders.iter().any(|r| r.id == item_id) {
+                    Source::Reminder
+                } else {
+                    Source::Schedule
+                }
             }
         }
     };
