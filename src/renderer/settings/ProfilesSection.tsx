@@ -205,7 +205,7 @@ export default function ProfilesSection({
 
       <PageActions>
         <Button
-          variant="ghost"
+          variant="default"
           size="sm"
           disabled={profiles.length >= limit}
           title={profiles.length >= limit ? `最多 ${limit} 个模式` : undefined}
