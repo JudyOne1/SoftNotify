@@ -260,7 +260,7 @@ export default function TodaySection({
                         </>
                       ) : (
                         <>
-                          <span className="flex-none text-value font-medium text-primary">{formatDistance(nextItem.at, now)}</span>
+                          <span className="flex-none text-value font-medium tabular-nums text-primary">{formatDistance(nextItem.at, now)}</span>
                           <span className="flex-none text-xs tabular-nums text-muted-foreground">{formatClock(nextItem.at)}</span>
                         </>
                       )}
@@ -274,7 +274,7 @@ export default function TodaySection({
                     <CheckCircle2 className="size-3.5" />
                     今日
                   </span>
-                  <span className="text-value font-medium">{stats?.todayTotal ?? 0} 次打卡</span>
+                  <span className="text-value font-medium tabular-nums">{stats?.todayTotal ?? 0} 次打卡</span>
                   <span className="text-xs text-muted-foreground">
                     {goalItems.length > 0
                     ? `${goalsCompleted}/${todaySnapshot?.goalItems ?? goalItems.length} 项目标达成`

@@ -63,6 +63,10 @@ html.overlay-document #root {
 
 .strong-actions button {
   flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   height: 26px;
   border: 1px solid var(--border);
   border-radius: 7px;
@@ -84,6 +88,11 @@ html.overlay-document #root {
   border-color: color-mix(in srgb, var(--primary) 42%, transparent);
   background: color-mix(in srgb, var(--primary) 14%, var(--card));
   color: var(--primary);
+}
+
+.strong-actions button svg {
+  width: 13px;
+  height: 13px;
 }
 
 /* 多条积压时的批量出口：不抢单条操作的位置，贴在栈底 */
@@ -438,6 +447,9 @@ html.overlay-document #root {
 }
 
 .dm-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   border: none;
   border-radius: 999px;
   padding: 3px 10px;
@@ -455,6 +467,12 @@ html.overlay-document #root {
 .dm-done {
   color: #34d399;
   font-weight: 600;
+}
+
+/* 勾选记号走图标（15px 线性），不再用 ✓ 字形：字形随字体走，基线会飘 */
+.dm-btn svg {
+  width: 15px;
+  height: 15px;
 }
 
 .danmaku-wrap.is-completing {

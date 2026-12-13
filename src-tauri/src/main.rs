@@ -259,13 +259,13 @@ fn main() {
                         state.stats.add_focus_session();
                         crate::remind::send_direct(
                             &pomo_app,
-                            &format!("🍅 专注 {mins} 分钟完成！休息 5 分钟，起来走走"),
+                            &format!("专注 {mins} 分钟完成，休息 5 分钟，起来走走"),
                             cfg.sound_enabled,
                             cfg.volume,
                             Some("focus-complete"),
                         );
                         state.history.add(history::HistoryEntry {
-                            text: format!("🍅 专注 {mins} 分钟完成"),
+                            text: format!("专注 {mins} 分钟完成"),
                             name: None,
                             item_id: None,
                             at: chrono::Local::now().timestamp_millis(),
@@ -273,7 +273,7 @@ fn main() {
                         });
                     }
                     PomodoroEvent::BreakEnd => {
-                        crate::remind::send_direct(&pomo_app, "休息结束，继续加油！", cfg.sound_enabled, cfg.volume, Some("break-end"));
+                        crate::remind::send_direct(&pomo_app, "休息结束，继续加油", cfg.sound_enabled, cfg.volume, Some("break-end"));
                         state.history.add(history::HistoryEntry {
                             text: "休息结束".into(),
                             name: None,

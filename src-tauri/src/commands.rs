@@ -272,9 +272,9 @@ pub fn checkin(app: AppHandle, state: State<AppState>, item_id: String) {
         if let Some(m) = milestone {
             state.stats.mark_celebrated(&format!("{item_id}-{m}"));
             let cfg = state.store.lock().unwrap().config.clone();
-            crate::remind::send_direct(&app, &format!("🔥 连续 {m} 天达成「{name}」目标！"), cfg.sound_enabled, cfg.volume, None);
+            crate::remind::send_direct(&app, &format!("连续 {m} 天达成「{name}」目标"), cfg.sound_enabled, cfg.volume, None);
             state.history.add(crate::history::HistoryEntry {
-                text: format!("🔥 连续 {m} 天达成「{name}」"),
+                text: format!("连续 {m} 天达成「{name}」"),
                 name: Some(name),
                 item_id: Some(item_id.clone()),
                 at: chrono::Local::now().timestamp_millis(),

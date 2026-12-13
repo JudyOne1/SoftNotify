@@ -102,7 +102,7 @@ export default function SchedulesSection({ todayByItem = {}, limit, schedules, o
         time: timeIso(30),
         weekdays: [],
         date: todayIso(30),
-        texts: ['时间到啦！'],
+        texts: ['时间到了'],
         ignoreQuiet: false
       }
     } else if (presetIndex === 'blank') {

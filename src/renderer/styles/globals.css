@@ -664,6 +664,12 @@ body {
   transition: background 0.25s ease, color 0.25s ease;
 }
 
+/* 线性图标统一 1.5px 线宽：lucide 默认 2px，比这套字号下的文字重一档。
+   CSS 覆盖属性上的 stroke-width="2"，只影响 lucide 图标，自定义 SVG 不动。 */
+.lucide {
+  stroke-width: 1.5;
+}
+
 /* Win11 Mica / macOS vibrancy：背景转半透明 */
 body.native-material {
   background: color-mix(in srgb, var(--background) 78%, transparent);

@@ -172,14 +172,18 @@ export function ActivityHeatmap({
     } else {
       let prev = -1
       let lastC = -9
+      /* 末尾那个月常常只剩一两列：标签按列宽算下来会顶出 svg 右边界，
+         被卡片的 overflow 裁掉半个字。放不下就不画。 */
+      const fits = (c: number, text: string): boolean => LW + c * (cwEff + gap) + text.length * 9 <= width
       for (let c = 0; c < cols; c++) {
         const m = new Date((model.first + c * 7) * DAY_MS).getUTCMonth()
         if (m !== prev) {
-          if (prev !== -1 && c - lastC >= 3 && c <= cols - 2) {
-            out.push({ c, text: `${m + 1}月` })
+          const text = `${m + 1}月`
+          if (prev !== -1 && c - lastC >= 3 && c <= cols - 2 && fits(c, text)) {
+            out.push({ c, text })
             lastC = c
-          } else if (prev === -1 && cols > 6) {
-            out.push({ c, text: `${m + 1}月` })
+          } else if (prev === -1 && cols > 6 && fits(c, text)) {
+            out.push({ c, text })
             lastC = c
           }
           prev = m
@@ -187,7 +191,7 @@ export function ActivityHeatmap({
       }
     }
     return out
-  }, [hours, cols, cwEff, model.first])
+  }, [hours, cols, cwEff, model.first, width])
 
   const rowNames = hours
     ? rowLabels.map((l, r) => ({ r, text: narrow ? l.slice(0, 1) : l })).filter((x) => !narrow || x.r % 2 === 0)

@@ -134,7 +134,7 @@ export default function HistorySection({ onOpenSource }: {
                 <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-micro text-muted-foreground">{resultLabel(it.result)}</span>
               </div>
               <span className="flex items-center justify-between gap-2 text-note text-muted-foreground">
-                <span>{it.name ? `${it.name} · ` : ''}{formatListTime(it.at)}</span>
+                <span className="tabular-nums">{it.name ? `${it.name} · ` : ''}{formatListTime(it.at)}</span>
                 {clickable && <span className="shrink-0 text-primary">定位来源</span>}
               </span>
             </>

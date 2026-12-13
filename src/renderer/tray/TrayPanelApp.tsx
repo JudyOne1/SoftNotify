@@ -307,7 +307,7 @@ export default function TrayPanelApp(): React.JSX.Element {
               onClick={() => void window.notifyAPI.openMain('history')}
               title="查看提醒历史"
             >
-              <span className="block truncate">最近 {fallback.count} 条提醒没走弹幕</span>
+              <span className="block truncate tabular-nums">最近 {fallback.count} 条提醒没走弹幕</span>
               <span className="block truncate text-[10px] font-normal opacity-85">已尝试系统通知 · 点此查看记录</span>
             </button>
             <button
@@ -411,7 +411,7 @@ export default function TrayPanelApp(): React.JSX.Element {
                       不会响 · 原定 {formatListTime(snapshot.next.at)}
                     </div>
                   ) : (
-                    <div className="mt-0.5 text-xs font-medium text-primary">{formatDistance(snapshot.next.at)}</div>
+                    <div className="mt-0.5 text-xs font-medium tabular-nums text-primary">{formatDistance(snapshot.next.at)}</div>
                   )}
                 </>
               ) : (
@@ -419,7 +419,7 @@ export default function TrayPanelApp(): React.JSX.Element {
               )}
             </div>
             <div className="min-w-0 px-4 py-2">
-              <div className="mb-1 text-note text-muted-foreground">今日 {today.checkins} 次打卡</div>
+              <div className="mb-1 text-note tabular-nums text-muted-foreground">今日 {today.checkins} 次打卡</div>
               <div className="h-1 overflow-hidden rounded-full bg-muted">
                 <div className="h-full rounded-full bg-primary transition-[width] duration-[400ms] ease-[var(--ease-signature)]" style={{ width: `${progress}%` }} />
               </div>
@@ -545,7 +545,7 @@ export default function TrayPanelApp(): React.JSX.Element {
             返回
           </Button>
         ) : (
-          <span className="px-1 text-note text-muted-foreground">今日 {today.focusSessions} 个专注</span>
+          <span className="px-1 text-note tabular-nums text-muted-foreground">今日 {today.focusSessions} 个专注</span>
         )}
         <Button className="ml-auto" variant="ghost" size="sm" onClick={() => void window.notifyAPI.openMain('today')}>
           打开 SoftNotify

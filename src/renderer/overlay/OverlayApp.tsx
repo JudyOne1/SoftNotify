@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Accessibility,
   CalendarClock,
+  Check,
   Clock3,
   Droplets,
   Eye,
@@ -553,7 +554,8 @@ export default function OverlayApp(): React.JSX.Element {
           {item.itemId && hoverEnabled && (
             <span className="dm-actions">
               <button type="button" className="dm-btn dm-done" onClick={(event) => { event.stopPropagation(); done(item) }}>
-                ✓ 完成了
+                <Check aria-hidden="true" />
+                完成了
               </button>
               <button
                 type="button"
@@ -628,7 +630,8 @@ export default function OverlayApp(): React.JSX.Element {
               return (
                 <span className="strong-actions">
                   <button type="button" className="strong-done" onClick={() => strongDone(item)}>
-                    ✓ 完成
+                    <Check aria-hidden="true" />
+                    完成
                   </button>
                   <button type="button" onClick={() => strongSnooze(item)}>
                     +5 分钟
@@ -644,7 +647,7 @@ export default function OverlayApp(): React.JSX.Element {
           />
           {strongItems.length > 1 && (
             <div className="strong-bulk">
-              <span>{strongItems.length} 条待处理</span>
+              <span className="tabular-nums">{strongItems.length} 条待处理</span>
               <button type="button" onClick={strongDoneAll}>
                 全部完成
               </button>

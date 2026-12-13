@@ -262,7 +262,7 @@ pub fn remind(
         let mut shown = state.festival_shown_on.lock().unwrap();
         if *shown != today {
             if let Some(greeting) = crate::festivals::festival_greeting(now) {
-                payload.text = format!("{greeting}！{}", payload.text);
+                payload.text = format!("{greeting}，{}", payload.text);
                 *shown = today;
             }
         }

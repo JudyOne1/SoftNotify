@@ -475,7 +475,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
                     aria-hidden="true"
                   />
                   <span>已完成</span>
-                  <span className="text-note font-normal text-muted-foreground">{completed.length}</span>
+                  <span className="text-note font-normal tabular-nums text-muted-foreground">{completed.length}</span>
                   <span className="ml-auto text-note font-normal text-muted-foreground">{showCompleted ? '收起' : '展开'}</span>
                 </button>
                 <div id="todos-completed">
