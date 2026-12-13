@@ -349,7 +349,7 @@ export default function TodaySection({
                               type="button"
                               onClick={() => onStartFocus(minutes)}
                               aria-label={`开始 ${minutes} 分钟专注`}
-                              className="flex-none cursor-pointer whitespace-nowrap rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                              className="flex-none cursor-pointer whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                             >
                               {minutes} 分
                             </button>
@@ -358,7 +358,7 @@ export default function TodaySection({
                             type="button"
                             onClick={() => setCustomFocus(true)}
                             aria-label="自定义专注时长"
-                            className="flex-none cursor-pointer whitespace-nowrap rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                            className="flex-none cursor-pointer whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                           >
                             自定义…
                           </button>
