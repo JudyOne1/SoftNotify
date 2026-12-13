@@ -9,6 +9,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent
 } from 'react'
+import { ChevronRight } from 'lucide-react'
+import { Disclosure } from '@/components/disclosure'
 import { clamp, fullFmt, Tooltip, useDismissOutside, useElementWidth } from '@/lib/chart-primitives'
 import { cn } from '@/lib/utils'
 
@@ -92,6 +94,7 @@ export function ActivityHeatmap({
 }: ActivityHeatmapProps): React.JSX.Element {
   const [rootRef, width] = useElementWidth<HTMLDivElement>(720)
   const [active, setActive] = useState<{ c: number; r: number } | null>(null)
+  const [summaryOpen, setSummaryOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
   useDismissOutside(wrapRef, active !== null, useCallback(() => setActive(null), []))
   /* 换视图时旧格子的行列含义已经变了，选中态必须清掉 */
@@ -284,7 +287,11 @@ export function ActivityHeatmap({
     }))
   }, [hours, model.cells, rowLabels, unit])
 
+  /* 一行都没有的月份/星期不进表：整张表大半是 0，读者还得自己挑出有数的那几行 */
+  const summaryVisible = summaryRows.filter((row) => row.total > 0)
+
   const hintId = useId()
+  const summaryId = useId()
 
   return (
     <div ref={rootRef} className={cn('w-full', className)}>
@@ -440,32 +447,47 @@ export function ActivityHeatmap({
         多
       </div>
 
-      <details className="mt-2 text-[11.5px] text-muted-foreground">
-        <summary className="w-fit cursor-pointer rounded px-1 py-0.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
-          {hours ? '按星期汇总' : '按月汇总'}
-        </summary>
-        <div className="mt-2 overflow-x-auto">
-          <table className="w-full min-w-[18rem] border-collapse text-left">
-            <caption className="sr-only">{hours ? '按时段热力图的星期汇总' : '打卡热力图的按月汇总'}</caption>
-            <thead>
-              <tr className="border-b border-border">
-                <th scope="col" className="py-1 pr-3 font-medium">{hours ? '星期' : '月份'}</th>
-                <th scope="col" className="py-1 pr-3 text-right font-medium">打卡次数</th>
-                <th scope="col" className="py-1 font-medium">{hours ? '最多时段' : '最多的一天'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {summaryRows.map((row) => (
-                <tr key={row.key} className="border-b border-border/60 last:border-0">
-                  <th scope="row" className="py-1 pr-3 font-normal text-foreground/90">{row.label}</th>
-                  <td className="py-1 pr-3 text-right tabular-nums">{fullFmt.format(row.total)}</td>
-                  <td className="py-1">{row.peak}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {/* 一行都没打过卡时整块不出现：空表只是把「没有数据」说了两遍 */}
+      {summaryVisible.length > 0 && (
+        <div className="mt-2 text-[11.5px] text-muted-foreground">
+          <button
+            type="button"
+            aria-expanded={summaryOpen}
+            aria-controls={summaryId}
+            onClick={() => setSummaryOpen((value) => !value)}
+            className="flex w-fit cursor-pointer items-center gap-1 rounded px-1 py-0.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          >
+            <ChevronRight
+              className={cn('size-3 flex-none transition-transform', summaryOpen && 'rotate-90')}
+              aria-hidden="true"
+            />
+            {hours ? '按星期汇总' : '按月汇总'}
+          </button>
+          <Disclosure open={summaryOpen}>
+            <div id={summaryId} className="mt-2 overflow-x-auto">
+              <table className="w-full min-w-[18rem] border-collapse text-left">
+                <caption className="sr-only">{hours ? '按时段热力图的星期汇总' : '打卡热力图的按月汇总'}</caption>
+                <thead>
+                  <tr className="border-b border-border">
+                    <th scope="col" className="py-1 pr-3 font-medium">{hours ? '星期' : '月份'}</th>
+                    <th scope="col" className="py-1 pr-3 text-right font-medium">打卡次数</th>
+                    <th scope="col" className="py-1 font-medium">{hours ? '最多时段' : '最多的一天'}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {summaryVisible.map((row) => (
+                    <tr key={row.key} className="border-b border-border/60 last:border-0">
+                      <th scope="row" className="py-1 pr-3 font-normal text-foreground/90">{row.label}</th>
+                      <td className="py-1 pr-3 text-right tabular-nums">{fullFmt.format(row.total)}</td>
+                      <td className="py-1">{row.peak}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Disclosure>
         </div>
-      </details>
+      )}
     </div>
   )
 }
