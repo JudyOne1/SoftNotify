@@ -63,7 +63,7 @@ export function Wheel({ value, min, max, step = 1, onChange, label, className }:
   return (
     <div
       ref={groupRef}
-      className={cn('flex flex-col items-center gap-0.5', className)}
+      className={cn('flex flex-col items-center gap-1', className)}
       role="group"
       aria-label={label}
       onPointerDown={() => {

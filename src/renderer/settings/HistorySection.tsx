@@ -131,7 +131,7 @@ export default function HistorySection({ onOpenSource }: {
             <>
               <div className="flex items-start justify-between gap-3">
                 <span className="line-clamp-2 min-w-0 text-ui leading-relaxed" title={it.text}>{it.text}</span>
-                <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-micro text-muted-foreground">{resultLabel(it.result)}</span>
+                <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-micro text-muted-foreground">{resultLabel(it.result)}</span>
               </div>
               <span className="flex items-center justify-between gap-2 text-note text-muted-foreground">
                 <span>{it.name ? `${it.name} · ` : ''}{formatListTime(it.at)}</span>
@@ -145,12 +145,12 @@ export default function HistorySection({ onOpenSource }: {
               type="button"
               onClick={() => { if (itemId && onOpenSource) onOpenSource(itemId) }}
               title="回到产生这条记录的提醒"
-              className="flex w-full cursor-pointer flex-col gap-0.5 rounded-lg border border-border bg-card px-3 py-2 text-left shadow-[var(--neu-raised-sm)] transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              className="flex w-full cursor-pointer flex-col gap-1 rounded-lg bg-card px-3 py-2 text-left shadow-[var(--neu-raised-sm)] transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
             >
               {body}
             </button>
           ) : (
-            <div key={`${it.at}-${i}`} className="flex flex-col gap-0.5 rounded-lg border border-border bg-card px-3 py-2 shadow-[var(--neu-raised-sm)]">
+            <div key={`${it.at}-${i}`} className="flex flex-col gap-1 rounded-lg bg-card px-3 py-2 shadow-[var(--neu-raised-sm)]">
               {body}
             </div>
           )

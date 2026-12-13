@@ -416,7 +416,7 @@ export function ProductTour({
   if (!mounted) return null
   const isLast = index === steps.length - 1
   const btn =
-    'rounded-lg px-3 py-1.5 max-sm:px-4 max-sm:py-2.5 max-sm:text-sm [-webkit-tap-highlight-color:transparent] text-ui font-medium outline-none transition-transform duration-150 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
+    'rounded-lg px-3 py-1.5 max-sm:px-4 max-sm:py-2 max-sm:text-sm [-webkit-tap-highlight-color:transparent] text-ui font-medium outline-none transition-transform duration-150 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-[var(--ring)]'
 
   return createPortal(
     <AnimatePresence>

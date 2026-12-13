@@ -411,7 +411,7 @@ function HearingStatusCard({ status }: { status: HeadphoneStatus | null }): Reac
   const name = status.deviceName ?? '未知输出设备'
   const minutes = Math.floor(status.accumulatedSeconds / 60)
   return (
-    <div className="w-full rounded-md bg-muted/50 px-3 py-2.5">
+    <div className="w-full rounded-md bg-muted/50 px-3 py-2">
       <div className="flex items-center gap-2">
         {status.headphones
           ? <Headphones className="size-4 flex-none text-primary" aria-hidden="true" />
@@ -437,7 +437,7 @@ function HearingStatusCard({ status }: { status: HeadphoneStatus | null }): Reac
 function StatusChip({ children, tone = 'default' }: { children: React.ReactNode; tone?: 'default' | 'warning' }): React.JSX.Element {
   return (
     <span className={cn(
-      'rounded-full px-2 py-0.5 text-micro',
+      'rounded-full px-2 py-1 text-micro',
       tone === 'warning' ? 'bg-warning/15 text-warning' : 'bg-background text-muted-foreground shadow-[var(--neu-raised-sm)]'
     )}>
       {children}
@@ -463,14 +463,14 @@ function DeviceList({ devices, current, onChange }: {
       {devices.map((device, index) => (
         <div
           key={device.name}
-          className={cn('flex items-center gap-2.5 px-3 py-2', index > 0 && 'border-t border-border')}
+          className={cn('flex items-center gap-2 px-3 py-2', index > 0 && 'border-t border-border')}
         >
           {device.kind === 'speakers'
             ? <Volume2 className="size-3.5 flex-none text-muted-foreground" aria-hidden="true" />
             : <Headphones className="size-3.5 flex-none text-muted-foreground" aria-hidden="true" />}
           <span className="min-w-0 flex-1 truncate text-sm" title={device.name}>{device.name}</span>
           {device.name === current && (
-            <span className="flex-none rounded-full bg-primary/15 px-2 py-0.5 text-micro text-primary">当前</span>
+            <span className="flex-none rounded-full bg-primary/15 px-2 py-1 text-micro text-primary">当前</span>
           )}
           <Select
             value={device.kind}

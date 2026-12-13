@@ -148,7 +148,7 @@ export default function ProfilesSection({
         模式是一组参与提醒的清单，切换它不会改动任何提醒自己的开关。待办提醒不在清单里，它按你定的时刻走。
       </p>
 
-      <article className="mb-2 flex min-h-[70px] items-center gap-3 rounded-lg border border-border bg-card px-3.5 py-2.5 shadow-[var(--neu-raised-sm)]">
+      <article className="mb-2 flex min-h-[70px] items-center gap-3 rounded-lg bg-card px-4 py-2 shadow-[var(--neu-raised-sm)]">
         <span className={cn(
           'flex size-9 shrink-0 items-center justify-center rounded-md',
           activeProfile === null ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
@@ -180,7 +180,7 @@ export default function ProfilesSection({
         </Button>
       </article>
       {enableAllArmed && (
-        <div className="mb-2 rounded-lg border border-warning/40 bg-warning/10 px-3.5 py-3">
+        <div className="mb-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3">
           <p className="text-note leading-relaxed text-warning">
             会开启所有提醒与日程，并解除当前模式；这次操作影响全部条目。
           </p>
@@ -203,7 +203,7 @@ export default function ProfilesSection({
       )}
 
       {profiles.length > 0 ? (
-        <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+        <div className="overflow-hidden rounded-lg bg-card shadow-[var(--neu-raised-sm)]">
           {profiles.map((profile, index) => {
             const itemCount = memberCount(allRefs, profile.itemIds)
             const active = activeProfile === profile.id
@@ -216,7 +216,7 @@ export default function ProfilesSection({
             return (
               <Disclosure key={profile.id} open animateOnMount={arrived.has(profile.id)}
                 className={index > 0 ? 'border-t border-border' : undefined}>
-                <article className="group/profile flex min-h-[70px] items-center gap-2 py-2.5 pr-3.5 pl-1.5">
+                <article className="group/profile flex min-h-[70px] items-center gap-2 py-2 pr-4 pl-1.5">
                   {/* 整行就是「编辑这个模式」的入口：图标、名字、说明都在里面，
                       右边只留一个动作按钮（应用 / 当前）。 */}
                   <button
@@ -337,9 +337,9 @@ export default function ProfilesSection({
         <p className="mb-2 text-note leading-relaxed text-muted-foreground">
           自动切换按下面的顺序取第一条命中的规则，最多 8 条。
         </p>
-        <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+        <div className="overflow-hidden rounded-lg bg-card shadow-[var(--neu-raised-sm)]">
           {profileAuto.rules.length === 0 ? (
-            <p className="px-4 py-2.5 text-note leading-normal text-muted-foreground">
+            <p className="px-4 py-2 text-note leading-normal text-muted-foreground">
               还没有时间规则。加一条，比如「工作日 08:00–18:00 用工作模式」。
             </p>
           ) : (
@@ -353,7 +353,7 @@ export default function ProfilesSection({
               />
             ))
           )}
-          <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5">
+          <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2">
             <Button
               variant="ghost"
               size="sm"
@@ -492,7 +492,7 @@ function ProfileEditor({ profile, active, reminders, schedules, onUpdateItems, o
         <EditorSection icon={<TriangleAlert />} title="失效引用" hint="这些成员对应的提醒或日程已经被删除">
           <div className="flex flex-wrap items-center gap-2 py-1">
             {ghostIds.map((id) => (
-              <span key={id} className="rounded-md border border-border px-2 py-0.5 text-note text-muted-foreground line-through">
+              <span key={id} className="rounded-md border border-border px-2 py-1 text-note text-muted-foreground line-through">
                 {id}
               </span>
             ))}

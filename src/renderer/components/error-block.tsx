@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 export function ErrorBlock({
   text = '读取失败',
   onRetry,
-  className = 'rounded-lg bg-card px-3 py-2.5 shadow-[var(--neu-inset-sm)]'
+  className = 'rounded-lg bg-card px-3 py-2 shadow-[var(--neu-inset-sm)]'
 }: {
   text?: string
   onRetry: () => void

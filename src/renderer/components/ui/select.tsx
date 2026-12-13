@@ -395,7 +395,7 @@ export function SelectItem({
       }}
       onClick={() => ctx.select(value)}
       className={cn(
-        'sel-item flex w-full cursor-pointer select-none items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-sm outline-none transition-colors',
+        'sel-item flex w-full cursor-pointer select-none items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none transition-colors',
         'text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground',
         selected && 'bg-muted text-foreground',
         'disabled:pointer-events-none disabled:opacity-50',

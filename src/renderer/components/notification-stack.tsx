@@ -82,7 +82,7 @@ function CardContent({
   classNames?: NotificationStackClassNames
 }): React.JSX.Element {
   return (
-    <span className={cn('flex min-w-0 flex-col', compact ? 'gap-0.5 py-1.5' : 'gap-1.5 py-4', classNames?.content)}>
+    <span className={cn('flex min-w-0 flex-col', compact ? 'gap-1 py-1.5' : 'gap-1.5 py-4', classNames?.content)}>
       <span className="flex min-w-0 items-start justify-between gap-3">
         <span
           className={cn(

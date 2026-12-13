@@ -439,7 +439,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
         ) : (
           <>
             {active.length > 0 ? (
-              <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+              <div className="overflow-hidden rounded-lg bg-card shadow-[var(--neu-raised-sm)]">
                 {active.map((item, index) => (
                   <Disclosure key={item.id} open animateOnMount={arrived.has(item.id)}>
                     <TodoRow
@@ -454,7 +454,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
                 ))}
               </div>
             ) : completed.length > 0 ? (
-              <div className="rounded-lg border border-dashed border-border px-5 py-3.5 text-center text-note text-muted-foreground">
+              <div className="rounded-lg border border-dashed border-border px-5 py-4 text-center text-note text-muted-foreground">
                 未完成的待办都清空了
               </div>
             ) : null}
@@ -462,13 +462,13 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
             {/* 已完成永远接在「活跃列表」或「都清空了」那块下面，所以恒留 3 个单位；
                 之前只在 active 非空时才留，两个待办都勾掉后两块会贴在一起 */}
             {completed.length > 0 && (
-              <div className="mt-3 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+              <div className="mt-3 overflow-hidden rounded-lg bg-card shadow-[var(--neu-raised-sm)]">
                 <button
                   type="button"
                   aria-expanded={showCompleted}
                   aria-controls="todos-completed"
                   onClick={() => setShowCompleted((value) => !value)}
-                  className="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm font-medium transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]"
+                  className="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm font-medium transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]"
                 >
                   <ChevronRight
                     className={cn('size-4 flex-none text-muted-foreground transition-transform', showCompleted && 'rotate-90')}
@@ -552,7 +552,7 @@ function TodoRow({ item, now, divided, onToggleDone, onEdit, completing = false,
       title={detail}
       style={flying ? { visibility: 'hidden' } : undefined}
       className={cn(
-        'group/row flex items-center gap-2.5 px-4 py-2 text-sm transition-colors hover:bg-accent/40',
+        'group/row flex items-center gap-2 px-4 py-2 text-sm transition-colors hover:bg-accent/40',
         divided && 'border-t border-border'
       )}
     >

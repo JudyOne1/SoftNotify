@@ -1087,7 +1087,7 @@ export function ColorPickerTrigger({ className, children, onClick, ...props }: C
         if (!event.defaultPrevented) setOpen(!open);
       }}
       className={cn(
-        "inline-flex h-10 w-fit items-center gap-2.5 rounded-xl border border-border bg-background pr-3.5 pl-2.5 text-sm text-foreground outline-none transition-colors hover:border-foreground/20 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
+        "inline-flex h-10 w-fit items-center gap-2 rounded-xl border border-border bg-background pr-4 pl-2 text-sm text-foreground outline-none transition-colors hover:border-foreground/20 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
         className,
       )}
     >

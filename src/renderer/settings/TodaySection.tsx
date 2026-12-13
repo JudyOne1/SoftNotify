@@ -175,7 +175,7 @@ export default function TodaySection({
 
   return (
     <>
-<section data-tour="overview" className="mb-3 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+<section data-tour="overview" className="mb-3 overflow-hidden rounded-lg bg-card shadow-[var(--neu-raised-sm)]">
               <div className="flex items-center gap-3 px-4 py-3">
                 <span className={cn('flex size-8 flex-none items-center justify-center rounded-md bg-primary/10', tone.text)}>
                   {pauseActive ? <CirclePause className="size-4.5" /> : <BellRing className="size-4.5" />}
@@ -241,7 +241,7 @@ export default function TodaySection({
               </div>
 
               <div className="divide-y divide-border border-t border-border">
-                <div className="flex items-center gap-3 px-4 py-2.5 text-ui">
+                <div className="flex items-center gap-3 px-4 py-2 text-ui">
                   <span className="flex w-16 flex-none items-center gap-1.5 text-xs text-muted-foreground">
                     <AlarmClock className="size-3.5" />
                     下一个
@@ -269,7 +269,7 @@ export default function TodaySection({
                     <span className="text-muted-foreground">暂无启用的提醒</span>
                   )}
                 </div>
-                <div className="flex items-center gap-3 px-4 py-2.5 text-ui">
+                <div className="flex items-center gap-3 px-4 py-2 text-ui">
                   <span className="flex w-16 flex-none items-center gap-1.5 text-xs text-muted-foreground">
                     <CheckCircle2 className="size-3.5" />
                     今日
@@ -289,8 +289,8 @@ export default function TodaySection({
               </div>
 </section>
 
-<section className="mb-3 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+<section className="mb-3 overflow-hidden rounded-lg bg-card shadow-[var(--neu-raised-sm)]">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2">
                 <span className="flex w-[76px] flex-none items-center gap-1.5 text-xs text-muted-foreground">
                   <Play className="size-3.5" />
                   {state?.active ? '专注中' : '开始专注'}
@@ -309,7 +309,7 @@ export default function TodaySection({
                       <button
                         type="button"
                         onClick={onRetryFocusRead}
-                        className="ml-auto flex-none cursor-pointer rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                        className="ml-auto flex-none cursor-pointer rounded-md border border-border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                       >
                         重试
                       </button>
@@ -349,7 +349,7 @@ export default function TodaySection({
                               type="button"
                               onClick={() => onStartFocus(minutes)}
                               aria-label={`开始 ${minutes} 分钟专注`}
-                              className="flex-none cursor-pointer whitespace-nowrap rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                              className="flex-none cursor-pointer whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                             >
                               {minutes} 分
                             </button>
@@ -358,7 +358,7 @@ export default function TodaySection({
                             type="button"
                             onClick={() => setCustomFocus(true)}
                             aria-label="自定义专注时长"
-                            className="flex-none cursor-pointer whitespace-nowrap rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                            className="flex-none cursor-pointer whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                           >
                             自定义…
                           </button>
@@ -371,7 +371,7 @@ export default function TodaySection({
                                 <button
                                   type="button"
                                   onClick={onRetryFocusRead}
-                                  className="cursor-pointer rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                                  className="cursor-pointer rounded-md border border-border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                                 >
                                   重试
                                 </button>
@@ -389,7 +389,7 @@ export default function TodaySection({
                   </>
                 )}
               </div>
-              <div className="flex items-center gap-3 border-t border-border px-4 py-2.5">
+              <div className="flex items-center gap-3 border-t border-border px-4 py-2">
                 <span className="flex w-16 flex-none items-center gap-1.5 text-xs text-muted-foreground">
                   <Layers3 className="size-3.5" />
                   模式
@@ -414,7 +414,7 @@ export default function TodaySection({
                     : `${config.reminders.filter((item) => item.enabled).length + config.schedules.filter((item) => item.enabled).length} 项提醒各自独立`}
                 </span>
               </div>
-              <div className="flex items-center gap-3 border-t border-border px-4 py-2.5">
+              <div className="flex items-center gap-3 border-t border-border px-4 py-2">
                 <span className="flex w-16 flex-none items-center gap-1.5 text-xs text-muted-foreground">
                   <Repeat2 className="size-3.5" />
                   循环
@@ -432,12 +432,12 @@ export default function TodaySection({
 </section>
 
 {(todayTodos.length > 0 || overdue.length > 0) && (
-              <section className="mb-3 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
-                <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+              <section className="mb-3 overflow-hidden rounded-lg bg-card shadow-[var(--neu-raised-sm)]">
+                <div className="flex items-center justify-between border-b border-border px-4 py-2">
                   <h2 className="text-ui font-semibold">{todayTodos.length > 0 ? '今日待办' : '过期待办'}</h2>
                   <button
                     type="button"
-                    className="flex min-h-6 cursor-pointer items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
+                    className="flex min-h-6 cursor-pointer items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                     onClick={onManageTodos}
                   >
                     查看全部 <ChevronRight className="size-3.5" />
@@ -452,7 +452,7 @@ export default function TodaySection({
                       {todayTodos.length > 3 && (
                         <button
                           type="button"
-                          className="flex cursor-pointer items-center gap-0.5 py-2 text-left text-note text-muted-foreground transition-colors hover:text-foreground"
+                          className="flex cursor-pointer items-center gap-1 py-2 text-left text-note text-muted-foreground transition-colors hover:text-foreground"
                           onClick={onManageTodos}
                         >
                           另有 {todayTodos.length - 3} 条今日待办 <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -461,7 +461,7 @@ export default function TodaySection({
                       {overdue.length > 0 && (
                         <button
                           type="button"
-                          className="flex cursor-pointer items-center gap-0.5 py-2 text-left text-note text-warning transition-colors hover:opacity-80"
+                          className="flex cursor-pointer items-center gap-1 py-2 text-left text-note text-warning transition-colors hover:opacity-80"
                           onClick={onManageTodos}
                         >
                           另有 {overdue.length} 条已过期 <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -477,7 +477,7 @@ export default function TodaySection({
                       {overdue.length > 3 && (
                         <button
                           type="button"
-                          className="flex cursor-pointer items-center gap-0.5 py-2 text-left text-note text-warning transition-colors hover:opacity-80"
+                          className="flex cursor-pointer items-center gap-1 py-2 text-left text-note text-warning transition-colors hover:opacity-80"
                           onClick={onManageTodos}
                         >
                           另有 {overdue.length - 3} 条过期待办 <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -490,12 +490,12 @@ export default function TodaySection({
 )}
 
 {goalItems.length > 0 && (
-              <section className="mb-3 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
-                <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+              <section className="mb-3 overflow-hidden rounded-lg bg-card shadow-[var(--neu-raised-sm)]">
+                <div className="flex items-center justify-between border-b border-border px-4 py-2">
                   <h2 className="text-ui font-semibold">今日目标</h2>
                   <button
                     type="button"
-                    className="flex min-h-6 cursor-pointer items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
+                    className="flex min-h-6 cursor-pointer items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                     onClick={() => onViewChange('stats')}
                   >
                     查看统计 <ChevronRight className="size-3.5" />
@@ -525,7 +525,7 @@ export default function TodaySection({
                   {goalItems.length > 3 && (
                     <button
                       type="button"
-                      className="flex cursor-pointer items-center gap-0.5 py-2 text-left text-note text-muted-foreground transition-colors hover:text-foreground"
+                      className="flex cursor-pointer items-center gap-1 py-2 text-left text-note text-muted-foreground transition-colors hover:text-foreground"
                       onClick={() => onViewChange('stats')}
                     >
                       另有 {goalItems.length - 3} 项设有目标 <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -537,12 +537,12 @@ export default function TodaySection({
 
 {/* 一条目标都没设时说明打卡去了哪里，否则今日页看起来像漏了这块 */}
 {goalItems.length === 0 && config.reminders.length + config.schedules.length > 0 && (
-  <p className="mb-3 rounded-lg border border-dashed border-border px-4 py-2.5 text-ui leading-relaxed text-muted-foreground">
+  <p className="mb-3 rounded-lg border border-dashed border-border px-4 py-2 text-ui leading-relaxed text-muted-foreground">
     这些提醒都没设每日目标，打卡仍会记进统计
   </p>
 )}
 
-<section className="flex flex-wrap items-center gap-2 border-t border-border pt-3.5">
+<section className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
               <Button onClick={onManageReminders}>
                 <Settings2 />
                 管理提醒
@@ -576,7 +576,7 @@ function TodoRow({ todo, now, onTodoDone }: {
   const done = Boolean(todo.doneAt)
   const overdue = !done && todo.dueAt < now
   return (
-    <div className="flex items-center gap-2.5 border-b border-border py-2 last:border-b-0">
+    <div className="flex items-center gap-2 border-b border-border py-2 last:border-b-0">
       <Checkbox
         checked={done}
         aria-label={done ? `取消完成「${todo.name}」` : `完成「${todo.name}」`}

@@ -79,7 +79,7 @@ export function AnimatedSidebar({
 }
 
 export function AnimatedSidebarHeader({ children, className }: { children: ReactNode; className?: string }): React.JSX.Element {
-  return <div data-slot="sidebar-header" className={cn('flex shrink-0 flex-col gap-2 px-2.5 py-2.5', className)}>{children}</div>
+  return <div data-slot="sidebar-header" className={cn('flex shrink-0 flex-col gap-2 px-2 py-2', className)}>{children}</div>
 }
 
 export function AnimatedSidebarContent({ children, className }: { children: ReactNode; className?: string }): React.JSX.Element {
@@ -94,11 +94,11 @@ export function AnimatedSidebarContent({ children, className }: { children: Reac
 }
 
 export function AnimatedSidebarFooter({ children, className }: { children: ReactNode; className?: string }): React.JSX.Element {
-  return <div data-slot="sidebar-footer" className={cn('shrink-0 border-t border-border px-2.5 py-2.5', className)}>{children}</div>
+  return <div data-slot="sidebar-footer" className={cn('shrink-0 border-t border-border px-2 py-2', className)}>{children}</div>
 }
 
 export function AnimatedSidebarMenu({ children }: { children: ReactNode }): React.JSX.Element {
-  return <ul data-slot="sidebar-menu" className="m-0 flex w-full min-w-0 list-none flex-col gap-0.5 p-0">{children}</ul>
+  return <ul data-slot="sidebar-menu" className="m-0 flex w-full min-w-0 list-none flex-col gap-1 p-0">{children}</ul>
 }
 
 export function AnimatedSidebarGroup({
@@ -133,7 +133,7 @@ export function AnimatedSidebarGroup({
         className={cn(
           'group/menu flex h-9 w-full min-w-0 cursor-pointer items-center overflow-hidden rounded-lg text-left text-ui outline-none transition-colors',
           'focus-visible:bg-accent/70 focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
-          collapsed ? 'justify-center gap-0 px-0' : 'gap-2.5 px-2.5',
+          collapsed ? 'justify-center gap-0 px-0' : 'gap-2 px-2',
           active ? 'text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
         )}
       >
@@ -184,7 +184,7 @@ function AnimatedSidebarMenuSub({ open, children }: { open: boolean; children: R
           // 退场期间还留在 DOM 里，别让它挡住下面刚露出来的分组按钮
           exit={reduce ? { opacity: 0, pointerEvents: 'none' } : { height: 0, opacity: 0, pointerEvents: 'none' }}
           transition={reduce ? { duration: 0.12 } : { duration: 0.2, ease: EASE_OUT }}
-          className="m-0 mt-0.5 ml-4 flex list-none flex-col gap-0.5 overflow-hidden border-l border-border p-0 pl-2"
+          className="m-0 mt-0.5 ml-4 flex list-none flex-col gap-1 overflow-hidden border-l border-border p-0 pl-2"
         >
           {items.map((child, index) => (
             <motion.li
@@ -219,7 +219,7 @@ export function AnimatedSidebarMenuSubButton({
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'relative flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2.5 text-left text-xs outline-none transition-colors',
+        'relative flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-xs outline-none transition-colors',
         'focus-visible:bg-accent/70 focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
         active ? 'font-medium text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
       )}

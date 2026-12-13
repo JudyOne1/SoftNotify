@@ -81,7 +81,7 @@ export function BouncyAccordion({
             </button>
             <div id={contentId} role="region" aria-labelledby={triggerId}>
               <Disclosure open={open} className="wacc-panel">
-                <div data-open={open} className="wacc-desc px-4 pb-3.5 text-note leading-relaxed text-muted-foreground">
+                <div data-open={open} className="wacc-desc px-4 pb-4 text-note leading-relaxed text-muted-foreground">
                   {entry.body}
                 </div>
               </Disclosure>

@@ -630,8 +630,8 @@ export default function SettingsApp(): React.JSX.Element {
         跳到主要内容
       </a>
       <AnimatedSidebar>
-        <AnimatedSidebarHeader className={cn(sidebarOpen ? 'px-2.5 pt-3 pb-2' : 'items-center px-2 pt-2 pb-2')}>
-          <div className={cn('flex items-center', sidebarOpen ? 'w-full gap-2.5 overflow-hidden pb-0.5' : 'w-full flex-col items-center gap-1.5')}>
+        <AnimatedSidebarHeader className={cn(sidebarOpen ? 'px-2 pt-3 pb-2' : 'items-center px-2 pt-2 pb-2')}>
+          <div className={cn('flex items-center', sidebarOpen ? 'w-full gap-2 overflow-hidden pb-1' : 'w-full flex-col items-center gap-1.5')}>
             <span className="flex size-7 flex-none items-center justify-center rounded-md bg-primary/15 text-primary">
               <AlarmClock className="size-4" />
             </span>
@@ -734,7 +734,7 @@ export default function SettingsApp(): React.JSX.Element {
               </div>
               <div className="mt-1 flex items-center justify-between gap-1">
                 <span className="tabular-nums" title={`SoftNotify v${appVersion}`}>v{appVersion}</span>
-                <div className="flex items-center gap-0.5">
+                <div className="flex items-center gap-1">
                   <Tooltip label={cfg.soundEnabled ? '静音' : '开启声音'}>
                     <button
                       type="button"

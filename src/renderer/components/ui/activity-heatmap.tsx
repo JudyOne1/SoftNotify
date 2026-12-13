@@ -437,7 +437,7 @@ export function ActivityHeatmap({
       </div>
 
       <details className="mt-2 text-[11.5px] text-muted-foreground">
-        <summary className="w-fit cursor-pointer rounded px-1 py-0.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
+        <summary className="w-fit cursor-pointer rounded px-1 py-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]">
           {hours ? '按星期汇总' : '按月汇总'}
         </summary>
         <div className="mt-2 overflow-x-auto">

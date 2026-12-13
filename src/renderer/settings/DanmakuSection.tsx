@@ -219,7 +219,7 @@ export default function DanmakuSection({
                   <ColorPickerHexInput aria-label="十六进制颜色" />
                   <ColorPickerSwatch />
                 </div>
-                <ColorPickerPresets aria-label="预设颜色" className="justify-between px-0.5 pt-1">
+                <ColorPickerPresets aria-label="预设颜色" className="justify-between px-1 pt-1">
                   {COLOR_PRESETS.map((preset) => (
                     <ColorPickerPreset key={preset.value} value={preset.value} label={preset.label} />
                   ))}
@@ -249,7 +249,7 @@ export default function DanmakuSection({
             onClick={() => setTuneOpen((open) => !open)}
             aria-expanded={showTune}
             className={cn(
-              'cursor-pointer rounded-md px-2.5 py-1 text-xs transition-colors',
+              'cursor-pointer rounded-md px-2 py-1 text-xs transition-colors',
               showTune
                 ? 'bg-primary/15 text-primary'
                 : 'text-muted-foreground hover:bg-accent hover:text-foreground'

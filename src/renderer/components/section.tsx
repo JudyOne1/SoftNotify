@@ -21,11 +21,11 @@ function SectionCard({
   className?: string
 }): React.JSX.Element {
   return (
-    <section className={cn('mb-4 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]', className)}>
-      <div className="border-b border-border px-4 py-2.5">
+    <section className={cn('mb-4 overflow-hidden rounded-lg bg-card shadow-[var(--neu-raised-sm)]', className)}>
+      <div className="border-b border-border px-4 py-2">
         <div className="flex items-center gap-2">
           {icon && (
-            <span aria-hidden="true" className="flex size-5 flex-none items-center justify-center rounded-md bg-primary/12 text-primary [&_svg]:size-3">
+            <span aria-hidden="true" className="flex size-5 flex-none items-center justify-center rounded-md bg-muted text-muted-foreground [&_svg]:size-3">
               {icon}
             </span>
           )}
@@ -61,7 +61,7 @@ function SectionRow({
     <div
       data-setting={label}
       className={cn(
-        'flex min-h-[52px] flex-wrap items-center justify-between gap-x-5 gap-y-2 py-2.5 text-sm',
+        'flex min-h-[52px] flex-wrap items-center justify-between gap-x-5 gap-y-2 py-2 text-sm',
         wide && 'flex-col items-stretch',
         className
       )}
@@ -107,7 +107,7 @@ function SectionField({
   const labelId = useId()
   const errorId = useId()
   return (
-    <label data-setting={label} className="flex flex-col gap-1.5 py-2.5">
+    <label data-setting={label} className="flex flex-col gap-1.5 py-2">
       <span id={labelId} className="text-sm">
         {label}
       </span>

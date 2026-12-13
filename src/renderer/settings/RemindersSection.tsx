@@ -155,7 +155,7 @@ export default function RemindersSection({ todayByItem = {}, limit, reminders, o
           ]}
         />
       )}
-      <div data-tour="create" className="mb-3 flex items-center justify-end gap-2.5">
+      <div data-tour="create" className="mb-3 flex items-center justify-end gap-2">
         {reminders.length >= limit && (
           <span className="text-note text-muted-foreground">已达上限 {limit} 条</span>
         )}
@@ -169,7 +169,7 @@ export default function RemindersSection({ todayByItem = {}, limit, reminders, o
       </div>
 
       {reminders.length > 0 ? (
-        <div data-tour="reminders" className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+        <div data-tour="reminders" className="overflow-hidden rounded-lg bg-card shadow-[var(--neu-raised-sm)]">
           {reminders.map((item, index) => (
             <Disclosure key={item.id} open animateOnMount={arrived.has(item.id)}>
               <ReminderRow
@@ -234,7 +234,7 @@ function ReminderRow({ item, done, selected, divided, onChange, onEdit, onTest }
 
   return (
     <article data-item-id={item.id} className={cn(
-      'group/row flex min-h-[70px] items-center gap-3 px-3.5 py-2.5 transition-colors',
+      'group/row flex min-h-[70px] items-center gap-3 px-4 py-2 transition-colors',
       divided && 'border-t border-border',
       !selected && 'hover:bg-accent/40',
       selected && 'bg-accent/55'
@@ -248,17 +248,17 @@ function ReminderRow({ item, done, selected, divided, onChange, onEdit, onTest }
         <span className="flex min-w-0 items-center gap-2">
           <span className={cn('truncate text-sm font-medium', !item.enabled && 'text-muted-foreground')}>{item.name || '未命名提醒'}</span>
           {item.priority === 'high' && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-warning/12 px-1.5 py-0.5 text-note text-warning">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-warning/12 px-1.5 py-1 text-note text-warning">
               <Flag className="size-3" />重要
             </span>
           )}
           {item.strict && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-destructive/10 px-1.5 py-0.5 text-note text-destructive-strong">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-destructive/10 px-1.5 py-1 text-note text-destructive-strong">
               <Lock className="size-3" />严格
             </span>
           )}
         </span>
-        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-note text-muted-foreground">
+        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-note text-muted-foreground">
           <span className="inline-flex items-center gap-1"><Clock3 className="size-3" />每 {describeSeconds(item.intervalSeconds)}</span>
           <span className="tabular-nums">{item.enabled ? `下次 ${formatNext(nextAt)}` : '已暂停'}</span>
           {item.dailyGoal && (
@@ -400,7 +400,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
       </EditorSection>
 
       <EditorSection icon={<MessageSquareText />} title="内容" hint="每行一条，触发时随机选取；留空则使用内置文案">
-        <div data-setting="普通文案" className="flex flex-col gap-1.5 py-2.5">
+        <div data-setting="普通文案" className="flex flex-col gap-1.5 py-2">
           <span className="flex items-center gap-1.5 text-sm">
             普通文案
             <BuiltinTextHelp name={name.trim() || item.name} onInsert={insertBuiltin} />
@@ -521,7 +521,7 @@ function BuiltinTextHelp({ name, onInsert }: {
         >
           <p className="text-xs font-medium">内置文案 · {label}</p>
           <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">留空时会从这里随机挑一条；点一条插入到普通文案。</p>
-          <div className="mt-2 flex max-h-56 flex-col gap-0.5 overflow-y-auto">
+          <div className="mt-2 flex max-h-56 flex-col gap-1 overflow-y-auto">
             {texts.map((text) => (
               <button
                 key={text}

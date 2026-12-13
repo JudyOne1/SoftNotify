@@ -140,7 +140,7 @@ export default function SchedulesSection({ todayByItem = {}, limit, schedules, o
           ]}
         />
       )}
-      <div className="mb-3 flex items-center justify-end gap-2.5">
+      <div className="mb-3 flex items-center justify-end gap-2">
         {schedules.length >= limit && (
           <span className="text-note text-muted-foreground">已达上限 {limit} 条</span>
         )}
@@ -154,7 +154,7 @@ export default function SchedulesSection({ todayByItem = {}, limit, schedules, o
       </div>
 
       {schedules.length > 0 ? (
-        <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+        <div className="overflow-hidden rounded-lg bg-card shadow-[var(--neu-raised-sm)]">
           {schedules.map((item, index) => (
             <Disclosure key={item.id} open animateOnMount={arrived.has(item.id)}>
               <ScheduleRow
@@ -200,7 +200,7 @@ function ScheduleRow({ item, done, selected, divided, onChange, onEdit, onTest }
 }): React.JSX.Element {
   return (
     <article data-item-id={item.id} className={cn(
-      'group/row flex min-h-[70px] items-center gap-3 px-3.5 py-2.5 transition-colors',
+      'group/row flex min-h-[70px] items-center gap-3 px-4 py-2 transition-colors',
       divided && 'border-t border-border',
       !selected && 'hover:bg-accent/40',
       selected && 'bg-accent/55'
@@ -214,12 +214,12 @@ function ScheduleRow({ item, done, selected, divided, onChange, onEdit, onTest }
         <span className="flex min-w-0 items-center gap-2">
           <span className={cn('truncate text-sm font-medium', !item.enabled && 'text-muted-foreground')}>{item.name || '未命名日程'}</span>
           {item.priority === 'high' && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-warning/12 px-1.5 py-0.5 text-note text-warning">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-warning/12 px-1.5 py-1 text-note text-warning">
               <Flag className="size-3" />重要
             </span>
           )}
         </span>
-        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-note text-muted-foreground">
+        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-note text-muted-foreground">
           <span className="inline-flex min-w-0 items-center gap-1 tabular-nums" title={item.date ? `${item.date} ${item.time}` : item.time}>
             <CalendarDays className="size-3 flex-none" />
             <span className="truncate">{item.date ? `${item.date} ${item.time}` : item.time}</span>

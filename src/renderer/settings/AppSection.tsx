@@ -112,7 +112,7 @@ export default function AppSection({
           </div>
         </PageMenu>
         <PageMenu label="关于与更新">
-          <div className="flex flex-col gap-2.5 px-1 pb-1">
+          <div className="flex flex-col gap-2 px-1 pb-1">
             <div>
               <p className="text-ui font-medium">SoftNotify {appVersion ? `v${appVersion}` : ''}</p>
               <p className="mt-0.5 text-note leading-relaxed text-muted-foreground">{updateHint}</p>

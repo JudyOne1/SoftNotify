@@ -95,7 +95,7 @@ export default function StatsSection(): React.JSX.Element {
         )}
       </div>
 
-      <div className="rounded-lg border border-border bg-card p-4 shadow-[var(--neu-raised)]">
+      <div className="rounded-lg bg-card p-4 shadow-[var(--neu-raised)]">
         {stats ? (
           <>
             <ActivityHeatmap
@@ -128,7 +128,7 @@ export default function StatsSection(): React.JSX.Element {
       </div>
 
       <h2 className="mt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">今日进度</h2>
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2">
         <Disclosure open={configFailed}>
           <ErrorBlock text="读不到提醒配置，今日进度暂不可用" onRetry={load} />
         </Disclosure>
@@ -140,18 +140,18 @@ export default function StatsSection(): React.JSX.Element {
         {/* 与概览页「今日目标」同一份数据、同一套呈现：一张卡 + 分隔线，
             不要每条进度各占一张卡把页面拉长 */}
         {config && !configFailed && (goalItems.length > 0 || otherItems.length > 0) && (
-          <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
+          <div className="overflow-hidden rounded-lg bg-card shadow-[var(--neu-raised-sm)]">
             <div className="divide-y divide-border px-4">
               {goalItems.map((r) => {
                 const done = stats?.todayByItem[r.id] ?? 0
                 const pct = Math.min(100, Math.round((done / (r.dailyGoal ?? 1)) * 100))
                 const streak = computeStreak(stats?.itemDaily[r.id] ?? {}, r.dailyGoal ?? 1)
                 return (
-                  <div key={r.id} className="flex items-center gap-3 py-2.5">
+                  <div key={r.id} className="flex items-center gap-3 py-2">
                     <span className="min-w-0 flex-1 truncate text-ui">
                       {r.name}
                       {streak > 0 && (
-                        <span className="ml-1.5 inline-flex items-center gap-0.5 align-middle text-warning">
+                        <span className="ml-1.5 inline-flex items-center gap-1 align-middle text-warning">
                           <Flame className="size-3" />
                           {streak}
                         </span>
@@ -181,7 +181,7 @@ export default function StatsSection(): React.JSX.Element {
           </div>
         )}
         {stats && stats.todayFocus > 0 && (
-          <div className="flex items-center gap-2 rounded-lg border border-border bg-card p-3 text-ui text-muted-foreground shadow-[var(--neu-raised-sm)]">
+          <div className="flex items-center gap-2 rounded-lg bg-card p-3 text-ui text-muted-foreground shadow-[var(--neu-raised-sm)]">
             <Timer className="size-4 text-primary" />
             今日专注 {stats.todayFocus} 个
           </div>

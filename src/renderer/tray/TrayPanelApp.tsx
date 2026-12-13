@@ -224,7 +224,7 @@ export default function TrayPanelApp(): React.JSX.Element {
 
   if (!config || !snapshot) {
     return (
-      <div className="flex h-screen items-center justify-center bg-background px-3.5 text-sm text-muted-foreground">
+      <div className="flex h-screen items-center justify-center bg-background px-4 text-sm text-muted-foreground">
         {loadFailed ? (
           <div className="w-full">
             <ErrorBlock text="读不到提醒状态" onRetry={() => setNonce((n) => n + 1)} />
@@ -255,9 +255,9 @@ export default function TrayPanelApp(): React.JSX.Element {
 
   return (
     <div className="anim-panel-in relative flex h-screen select-none flex-col overflow-hidden bg-background text-foreground">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3.5">
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
         <h1 className="sr-only">SoftNotify 托盘面板</h1>
-        <span className="flex size-6 items-center justify-center rounded-md bg-primary/12 text-primary">
+        <span className="flex size-6 items-center justify-center rounded-md bg-muted text-muted-foreground">
           <BellRing className="size-3.5" />
         </span>
         <span className="min-w-0 flex-1 truncate text-ui font-semibold">SoftNotify</span>
@@ -269,7 +269,7 @@ export default function TrayPanelApp(): React.JSX.Element {
       </header>
 
       <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <section className="flex shrink-0 items-center gap-2.5 border-b border-border px-3.5 py-2.5">
+        <section className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2">
           <span className={cn('size-2 flex-none rounded-full', tone.dot)} aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <div className={cn('text-ui font-semibold leading-tight', tone.text)}>{status.label}</div>
@@ -299,7 +299,7 @@ export default function TrayPanelApp(): React.JSX.Element {
         </section>
 
         {showFallback && (
-          <section className="flex shrink-0 items-center gap-1.5 border-b border-border bg-warning/10 px-3.5 py-1.5 text-note leading-tight text-warning">
+          <section className="flex shrink-0 items-center gap-1.5 border-b border-border bg-warning/10 px-4 py-1.5 text-note leading-tight text-warning">
             <BellOff className="size-3.5 flex-none" aria-hidden="true" />
             <button
               type="button"
@@ -328,7 +328,7 @@ export default function TrayPanelApp(): React.JSX.Element {
             {pauseActive && (
               <button
                 type="button"
-                className="flex w-full flex-1 cursor-pointer items-center rounded-md bg-primary/12 px-2.5 text-left text-ui font-medium text-primary hover:bg-primary/18"
+                className="flex w-full flex-1 cursor-pointer items-center rounded-md bg-primary/12 px-2 text-left text-ui font-medium text-primary hover:bg-primary/18"
                 onClick={() => void resume()}
               >
                 恢复提醒
@@ -338,7 +338,7 @@ export default function TrayPanelApp(): React.JSX.Element {
               <button
                 key={minutes}
                 type="button"
-                className="flex w-full flex-1 cursor-pointer items-center rounded-md flex-1 px-2.5 text-left text-ui hover:bg-accent"
+                className="flex w-full flex-1 cursor-pointer items-center rounded-md flex-1 px-2 text-left text-ui hover:bg-accent"
                 onClick={() => void patch(
                   { paused: false, pausedUntil: Date.now() + minutes * 60_000 },
                   `已暂停 ${minutes >= 60 ? `${minutes / 60} 小时` : `${minutes} 分钟`}`,
@@ -350,7 +350,7 @@ export default function TrayPanelApp(): React.JSX.Element {
             ))}
             <button
               type="button"
-              className="flex w-full flex-1 cursor-pointer items-center rounded-md flex-1 px-2.5 text-left text-ui text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="flex w-full flex-1 cursor-pointer items-center rounded-md flex-1 px-2 text-left text-ui text-muted-foreground hover:bg-accent hover:text-foreground"
               onClick={() => void patch({ paused: true, pausedUntil: null }, '提醒已暂停', 'info')}
             >
               暂停直到手动恢复
@@ -396,7 +396,7 @@ export default function TrayPanelApp(): React.JSX.Element {
           </section>
         ) : (
           <section className="grid shrink-0 grid-cols-2 divide-x divide-border border-b border-border">
-            <div className="min-w-0 px-3.5 py-2.5">
+            <div className="min-w-0 px-4 py-2">
               <div className="mb-1 flex items-center gap-1.5 text-note text-muted-foreground">
                 <AlarmClock className="size-3.5" />下一个提醒
               </div>
@@ -418,7 +418,7 @@ export default function TrayPanelApp(): React.JSX.Element {
                 <div className="text-ui text-muted-foreground">暂无提醒</div>
               )}
             </div>
-            <div className="min-w-0 px-3.5 py-2.5">
+            <div className="min-w-0 px-4 py-2">
               <div className="mb-1 text-note text-muted-foreground">今日 {today.checkins} 次打卡</div>
               <div className="h-1 overflow-hidden rounded-full bg-muted">
                 <div className="h-full rounded-full bg-primary transition-[width] duration-[400ms] ease-[var(--ease-signature)]" style={{ width: `${progress}%` }} />
@@ -432,7 +432,7 @@ export default function TrayPanelApp(): React.JSX.Element {
           </section>
         )}
 
-        <section className="grid shrink-0 grid-cols-2 gap-2 border-b border-border px-3.5 py-2.5">
+        <section className="grid shrink-0 grid-cols-2 gap-2 border-b border-border px-4 py-2">
           <Button
             variant={panel === 'checkin' ? 'default' : 'secondary'}
             size="sm"
@@ -462,7 +462,7 @@ export default function TrayPanelApp(): React.JSX.Element {
         </section>
 
         {panel === 'status' && (
-        <section className="flex min-h-0 flex-1 flex-col border-b border-border px-3.5 pt-1.5 pb-2">
+        <section className="flex min-h-0 flex-1 flex-col border-b border-border px-4 pt-1.5 pb-2">
           <div className="mb-0.5 flex flex-none items-center justify-between gap-2">
             <p className="text-note text-muted-foreground">最近</p>
             <button
@@ -490,7 +490,7 @@ export default function TrayPanelApp(): React.JSX.Element {
               <p className="py-1 text-ui text-muted-foreground">还没有提醒记录</p>
             ) : (
               recent.map((entry) => (
-                <div key={`${entry.at}`} className="flex items-center gap-2 py-0.5 text-ui">
+                <div key={`${entry.at}`} className="flex items-center gap-2 py-1 text-ui">
                   <span className="min-w-0 flex-1 truncate" title={entry.text}>{entry.text}</span>
                   <span className="flex-none text-note tabular-nums text-muted-foreground">{formatListTime(entry.at)}</span>
                 </div>
@@ -500,7 +500,7 @@ export default function TrayPanelApp(): React.JSX.Element {
         </section>
         )}
 
-        <section className="flex shrink-0 items-center gap-2.5 px-3.5 py-2.5">
+        <section className="flex shrink-0 items-center gap-2 px-4 py-2">
           <Layers3 className="size-4 flex-none text-muted-foreground" />
           <span
             className="min-w-0 flex-1 truncate text-ui"

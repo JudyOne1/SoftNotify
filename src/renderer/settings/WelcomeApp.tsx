@@ -250,7 +250,7 @@ export default function WelcomeApp(): React.JSX.Element {
   return (
     <div className="content-ambient h-screen overflow-hidden">
       <main className="mx-auto flex h-full min-h-0 w-full max-w-[440px] flex-col px-8 py-6 text-foreground">
-        <div className="mb-2 flex items-center gap-2.5">
+        <div className="mb-2 flex items-center gap-2">
           <span aria-hidden="true" className="flex size-7 flex-none items-center justify-center rounded-md bg-primary/15 text-primary">
             <AlarmClock className="size-4" />
           </span>
@@ -279,8 +279,8 @@ export default function WelcomeApp(): React.JSX.Element {
         </p>
 
         {/* 四条说明收进一张卡：和主窗口同一套「卡片 + 图标锚点 + 分隔线」，不再是一屏散文字 */}
-        <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
-          <dl className="divide-y divide-border px-3.5">
+        <div className="overflow-hidden rounded-lg bg-card shadow-[var(--neu-raised-sm)]">
+          <dl className="divide-y divide-border px-4">
             {[
               { t: '什么时候响', d: '按你设的间隔（比如每 60 分钟），或者每天的固定时间（比如 23:00 该睡了）。', icon: AlarmClock },
               { t: '什么时候不响', d: '安静时段（默认 22:00 到次日 08:00）、你手动暂停的时候。全屏应用里也可以选择安静。', icon: Moon },
@@ -291,7 +291,7 @@ export default function WelcomeApp(): React.JSX.Element {
               return (
                 <div key={row.t} className="py-1">
                   <dt className="flex items-center gap-1.5 text-ui font-semibold">
-                    <span aria-hidden="true" className="flex size-5 flex-none items-center justify-center rounded-md bg-primary/12 text-primary">
+                    <span aria-hidden="true" className="flex size-5 flex-none items-center justify-center rounded-md bg-muted text-muted-foreground">
                       <Icon className="size-3" />
                     </span>
                     {row.t}
@@ -315,7 +315,7 @@ export default function WelcomeApp(): React.JSX.Element {
         <p className="mb-3 text-note leading-relaxed text-muted-foreground">
           平时不用打开主窗口，托盘就能完成大部分操作：
         </p>
-        <div className="rounded-lg border border-border bg-card/60 p-4">
+        <div className="rounded-lg bg-card/60 p-4">
           <p className="text-ui font-semibold">左键托盘图标打开面板</p>
           <ul className="mt-2 flex flex-col gap-1.5 text-note leading-relaxed text-muted-foreground">
             <li>暂停 / 恢复提醒，或临时暂停一段时间</li>
@@ -330,7 +330,7 @@ export default function WelcomeApp(): React.JSX.Element {
         <p className="mb-3 text-note leading-relaxed text-muted-foreground">
           选完只是建几条提醒，名字、间隔、目标之后都能改。
         </p>
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2">
           {BUNDLES.map((b) => {
             const Icon = b.icon
             return (
@@ -340,7 +340,7 @@ export default function WelcomeApp(): React.JSX.Element {
                 aria-pressed={picked === b.id}
                 onClick={() => setPicked(b.id)}
                 className={cn(
-                  'flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-card p-3 text-left shadow-[var(--neu-raised-sm)] transition-[filter,box-shadow] duration-[150ms] ease-[var(--ease-signature)]',
+                  'flex cursor-pointer items-center gap-3 rounded-lg bg-card p-3 text-left shadow-[var(--neu-raised-sm)] transition-[filter,box-shadow] duration-[150ms] ease-[var(--ease-signature)]',
                   picked === b.id ? 'ring-1 ring-primary' : 'hover:brightness-110'
                 )}
               >
@@ -359,7 +359,7 @@ export default function WelcomeApp(): React.JSX.Element {
             )
           })}
         </div>
-        <div className="mt-4 rounded-lg border border-border bg-card/60 p-3">
+        <div className="mt-4 rounded-lg bg-card/60 p-3">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-ui font-semibold">同时开启语音提醒</p>
@@ -396,7 +396,7 @@ export default function WelcomeApp(): React.JSX.Element {
             </div>
           </div>
         </div>
-        <div className="mt-4 rounded-lg border border-border bg-card/60 p-3">
+        <div className="mt-4 rounded-lg bg-card/60 p-3">
           <p className="text-ui font-semibold">托盘里也能操作</p>
           <p className="mt-1 text-note leading-relaxed text-muted-foreground">
             开始后不用打开主窗口：左键托盘图标可以暂停、补打卡、开始专注，或看最近记录。

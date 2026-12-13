@@ -30,7 +30,7 @@ function PageMenu({ label, children, icon: Icon = Settings, className }: {
         >
           {/* 标题与行共用同一层内缩：标题单独挂在外层会比内容凸出来一截。
               内缩放在这层而不是每一行上 —— 行原语本身不带左右内距，漏一次就贴边一次。 */}
-          <div className="px-2.5">
+          <div className="px-2">
             <p className="pt-1 pb-1.5 text-note font-medium text-muted-foreground">{label}</p>
             {children}
           </div>

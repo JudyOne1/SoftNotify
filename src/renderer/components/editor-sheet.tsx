@@ -126,13 +126,13 @@ function EditorSheet({ open, title, description, onClose, deletion, children }: 
           {children}
         </div>
         <Disclosure open={!!deletion?.armed} className="shrink-0 border-t border-border bg-destructive/8">
-          <div className="flex flex-wrap items-center gap-2 px-5 py-2.5">
+          <div className="flex flex-wrap items-center gap-2 px-5 py-2">
             <span className="min-w-0 flex-1 text-xs leading-relaxed text-destructive">{deletion?.confirmText}</span>
             <Button variant="ghost" size="sm" onClick={() => deletion?.onArm(false)}>取消</Button>
             <Button variant="destructive" size="sm" onClick={() => deletion?.onConfirm()}>确认删除</Button>
           </div>
         </Disclosure>
-        <footer className="flex min-h-14 shrink-0 items-center gap-3 border-t border-border px-5 py-2.5">
+        <footer className="flex min-h-14 shrink-0 items-center gap-3 border-t border-border px-5 py-2">
           {deletion && <DeleteButton label={deletion.label} onClick={() => deletion.onArm(true)} />}
           <span className="text-xs text-muted-foreground">修改会自动保存</span>
           <Button variant="default" size="sm" className="ml-auto" onClick={requestClose}>完成</Button>

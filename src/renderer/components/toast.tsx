@@ -91,7 +91,7 @@ export function Toast({
         toast.leaving ? 'anim-toast-out' : 'toast-enter',
         position === 'top-right' && 'toast-fixed fixed top-3.5 right-4 rounded-lg px-3 py-2',
         position === 'bottom-left' && 'fixed bottom-4 left-4 max-w-[calc(100vw-2rem)] rounded-lg px-3 py-2',
-        position === 'tray-bar' && 'relative w-full shrink-0 border-x-0 border-b-0 px-3.5 py-2 text-note',
+        position === 'tray-bar' && 'relative w-full shrink-0 border-x-0 border-b-0 px-4 py-2 text-note',
         isError && 'border-destructive/40'
       )}
     >
