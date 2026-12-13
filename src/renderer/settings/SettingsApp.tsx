@@ -228,6 +228,23 @@ export default function SettingsApp(): React.JSX.Element {
     setOpenGroups((prev) => (prev.has(groupLabel) ? prev : new Set(prev).add(groupLabel)))
   }, [groupLabel])
 
+  /** 侧栏版本号 → 应用与数据页的「关于与更新」：切页后滚过去并闪一下 */
+  const goToAbout = (): void => {
+    setLeaf('app')
+    let tries = 0
+    const focus = (): void => {
+      const el = document.getElementById('about-section')
+      if (!el) {
+        if (tries++ < 16) requestAnimationFrame(focus)
+        return
+      }
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      el.classList.add('about-flash')
+      window.setTimeout(() => el.classList.remove('about-flash'), 1500)
+    }
+    requestAnimationFrame(focus)
+  }
+
   const toggleGroup = (label: string): void => {
     setOpenGroups((prev) => {
       const next = new Set(prev)
@@ -733,7 +750,14 @@ export default function SettingsApp(): React.JSX.Element {
                 {sidebarStatus?.label ?? (paused ? '提醒已暂停' : '提醒运行中')}
               </div>
               <div className="mt-1 flex items-center justify-between gap-1">
-                <span className="tabular-nums" title={`SoftNotify v${appVersion}`}>v{appVersion}</span>
+                <button
+                  type="button"
+                  onClick={goToAbout}
+                  title="关于与更新：版本、更新记录与源码"
+                  className="cursor-pointer rounded-sm tabular-nums transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                >
+                  v{appVersion}
+                </button>
                 <div className="flex items-center gap-0.5">
                   <Tooltip label={cfg.soundEnabled ? '静音' : '开启声音'}>
                     <button

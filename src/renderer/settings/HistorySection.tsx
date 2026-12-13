@@ -85,8 +85,10 @@ export default function HistorySection({ onOpenSource }: {
       {!failed && items === null && (
         <div className="rounded-lg p-4 text-center text-sm text-muted-foreground shadow-[var(--neu-inset-sm)]">加载中…</div>
       )}
+      {/* 筛选条自己是一张卡：输入框和两个下拉都是「透明底 + 1px 阴影环」的控件，
+          它们靠卡片底面才成立；直接贴在页面背景上会变成三个空框。 */}
       {items !== null && (
-        <div className="mb-3 flex flex-col gap-2">
+        <div className="mb-3 flex flex-col gap-2 rounded-lg bg-card p-3 shadow-[var(--neu-raised-sm)]">
           <label className="relative block">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索提醒内容或名称" aria-label="搜索历史记录" className="h-9 pl-8" />
@@ -99,7 +101,7 @@ export default function HistorySection({ onOpenSource }: {
               onChange={setRange}
               label="历史时间范围"
               placeholder="全部时间"
-              className="h-9 max-w-full border-0 text-sm shadow-[var(--neu-raised-sm)]"
+              className="h-9 max-w-full text-sm shadow-[var(--neu-raised-sm)]"
             />
             <Select value={resultFilter} onValueChange={(value) => setResultFilter(value as ResultFilter)}>
               <SelectTrigger className="h-9 w-32" aria-label="历史处理结果"><SelectValue /></SelectTrigger>

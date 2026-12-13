@@ -4,6 +4,7 @@ import type { Profile, ProfileAuto, ProfileAutoRule, ReminderItem, ScheduleItem 
 import { profileInEffect } from '@shared/profile-core'
 import { EditorSection, EditorSheet, Field } from '@/components/editor-sheet'
 import { PageMenu } from '@/components/page-menu'
+import PageActions from '@/components/page-actions'
 import { SettingsRow } from '@/settings/SettingsGroup'
 import { Button } from '@/components/ui/button'
 import { Disclosure } from '@/components/disclosure'
@@ -202,6 +203,60 @@ export default function ProfilesSection({
         </div>
       )}
 
+      <PageActions>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={profiles.length >= limit}
+          title={profiles.length >= limit ? `最多 ${limit} 个模式` : undefined}
+          onClick={() => setCreating(true)}
+        >
+          <Plus />
+          新建模式
+        </Button>
+        <PageMenu label="模式设置">
+          <SettingsRow
+            label="什么时候自动切换"
+            hint="到点自己换模式，开着时手动切换只维持到下一个时间点"
+          >
+            <SettingsSwitch checked={profileAuto.enabled} onCheckedChange={(v) => patchAuto({ enabled: v })} />
+          </SettingsRow>
+        </PageMenu>
+      </PageActions>
+
+      {creating && (
+        <div className="mb-3 flex items-center gap-2 rounded-lg border border-border bg-card p-2 shadow-[var(--neu-raised-sm)]">
+          <Input
+            autoFocus
+            value={name}
+            maxLength={20}
+            placeholder="模式名，如：工作"
+            aria-label="新模式名称"
+            onChange={(event) => {
+              setName(event.target.value)
+              if (createError === '先给模式起个名字') setCreateError('')
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') void save()
+              if (event.key === 'Escape') cancelCreate()
+            }}
+          />
+          <Button
+            variant="default"
+            size="sm"
+            disabled={!name.trim() || awaitingCreate || profiles.length >= limit}
+            title={profiles.length >= limit ? `最多 ${limit} 个模式` : !name.trim() ? '先输入模式名称' : undefined}
+            className="disabled:opacity-40 disabled:shadow-none"
+            onClick={() => void save()}
+          >
+            创建
+          </Button>
+          <Button variant="ghost" size="sm" onClick={cancelCreate}>
+            取消
+          </Button>
+        </div>
+      )}
+
       {profiles.length > 0 ? (
         <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
           {profiles.map((profile, index) => {
@@ -265,65 +320,6 @@ export default function ProfilesSection({
           <p className="mt-1 text-xs text-muted-foreground">为常用的提醒组合创建一个模式</p>
         </div>
       )}
-
-      {/* 新建收在列表末尾：平时只占一行「＋ 新建模式」，点开才出现输入框。
-          常驻一个空输入框更像一张表单，也把「当前模式」挤到了第二屏。 */}
-      <div className="mt-2 flex items-center gap-2">
-        {creating ? (
-          <>
-            <Input
-              autoFocus
-              value={name}
-              maxLength={20}
-              placeholder="模式名，如：工作"
-              aria-label="新模式名称"
-              onChange={(event) => {
-                setName(event.target.value)
-                if (createError === '先给模式起个名字') setCreateError('')
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') void save()
-                if (event.key === 'Escape') cancelCreate()
-              }}
-            />
-            <Button
-              variant="default"
-              size="sm"
-              disabled={!name.trim() || awaitingCreate || profiles.length >= limit}
-              title={profiles.length >= limit ? `最多 ${limit} 个模式` : !name.trim() ? '先输入模式名称' : undefined}
-              className="disabled:opacity-40 disabled:shadow-none"
-              onClick={() => void save()}
-            >
-              创建
-            </Button>
-            <Button variant="ghost" size="sm" onClick={cancelCreate}>
-              取消
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="justify-start"
-              disabled={profiles.length >= limit}
-              title={profiles.length >= limit ? `最多 ${limit} 个模式` : undefined}
-              onClick={() => setCreating(true)}
-            >
-              <Plus />
-              新建模式
-            </Button>
-            <PageMenu label="模式设置" className="ml-auto">
-              <SettingsRow
-                label="什么时候自动切换"
-                hint="到点自己换模式，开着时手动切换只维持到下一个时间点"
-              >
-                <SettingsSwitch checked={profileAuto.enabled} onCheckedChange={(v) => patchAuto({ enabled: v })} />
-              </SettingsRow>
-            </PageMenu>
-          </>
-        )}
-      </div>
 
       {(createError || profiles.length >= limit) && (
         <p role={createError ? 'alert' : undefined} className="mt-1 text-note leading-relaxed text-destructive">

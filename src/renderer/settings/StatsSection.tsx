@@ -3,6 +3,7 @@ import { Flame, Timer } from 'lucide-react'
 import type { Config, StatsSummary } from '@shared/types'
 import { computeStreak } from '@shared/streak-core'
 import { ActivityHeatmap } from '@/components/ui/activity-heatmap'
+import PageActions from '@/components/page-actions'
 import { Button } from '@/components/ui/button'
 import { ErrorBlock } from '@/components/error-block'
 import { Disclosure } from '@/components/disclosure'
@@ -77,7 +78,7 @@ export default function StatsSection(): React.JSX.Element {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <PageActions>
         <SegmentedControl
           label="活跃图视角"
           value={view}
@@ -87,13 +88,14 @@ export default function StatsSection(): React.JSX.Element {
         <Button variant="secondary" size="sm" onClick={() => void exportStats()}>
           导出 JSON
         </Button>
-        <span role="status" aria-live="polite" className="text-xs text-success">
-          {exported ? '已导出' : ''}
-        </span>
-        {exportFailed && (
-          <span className="text-xs text-destructive">没能写入该位置，换一个文件夹再试</span>
-        )}
-      </div>
+      </PageActions>
+
+      <span role="status" aria-live="polite" className="empty:hidden text-right text-xs text-success">
+        {exported ? '已导出' : ''}
+      </span>
+      {exportFailed && (
+        <p className="text-right text-xs text-destructive">没能写入该位置，换一个文件夹再试</p>
+      )}
 
       <div className="rounded-lg border border-border bg-card p-4 shadow-[var(--neu-raised)]">
         {stats ? (

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Bell, CalendarDays, Flag, MessageSquareText, Pencil, Play, Repeat2, Settings2, SlidersHorizontal, Target } from 'lucide-react'
 import type { ScheduleItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { SCHEDULE_PRESETS } from '@shared/templates'
+import PageActions from '@/components/page-actions'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
 import { DatePicker } from '@/components/date-picker'
 import { Disclosure } from '@/components/disclosure'
@@ -140,18 +141,20 @@ export default function SchedulesSection({ todayByItem = {}, limit, schedules, o
           ]}
         />
       )}
-      <div className="mb-3 flex items-center justify-end gap-2.5">
-        {schedules.length >= limit && (
-          <span className="text-note text-muted-foreground">已达上限 {limit} 条</span>
-        )}
-        <CreateMenu
-          label="新建日程"
-          options={createOptions}
-          disabled={schedules.length >= limit}
-          title={schedules.length >= limit ? `最多 ${limit} 条日程` : undefined}
-          onSelect={add}
-        />
-      </div>
+      <PageActions>
+        <div className="flex items-center gap-2.5">
+          {schedules.length >= limit && (
+            <span className="text-note text-muted-foreground">已达上限 {limit} 条</span>
+          )}
+          <CreateMenu
+            label="新建日程"
+            options={createOptions}
+            disabled={schedules.length >= limit}
+            title={schedules.length >= limit ? `最多 ${limit} 条日程` : undefined}
+            onSelect={add}
+          />
+        </div>
+      </PageActions>
 
       {schedules.length > 0 ? (
         <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">

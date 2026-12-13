@@ -684,6 +684,26 @@ body.native-material {
   }
 }
 
+/* 从侧栏版本号跳过来时，「关于与更新」闪一圈：光靠滚动到位，
+   用户不一定知道该看哪一块 */
+.about-flash {
+  border-radius: 10px;
+  animation: about-flash 1.4s var(--ease-signature);
+}
+
+@keyframes about-flash {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  18% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 42%, transparent);
+  }
+  60% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
+  }
+}
+
 .toast-enter {
   animation: toast-in var(--dur-standard) var(--ease-entrance) both;
 }

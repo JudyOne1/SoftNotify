@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Database, Download, GitFork, HelpCircle, RefreshCw, Settings2, Trash2 } from 'lucide-react'
+import { Database, Download, GitFork, HelpCircle, History, Info, RefreshCw, Settings2, Trash2 } from 'lucide-react'
 import type { Config, UpdateEvent, UpdateStatus } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatClock } from '@/lib/format'
-import { PageMenu } from '@/components/page-menu'
 import { SettingsGroup, SettingsRow } from './SettingsGroup'
 import { SettingsSwitch } from '@/components/settings-switch'
 import type { SettingsActions } from './useSettingsActions'
@@ -61,79 +60,6 @@ export default function AppSection({
   const lastTestedAt = actions.lastTestedAt
   return (
     <>
-      <div className="mb-3 flex justify-end gap-1">
-        <PageMenu label="数据清理" icon={Trash2}>
-          <div className="flex flex-col gap-2 px-1 pb-1">
-            <p className="text-note leading-relaxed text-muted-foreground">只删除本机记录，不影响提醒配置。</p>
-            {clearArmed === 'history' ? (
-              <div className="rounded-md border border-destructive/40 bg-destructive/5 p-2">
-                <p role="alert" className="text-note leading-relaxed text-destructive">确认清空全部提醒历史？无法恢复。</p>
-                <div className="mt-2 flex justify-end gap-2">
-                  <Button variant="ghost" size="sm" onClick={() => setClearArmed(null)}>取消</Button>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => {
-                      setClearArmed(null)
-                      void actions.clearHistory()
-                    }}
-                  >
-                    确认清空
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <Button variant="secondary" size="sm" onClick={() => setClearArmed('history')}>
-                清空提醒历史
-              </Button>
-            )}
-            {clearArmed === 'stats' ? (
-              <div className="rounded-md border border-destructive/40 bg-destructive/5 p-2">
-                <p role="alert" className="text-note leading-relaxed text-destructive">确认清空全部打卡、活跃与专注统计？无法恢复。</p>
-                <div className="mt-2 flex justify-end gap-2">
-                  <Button variant="ghost" size="sm" onClick={() => setClearArmed(null)}>取消</Button>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => {
-                      setClearArmed(null)
-                      void actions.clearStats()
-                    }}
-                  >
-                    确认清空
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <Button variant="secondary" size="sm" onClick={() => setClearArmed('stats')}>
-                清空统计数据
-              </Button>
-            )}
-          </div>
-        </PageMenu>
-        <PageMenu label="关于与更新">
-          <div className="flex flex-col gap-2.5 px-1 pb-1">
-            <div>
-              <p className="text-ui font-medium">SoftNotify {appVersion ? `v${appVersion}` : ''}</p>
-              <p className="mt-0.5 text-note leading-relaxed text-muted-foreground">{updateHint}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="secondary" size="sm" disabled={checking} onClick={onCheckUpdate}>
-                <RefreshCw className={checking ? 'animate-spin' : undefined} />
-                {checking ? '检查中' : '检查更新'}
-              </Button>
-              <Button variant="secondary" size="sm" onClick={() => void window.notifyAPI.openExternal(`${REPO_URL}/releases/latest`)}>
-                <Download />
-                下载页
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => void window.notifyAPI.openExternal(REPO_URL)}>
-                <GitFork />
-                GitHub
-              </Button>
-            </div>
-          </div>
-        </PageMenu>
-      </div>
       <SettingsGroup icon={<Settings2 />} title="应用与权限" hint="明暗主题、开机自启与通知权限；其余都在应用内完成">
         <SettingsRow label="明暗主题">
           <Select value={config.themeMode} onValueChange={(v) => void actions.patch({ themeMode: v as Config['themeMode'] })}>
@@ -235,6 +161,83 @@ export default function AppSection({
           )}
         </SettingsRow>
       </SettingsGroup>
+
+      <SettingsGroup icon={<Trash2 />} title="数据清理" hint="只删除本机记录，不影响提醒配置">
+        <SettingsRow label="提醒历史" hint="最近 50 条提醒记录；清空后不可恢复，提醒本身不受影响">
+          {clearArmed === 'history' ? (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <span role="alert" className="text-note text-destructive">确认清空？无法恢复</span>
+              <Button variant="ghost" size="sm" onClick={() => setClearArmed(null)}>取消</Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => {
+                  setClearArmed(null)
+                  void actions.clearHistory()
+                }}
+              >
+                确认清空
+              </Button>
+            </div>
+          ) : (
+            <Button variant="secondary" size="sm" onClick={() => setClearArmed('history')}>
+              清空提醒历史
+            </Button>
+          )}
+        </SettingsRow>
+        <SettingsRow label="统计数据" hint="打卡、活跃与专注统计；清空后不可恢复">
+          {clearArmed === 'stats' ? (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <span role="alert" className="text-note text-destructive">确认清空？无法恢复</span>
+              <Button variant="ghost" size="sm" onClick={() => setClearArmed(null)}>取消</Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => {
+                  setClearArmed(null)
+                  void actions.clearStats()
+                }}
+              >
+                确认清空
+              </Button>
+            </div>
+          ) : (
+            <Button variant="secondary" size="sm" onClick={() => setClearArmed('stats')}>
+              清空统计数据
+            </Button>
+          )}
+        </SettingsRow>
+      </SettingsGroup>
+
+      <div id="about-section">
+        <SettingsGroup icon={<Info />} title="关于与更新" hint="版本、更新记录与源码">
+          <SettingsRow label="当前版本">
+            <span className="text-ui font-medium tabular-nums">SoftNotify {appVersion ? `v${appVersion}` : '—'}</span>
+          </SettingsRow>
+          <SettingsRow label="检查更新" hint={updateHint || '手动检查一次是否有新版本'}>
+            <Button variant="secondary" size="sm" disabled={checking} onClick={onCheckUpdate}>
+              <RefreshCw className={checking ? 'animate-spin' : undefined} />
+              {checking ? '检查中' : '检查更新'}
+            </Button>
+          </SettingsRow>
+          <SettingsRow label="更新记录" hint="每个版本改了什么，按版本倒序">
+            <Button variant="secondary" size="sm" onClick={() => void window.notifyAPI.openExternal(`${REPO_URL}/releases`)}>
+              <History />
+              查看更新记录
+            </Button>
+          </SettingsRow>
+          <SettingsRow label="源码与反馈" hint="GitHub 仓库、问题反馈与最新下载页">
+            <Button variant="secondary" size="sm" onClick={() => void window.notifyAPI.openExternal(REPO_URL)}>
+              <GitFork />
+              GitHub
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => void window.notifyAPI.openExternal(`${REPO_URL}/releases/latest`)}>
+              <Download />
+              下载页
+            </Button>
+          </SettingsRow>
+        </SettingsGroup>
+      </div>
 
     </>
   )

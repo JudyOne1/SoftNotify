@@ -11,6 +11,7 @@ import { SettingsSwitch } from '@/components/settings-switch'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import PageActions from '@/components/page-actions'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
 import SegmentedControl from '@/components/arc/segmented-control/segmented-control'
 import { SettingsRow } from './SettingsGroup'
@@ -389,7 +390,18 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
           ]}
         />
       )}
-      <div className="mb-3 flex items-center gap-2">
+      <PageActions>
+        {todos.length > 1 && (
+          <SegmentedControl
+            label="未完成排序"
+            value={sort}
+            onValueChange={(next) => setSort(next as 'created' | 'priority')}
+            options={[
+              { value: 'created', label: '创建时间' },
+              { value: 'priority', label: '优先级' }
+            ]}
+          />
+        )}
         <CreateMenu
           label="新建待办"
           options={CREATE_OPTIONS}
@@ -400,28 +412,15 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
         {todos.length >= limit && (
           <span className="text-note text-muted-foreground">已达上限 {limit} 条</span>
         )}
-        <div className="ml-auto flex items-center gap-2">
-          {todos.length > 1 && (
-            <SegmentedControl
-              label="未完成排序"
-              value={sort}
-              onValueChange={(next) => setSort(next as 'created' | 'priority')}
-              options={[
-                { value: 'created', label: '创建时间' },
-                { value: 'priority', label: '优先级' }
-              ]}
-            />
-          )}
-          <PageMenu label="待办设置">
-            <SettingsRow
-              label="已完成保留 30 天"
-              hint="勾掉的待办保留 30 天可回看，关掉则当天结束就清掉，未完成的始终保留"
-            >
-              <SettingsSwitch checked={keepHistory} onCheckedChange={onKeepHistoryChange} />
-            </SettingsRow>
-          </PageMenu>
-        </div>
-      </div>
+        <PageMenu label="待办设置">
+          <SettingsRow
+            label="已完成保留 30 天"
+            hint="勾掉的待办保留 30 天可回看，关掉则当天结束就清掉，未完成的始终保留"
+          >
+            <SettingsSwitch checked={keepHistory} onCheckedChange={onKeepHistoryChange} />
+          </SettingsRow>
+        </PageMenu>
+      </PageActions>
 
       <p className="mb-3 text-note leading-relaxed text-muted-foreground">
         待办按你定的时刻提醒，不受模式影响，默认不播语音；要临时全部安静请用暂停。

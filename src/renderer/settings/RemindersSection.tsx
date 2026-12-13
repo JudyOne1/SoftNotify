@@ -4,6 +4,7 @@ import { Bell, Clock3, Flag, HelpCircle, Lock, MessageSquareText, Pencil, Play, 
 import type { ReminderItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { builtinTextsForReminder, REMINDER_PRESETS } from '@shared/templates'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
+import PageActions from '@/components/page-actions'
 import { Disclosure } from '@/components/disclosure'
 import { useArrivedIds } from '@/lib/arrived'
 import { EditorRow, EditorSection, EditorSheet, Field } from '@/components/editor-sheet'
@@ -155,18 +156,20 @@ export default function RemindersSection({ todayByItem = {}, limit, reminders, o
           ]}
         />
       )}
-      <div data-tour="create" className="mb-3 flex items-center justify-end gap-2.5">
-        {reminders.length >= limit && (
-          <span className="text-note text-muted-foreground">已达上限 {limit} 条</span>
-        )}
-        <CreateMenu
-          label="新建提醒"
-          options={createOptions}
-          disabled={reminders.length >= limit}
-          title={reminders.length >= limit ? `最多 ${limit} 条提醒` : undefined}
-          onSelect={(value) => add(value === 'blank' ? null : value)}
-        />
-      </div>
+      <PageActions>
+        <div data-tour="create" className="flex items-center gap-2.5">
+          {reminders.length >= limit && (
+            <span className="text-note text-muted-foreground">已达上限 {limit} 条</span>
+          )}
+          <CreateMenu
+            label="新建提醒"
+            options={createOptions}
+            disabled={reminders.length >= limit}
+            title={reminders.length >= limit ? `最多 ${limit} 条提醒` : undefined}
+            onSelect={(value) => add(value === 'blank' ? null : value)}
+          />
+        </div>
+      </PageActions>
 
       {reminders.length > 0 ? (
         <div data-tour="reminders" className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
