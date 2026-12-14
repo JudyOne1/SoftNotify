@@ -22,7 +22,8 @@ export function GridSelect<T extends string>({
   disabled = false,
   label,
   className,
-  columns = 2
+  columns = 2,
+  common
 }: {
   value: T
   options: Array<GridSelectOption<T>>
@@ -33,12 +34,26 @@ export function GridSelect<T extends string>({
   label: string
   className?: string
   columns?: 2 | 3
+  /** 常用几项排在上面，其余收进「更多」：十几个选项时先给最常见的四个 */
+  common?: T[]
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
+  const [showAll, setShowAll] = useState(false)
   const current = options.find((option) => option.value === value)
+  const commonSet = new Set(common ?? [])
+  const head = common ? options.filter((option) => commonSet.has(option.value)) : options
+  const tail = common ? options.filter((option) => !commonSet.has(option.value)) : []
+  const selectedInTail = tail.some((option) => option.value === value)
 
   return (
-    <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
+    <PopoverPrimitive.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        // 当前值藏在「更多」里时直接展开，免得用户以为没选中
+        if (next) setShowAll(selectedInTail)
+      }}
+    >
       <PopoverPrimitive.Trigger asChild>
         <button
           type="button"
@@ -65,7 +80,7 @@ export function GridSelect<T extends string>({
             role="listbox"
             aria-label={label}
           >
-            {options.map((option) => {
+            {[...head, ...(showAll ? tail : [])].map((option) => {
               const selected = option.value === value
               return (
                 <div
@@ -105,6 +120,17 @@ export function GridSelect<T extends string>({
               )
             })}
           </div>
+          {tail.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowAll((v) => !v)}
+              aria-expanded={showAll}
+              className="mt-1 flex w-full cursor-pointer items-center justify-center gap-1 rounded-md py-1.5 text-note text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            >
+              {showAll ? '收起' : `更多 ${tail.length} 项`}
+              <ChevronDown className={cn('size-3 transition-transform', showAll && 'rotate-180')} aria-hidden="true" />
+            </button>
+          )}
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>

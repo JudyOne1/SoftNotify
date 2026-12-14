@@ -25,6 +25,9 @@ import { SOUND_PRESETS } from '../audio/chime'
 import { VOICE_CLIP_OPTIONS } from '../audio/voice-options'
 import { newId, splitLines } from './util'
 
+/** 间隔里最常用的四项，展开时排在最上面 */
+const INTERVAL_COMMON = ['900', '1800', '3600', '7200']
+
 const INTERVAL_PRESETS: Array<{ value: number; label: string }> = [
   { value: 300, label: '5 分钟' },
   { value: 900, label: '15 分钟' },
@@ -393,24 +396,26 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
           <SettingsSwitch checked={item.enabled} onCheckedChange={(value) => onChange({ enabled: value })} />
         </EditorRow>
         <EditorRow label="提醒间隔">
-          <Select value={selectValue} onValueChange={(value) => {
-            if (value === 'custom') {
-              setCustomInterval(true)
-              return
-            }
-            setCustomInterval(false)
-            setIntervalError('')
-            onChange({ intervalSeconds: Number(value) })
-          }}>
-            <SelectTrigger className="min-w-40"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {presetMatch && <SelectItem value={String(presetMatch.value)}>{presetMatch.label}</SelectItem>}
-              <SelectItem value="custom" textValue={`自定义（${describeSeconds(item.intervalSeconds)}）`}>自定义（{describeSeconds(item.intervalSeconds)}）</SelectItem>
-              {INTERVAL_PRESETS.filter((preset) => preset.value !== item.intervalSeconds).map((preset) => (
-                <SelectItem key={preset.value} value={String(preset.value)}>{preset.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {/* 12 个预设排成一行太长：常用的四个在上面，其余收进「更多」 */}
+          <GridSelect
+            label="提醒间隔"
+            value={selectValue}
+            options={[
+              ...INTERVAL_PRESETS.map((preset) => ({ value: String(preset.value), label: preset.label })),
+              { value: 'custom', label: presetMatch ? '自定义…' : `自定义 · ${describeSeconds(item.intervalSeconds)}` }
+            ]}
+            common={INTERVAL_COMMON}
+            className="min-w-40"
+            onValueChange={(value) => {
+              if (value === 'custom') {
+                setCustomInterval(true)
+                return
+              }
+              setCustomInterval(false)
+              setIntervalError('')
+              onChange({ intervalSeconds: Number(value) })
+            }}
+          />
         </EditorRow>
         <Disclosure open={customInterval}>
           <Field label="时间精调" hint="预设之外的精确间隔" error={intervalError || undefined}>
