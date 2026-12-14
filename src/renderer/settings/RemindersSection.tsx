@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
-import { Bell, Clock3, Flag, HelpCircle, Lock, MessageSquareText, Pencil, Play, Plus, Settings2, SlidersHorizontal, Target } from 'lucide-react'
+import { Activity, Bell, Clock3, Flag, HelpCircle, Lock, MessageSquareText, Pencil, Play, Plus, Settings2, SlidersHorizontal, Target } from 'lucide-react'
 import type { ReminderItem, SoundPreset, VoiceClipChoice } from '@shared/types'
-import { builtinTextsForReminder, REMINDER_PRESETS } from '@shared/templates'
+import { builtinTextsForReminder, isKegelPreset, REMINDER_PRESETS } from '@shared/templates'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
 import PageActions from '@/components/page-actions'
 import { Disclosure } from '@/components/disclosure'
@@ -38,6 +38,18 @@ const INTERVAL_PRESETS: Array<{ value: number; label: string }> = [
   { value: 43200, label: '12 小时' },
   { value: 86400, label: '24 小时' }
 ]
+
+/** 节奏卡：收紧秒数与每组次数；默认 3 秒 / 10 次，跟浮层里的回退值保持一致 */
+const KEGEL_HOLD_DEFAULT = 3
+const KEGEL_HOLD_OPTIONS = [3, 5, 8]
+const KEGEL_REPS_DEFAULT = 10
+const KEGEL_REPS_OPTIONS = [10, 15]
+
+/** 导入的备份可能给出选项之外的数字：一并列出来，否则下拉框会显示空白 */
+function withCurrent(fallback: number, options: number[], current?: number): number[] {
+  const value = current ?? fallback
+  return options.includes(value) ? options : [...options, value].sort((a, b) => a - b)
+}
 
 function defaultGoalFor(name: string): number {
   return REMINDER_PRESETS.find((preset) => preset.name === name.trim())?.dailyGoal ?? 1
@@ -133,7 +145,9 @@ export default function RemindersSection({ todayByItem = {}, limit, reminders, o
       enabled: true,
       intervalSeconds: preset ? preset.intervalMinutes * 60 : 1800,
       texts: preset ? [...preset.texts] : [],
-      dailyGoal: preset?.dailyGoal
+      dailyGoal: preset?.dailyGoal,
+      // 提肛预设直接带节奏卡；预设本身不带 kegel 字段，按名字判定
+      kegel: isKegelPreset(preset?.name ?? '') || undefined
     }
     onChange([...reminders, item])
     setDraft(preset ? null : { id, signature: draftSignature(item) })
@@ -467,6 +481,49 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
           </Select>
         </EditorRow>
       </EditorSection>
+
+      {item.kegel && (
+        <EditorSection icon={<Activity />} title="节奏卡" hint="这条提醒不飘弹幕，在右下角跟着收紧/放松">
+          <EditorRow label="收紧时长" hint="放松用的是同样秒数">
+            <Select
+              value={String(item.kegelHoldSec ?? KEGEL_HOLD_DEFAULT)}
+              onValueChange={(value) => onChange({ kegelHoldSec: Number(value) })}
+            >
+              <SelectTrigger className="min-w-28"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {withCurrent(KEGEL_HOLD_DEFAULT, KEGEL_HOLD_OPTIONS, item.kegelHoldSec).map((sec) => (
+                  <SelectItem key={sec} value={String(sec)}>{sec} 秒</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </EditorRow>
+          <EditorRow label="每组次数" hint="做完这一组自动结束">
+            <Select
+              value={String(item.kegelReps ?? KEGEL_REPS_DEFAULT)}
+              onValueChange={(value) => onChange({ kegelReps: Number(value) })}
+            >
+              <SelectTrigger className="min-w-28"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {withCurrent(KEGEL_REPS_DEFAULT, KEGEL_REPS_OPTIONS, item.kegelReps).map((reps) => (
+                  <SelectItem key={reps} value={String(reps)}>{reps} 次</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </EditorRow>
+          <EditorRow label="文案" hint="低调只改卡片标题，不动提醒内容">
+            <Select
+              value={item.kegelDiscreet ? 'discreet' : 'plain'}
+              onValueChange={(value) => onChange({ kegelDiscreet: value === 'discreet' || undefined })}
+            >
+              <SelectTrigger className="min-w-32"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="plain">直白（提肛练习）</SelectItem>
+                <SelectItem value="discreet">低调（静力练习）</SelectItem>
+              </SelectContent>
+            </Select>
+          </EditorRow>
+        </EditorSection>
+      )}
 
       <EditorSection icon={<SlidersHorizontal />} title="高级" hint="少用的排程与送达细节">
         <EditorRow label="严格模式" hint="强提醒：进右下角常驻栈，只能完成或贪睡">

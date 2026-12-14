@@ -178,6 +178,18 @@ pub struct ReminderItem {
     pub system_notify: bool,
     #[serde(default)]
     pub strict: bool,
+    /// 提肛提醒：不飘弹幕，进强提醒栈渲染成一张跟练的节奏卡。
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub kegel: bool,
+    /// 节奏卡：收紧秒数（放松用同样秒数）；缺省按 3 秒。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kegel_hold_sec: Option<u32>,
+    /// 节奏卡：一组次数；缺省按 10 次。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kegel_reps: Option<u32>,
+    /// 节奏卡：低调文案，标题显示「静力练习」。
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub kegel_discreet: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -477,6 +489,10 @@ fn default_reminders() -> Vec<ReminderItem> {
         voice_clip: None,
         system_notify: false,
         strict: false,
+        kegel: false,
+        kegel_hold_sec: None,
+        kegel_reps: None,
+        kegel_discreet: false,
     }]
 }
 fn default_danmaku() -> Danmaku {
@@ -560,6 +576,13 @@ impl Config {
                 &mut seen,
             );
             r.interval_seconds = r.interval_seconds.clamp(5, 7 * 86_400);
+            // 节奏卡的两个参数：导入的备份可能给出任意值，先收到能播的范围里
+            if let Some(sec) = r.kegel_hold_sec {
+                r.kegel_hold_sec = Some(sec.clamp(1, 60));
+            }
+            if let Some(reps) = r.kegel_reps {
+                r.kegel_reps = Some(reps.clamp(1, 99));
+            }
         }
         self.schedules.truncate(MAX_SCHEDULES);
         for s in &mut self.schedules {
@@ -852,6 +875,11 @@ impl ItemRef<'_> {
 
     pub fn is_todo(&self) -> bool {
         matches!(self, ItemRef::Todo(_))
+    }
+
+    /// 提肛提醒：浮层不飘弹幕，改渲染成节奏卡（只有间隔提醒有这个概念）
+    pub fn is_kegel(&self) -> bool {
+        matches!(self, ItemRef::Reminder(r) if r.kegel)
     }
 
     /// 条目自身的开关；待办没有 enabled，用「还没完成」代替
@@ -1233,6 +1261,45 @@ mod tests {
         // 关键：模式外的那条只是不参与，它自己的开关没被动过
         assert!(config.reminders.iter().all(|r| r.enabled));
         assert!(!config.item_in_effect("r:a", false, now));
+    }
+
+    /** 节奏卡字段：旧配置缺这一组也能读，新配置按 camelCase 写回且不带多余的 false */
+    #[test]
+    fn kegel_fields_round_trip() {
+        let mut old: Config = serde_json::from_value(serde_json::json!({
+            "reminders": [{ "id": "r1", "name": "喝水", "intervalSeconds": 3600 }]
+        }))
+        .unwrap();
+        old.normalize();
+        assert!(!old.reminders[0].kegel);
+        assert_eq!(old.reminders[0].kegel_hold_sec, None);
+        assert!(!old.reminders[0].kegel_discreet);
+
+        let mut config: Config = serde_json::from_value(serde_json::json!({
+            "reminders": [{
+                "id": "r9",
+                "name": "提肛练习",
+                "intervalSeconds": 10800,
+                "kegel": true,
+                "kegelHoldSec": 5,
+                "kegelReps": 15,
+                "kegelDiscreet": true
+            }]
+        }))
+        .unwrap();
+        config.normalize();
+        let saved = serde_json::to_value(&config).unwrap();
+        let saved_item = &saved["reminders"][0];
+        assert_eq!(saved_item["kegel"], serde_json::json!(true));
+        assert_eq!(saved_item["kegelHoldSec"], serde_json::json!(5));
+        assert_eq!(saved_item["kegelReps"], serde_json::json!(15));
+        assert_eq!(saved_item["kegelDiscreet"], serde_json::json!(true));
+        assert!(matches!(config.find_item("r9"), Some(item) if item.is_kegel()));
+
+        // 关掉低调后不该再往配置里塞一个 false
+        config.reminders[0].kegel_discreet = false;
+        let saved = serde_json::to_value(&config).unwrap();
+        assert!(saved["reminders"][0].get("kegelDiscreet").is_none());
     }
 
     #[test]

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AlarmClock, ArrowRight, Bell, Coffee, Droplet, HardDrive, Moon, Pin, Play, Power, Waves, type LucideIcon } from 'lucide-react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { Config, ScheduleItem } from '@shared/types'
-import { REMINDER_PRESETS } from '@shared/templates'
+import { isKegelPreset, REMINDER_PRESETS } from '@shared/templates'
 import { BouncyAccordion, type AccordionEntry } from '@/components/bouncy-accordion'
 import { Button } from '@/components/ui/button'
 import { SettingsSwitch } from '@/components/settings-switch'
@@ -33,7 +33,9 @@ const BUNDLES: Array<{
         enabled: true,
         intervalSeconds: p.intervalMinutes * 60,
         texts: [...p.texts],
-        dailyGoal: p.dailyGoal
+        dailyGoal: p.dailyGoal,
+        /* 提肛预设要一起带上节奏卡标记，否则新建出来只会飘弹幕 */
+        ...(isKegelPreset(p.name) ? { kegel: true } : {})
       })),
       schedules: [
         {

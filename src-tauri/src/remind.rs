@@ -222,6 +222,11 @@ pub fn remind(
     if strict {
         payload.strict = Some(true);
     }
+    // 提肛提醒走节奏卡：不飘弹幕，直接像严格模式那样进强提醒栈（并被持久化），
+    // 手动测试同样如此——用户点「测试这条」要看到的就是那张卡。
+    if cfg.find_item(item_id).is_some_and(|item| item.is_kegel()) {
+        payload.strong = Some(true);
+    }
     if is_strong(strict, high, cfg.important_repeat, manual, is_todo) {
         payload.strong = Some(true);
     }

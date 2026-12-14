@@ -9,13 +9,14 @@ import {
   X,
   type LucideIcon
 } from 'lucide-react'
-import type { Config, DanmakuStyle } from '@shared/types'
+import type { Config, DanmakuStyle, ReminderItem } from '@shared/types'
 import { themeAccent } from '@shared/theme-accents'
 import { playReminderSequence } from '../audio/voice'
 import { formatNow } from '@/lib/format'
 import { unlockAudio } from '../audio/chime'
 import { motionMs } from '@/lib/motion'
 import { NotificationStack } from '@/components/notification-stack'
+import { KegelCard } from './KegelCard'
 import './overlay.css'
 
 interface DanmakuItem {
@@ -48,6 +49,8 @@ const LIGHT_DANMAKU_COLORS = ['#111827', '#1f2937', '#374151']
 
 /** 强提醒常驻栈在命中区里的虚拟 id；真实弹幕 id 从 0 递增 */
 const STRONG_HIT_ID = -1_000_000
+/** 节奏卡的「?」浮层挂在 body 上（不在常驻栈子树里），命中区单独给它一个虚拟 id */
+const TIPS_HIT_ID = -1_000_001
 
 interface StrongItem {
   id: string
@@ -170,6 +173,10 @@ export default function OverlayApp(): React.JSX.Element {
   const [strongItems, setStrongItems] = useState<StrongItem[]>([])
   const strongRef = useRef<HTMLDivElement | null>(null)
   const configRef = useRef<Config | null>(null)
+  /** 提醒项配置：按 id 查这条是不是提肛提醒，以及节奏卡的两个参数 */
+  const [reminders, setReminders] = useState<ReminderItem[]>([])
+  /** onReminder 的监听只挂一次，闭包读不到 state，所以同时留一份 ref 给它用 */
+  const remindersRef = useRef<ReminderItem[]>([])
   const [style, setStyle] = useState<DanmakuStyle>(DEFAULT_STYLE)
   const [hoverEnabled, setHoverEnabled] = useState(true)
   /** 浮层自己也要跟随 themeMode：否则强提醒栈和角落卡片按系统主题画，和主窗口对不上 */
@@ -198,20 +205,19 @@ export default function OverlayApp(): React.JSX.Element {
   }, [themeMode])
 
   useEffect(() => {
-    void window.notifyAPI.getConfig().then((c) => {
+    /** 首次读取与热更新走同一条路：ref 给事件闭包，state 给渲染 */
+    const applyConfig = (c: Config): void => {
       configRef.current = c
       if (c.danmaku) setStyle(c.danmaku)
       setHoverEnabled(c.hoverInteraction !== false)
       setThemeMode(c.themeMode)
       setFollowTheme(c.danmakuFollowTheme === true)
-    })
-    const offConfig = window.notifyAPI.onConfigChanged((c) => {
-      configRef.current = c
-      if (c.danmaku) setStyle(c.danmaku)
-      setHoverEnabled(c.hoverInteraction !== false)
-      setThemeMode(c.themeMode)
-      setFollowTheme(c.danmakuFollowTheme === true)
-    })
+      const list = c.reminders ?? []
+      remindersRef.current = list
+      setReminders(list)
+    }
+    void window.notifyAPI.getConfig().then(applyConfig)
+    const offConfig = window.notifyAPI.onConfigChanged(applyConfig)
     // 应用重启/浮层重建后，后端把还没处理的强提醒送回来；
     // 两个监听都挂好再报 ready，避免重放事件比监听先到而丢失
     let pendingReady = false
@@ -239,6 +245,11 @@ export default function OverlayApp(): React.JSX.Element {
       signalReady()
     })
     const offReminder = window.notifyAPI.onReminder((payload) => {
+      // 提肛提醒只出节奏卡：Rust 那边已经把它标成 strong，这里再兜一层，
+      // 保证它无论走哪条路都不进弹幕流
+      const kegel = payload.itemId
+        ? remindersRef.current.some((item) => item.id === payload.itemId && item.kegel === true)
+        : false
       // 强提醒不进普通弹幕流：只在一块宿主浮层里挂常驻栈，处理完才移除
       if (payload.strong === true) {
         if (payload.strongHost && payload.itemId) {
@@ -254,7 +265,7 @@ export default function OverlayApp(): React.JSX.Element {
             ...prev.filter((item) => item.id !== id)
           ])
         }
-      } else {
+      } else if (!kegel) {
         // 选最空的车道；全满则随机（车道数随显示区域收窄而减少）
         const laneCount = resolveZone(configRef.current).laneCount
         let lane = 0
@@ -380,6 +391,19 @@ export default function OverlayApp(): React.JSX.Element {
           })
         }
       }
+      // 节奏卡的「?」浮层是 portal 到 body 的，不在常驻栈子树里，得单独上报，
+      // 否则那块区域仍是穿透的，两条参考文献点不开
+      for (const tips of document.querySelectorAll<HTMLElement>('[data-kegel-tips]')) {
+        const r = tips.getBoundingClientRect()
+        if (r.width <= 0 || r.height <= 0) continue
+        rects.push({
+          id: TIPS_HIT_ID,
+          x: Math.round(r.left) - 6,
+          y: Math.round(r.top) - 6,
+          w: Math.round(r.width) + 12,
+          h: Math.round(r.height) + 12
+        })
+      }
       if (hoverEnabled) {
         for (const [id, el] of wrapperRefs.current.entries()) {
           const r = el.getBoundingClientRect()
@@ -442,19 +466,24 @@ export default function OverlayApp(): React.JSX.Element {
     finishStrong(item)
     void window.notifyAPI.dismissReminder(item.id)
   }
-  /** 积压多条时的批量出口；严格项同样可以「完成」或「稍后」，只是不提供忽略 */
-  const strongDoneAll = (): void => {
-    const ids = strongItems.map((item) => item.id)
-    setStrongItems([])
+  /** 积压多条时的批量出口；严格项同样可以「完成」或「稍后」，只是不提供忽略；
+      节奏卡不参与批量（「全部完成」不该替用户练完一组） */
+  const strongDoneAll = (list: StrongItem[]): void => {
+    const ids = list.map((item) => item.id)
+    setStrongItems((prev) => prev.filter((item) => !ids.includes(item.id)))
     for (const id of ids) void window.notifyAPI.checkin(id)
   }
-  const strongSnoozeAll = (): void => {
-    const ids = strongItems.map((item) => item.id)
-    setStrongItems([])
+  const strongSnoozeAll = (list: StrongItem[]): void => {
+    const ids = list.map((item) => item.id)
+    setStrongItems((prev) => prev.filter((item) => !ids.includes(item.id)))
     for (const id of ids) void window.notifyAPI.snoozeReminder(id)
   }
 
   const cardForm = style.form === 'card'
+  /** 常驻栈里按当前配置分成两档：提肛提醒用节奏卡，其余仍是原来的普通行 */
+  const kegelIds = new Set(reminders.filter((item) => item.kegel === true).map((item) => item.id))
+  const kegelStrong = strongItems.filter((item) => kegelIds.has(item.id))
+  const plainStrong = strongItems.filter((item) => !kegelIds.has(item.id))
 
   return (
     // 弹幕窗口是非激活窗口（NonactivatingPanel），永远拿不到键盘焦点，
@@ -600,55 +629,77 @@ export default function OverlayApp(): React.JSX.Element {
 
       {strongItems.length > 0 && (
         <div ref={strongRef} data-dm-ui className="strong-stack">
-          <NotificationStack
-            items={strongItems.map((item) => ({
-              id: item.id,
-              title: (
-                <>
-                  {item.name || '强提醒'}
-                  {item.strict && <span className="strong-strict-tag">严格</span>}
-                </>
-              ),
-              description: item.text,
-              trailing: formatNow(item.at)
-            }))}
-            expanded={hoveredId === STRONG_HIT_ID}
-            hoverExpand={false}
-            compact
-            maxVisible={3}
-            collapsedLabel="强提醒"
-            expandedLabel="收起"
-            onItemActivate={(stackItem) => {
-              const item = strongItems.find((current) => current.id === stackItem.id)
-              if (item) strongDone(item)
-            }}
-            renderActions={(stackItem) => {
-              const item = strongItems.find((current) => current.id === stackItem.id)
-              if (!item) return null
-              return (
-                <span className="strong-actions">
-                  <button type="button" className="strong-done" onClick={() => strongDone(item)}>
-                    ✓ 完成
-                  </button>
-                  <button type="button" onClick={() => strongSnooze(item)}>
-                    +5 分钟
-                  </button>
-                  {!item.strict && (
-                    <button type="button" onClick={() => strongDismiss(item)}>
-                      忽略
+          {/* 节奏卡放在同一摞的最上面：它自己带节奏，和普通强提醒行共存 */}
+          {kegelStrong.length > 0 && (
+            <div className="kegel-stack">
+              {kegelStrong.map((item) => {
+                const reminder = reminders.find((current) => current.id === item.id)
+                return (
+                  <KegelCard
+                    key={item.id}
+                    text={item.text}
+                    holdSec={reminder?.kegelHoldSec}
+                    reps={reminder?.kegelReps}
+                    discreet={reminder?.kegelDiscreet === true}
+                    onDone={() => strongDone(item)}
+                    onSnooze={() => strongSnooze(item)}
+                    onCollapse={() => strongDismiss(item)}
+                  />
+                )
+              })}
+            </div>
+          )}
+          {plainStrong.length > 0 && (
+            <NotificationStack
+              items={plainStrong.map((item) => ({
+                id: item.id,
+                title: (
+                  <>
+                    {item.name || '强提醒'}
+                    {item.strict && <span className="strong-strict-tag">严格</span>}
+                  </>
+                ),
+                description: item.text,
+                trailing: formatNow(item.at)
+              }))}
+              expanded={hoveredId === STRONG_HIT_ID}
+              hoverExpand={false}
+              compact
+              maxVisible={3}
+              collapsedLabel="强提醒"
+              expandedLabel="收起"
+              onItemActivate={(stackItem) => {
+                const item = plainStrong.find((current) => current.id === stackItem.id)
+                if (item) strongDone(item)
+              }}
+              renderActions={(stackItem) => {
+                const item = plainStrong.find((current) => current.id === stackItem.id)
+                if (!item) return null
+                return (
+                  <span className="strong-actions">
+                    <button type="button" className="strong-done" onClick={() => strongDone(item)}>
+                      ✓ 完成
                     </button>
-                  )}
-                </span>
-              )
-            }}
-          />
-          {strongItems.length > 1 && (
+                    <button type="button" onClick={() => strongSnooze(item)}>
+                      +5 分钟
+                    </button>
+                    {!item.strict && (
+                      <button type="button" onClick={() => strongDismiss(item)}>
+                        忽略
+                      </button>
+                    )}
+                  </span>
+                )
+              }}
+            />
+          )}
+          {plainStrong.length > 1 && (
             <div className="strong-bulk">
-              <span>{strongItems.length} 条待处理</span>
-              <button type="button" onClick={strongDoneAll}>
+              <span>{plainStrong.length} 条待处理</span>
+              <button type="button" onClick={() => strongDoneAll(plainStrong)}>
                 全部完成
               </button>
-              <button type="button" onClick={strongSnoozeAll}>
+              <button type="button" onClick={() => strongSnoozeAll(plainStrong)}>
                 全部 +5 分钟
               </button>
             </div>

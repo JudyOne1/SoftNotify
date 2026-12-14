@@ -603,3 +603,272 @@ html.overlay-document #root {
 .dm-follow-theme .dm-form-card .dm-card-close:hover {
   background: var(--accent);
 }
+
+/* ══ 提肛提醒的节奏卡（kegel）════════════════════════════════
+   它跟强提醒共用右下角那一摞，但自己带节奏：点「开始」才播放收紧/放松，
+   没点之前只占一行说明。颜色全部走主题令牌，深浅两套主题都不需要另写。 */
+.kegel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.kegel-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--card) 97%, transparent);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+  color: var(--foreground);
+  backdrop-filter: blur(14px) saturate(1.4);
+}
+
+.kegel-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kegel-title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* 「?」与「收起」共用同一枚小圆钮：这一行里只放得下图标 */
+.kegel-icon-btn {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-signature), color 150ms var(--ease-signature);
+}
+
+.kegel-icon-btn:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+.kegel-icon-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.kegel-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.kegel-desc {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.kegel-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 1px;
+}
+
+.kegel-btn {
+  flex: 1;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-signature), border-color 150ms var(--ease-signature), color 150ms var(--ease-signature);
+}
+
+.kegel-btn:hover {
+  background: var(--accent);
+}
+
+.kegel-btn-primary {
+  border-color: color-mix(in srgb, var(--primary) 42%, transparent);
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
+}
+
+/* 进行中：左边圆环，右边「收紧/放松」与计数 */
+.kegel-body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.kegel-dial {
+  flex: none;
+  width: 66px;
+  height: 66px;
+}
+
+.kegel-ring-outer {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 2;
+}
+
+.kegel-ring-inner {
+  fill: color-mix(in srgb, var(--primary) 10%, transparent);
+  stroke: color-mix(in srgb, var(--primary) 52%, transparent);
+  stroke-width: 2;
+}
+
+.kegel-core {
+  fill: color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+.kegel-arrow {
+  fill: var(--primary);
+}
+
+.kegel-meta {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.kegel-phase {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.kegel-seconds {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kegel-count {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kegel-done {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* 呼吸条：宽度逐帧给，自己再过渡就会拖拍 */
+.kegel-bar {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted-foreground) 24%, transparent);
+}
+
+.kegel-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+}
+
+/* 「?」浮层 */
+.kegel-tips {
+  z-index: 60;
+  width: min(320px, calc(100vw - 24px));
+  padding: 10px 12px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
+  color: var(--foreground);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.kegel-tips:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.kegel-tips-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.kegel-tips-list {
+  margin: 2px 0 8px;
+  padding: 0;
+  list-style: none;
+  color: var(--muted-foreground);
+}
+
+.kegel-tips-list li {
+  margin: 0;
+}
+
+.kegel-tips-ref {
+  display: flex;
+  margin: 2px 0 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.kegel-tips-ref a {
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.kegel-tips-ref a:hover {
+  text-decoration: underline;
+}
+
+/* 浮层打开时 Radix 会把焦点交给第一个可点项：给个收敛的描边，别用浏览器的方框 */
+.kegel-tips-ref a:focus-visible,
+.kegel-tips-url:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* 长链接不换行会把浮层撑破，这里让它按任意字符断开 */
+.kegel-tips-url {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted-foreground);
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.kegel-tips-url:hover {
+  color: var(--foreground);
+  text-decoration: underline;
+}

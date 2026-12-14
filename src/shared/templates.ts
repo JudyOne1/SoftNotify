@@ -38,8 +38,22 @@ export const REMINDER_PRESETS: Array<{ name: string; intervalMinutes: number; te
       '站起来走两步，顺便拉伸一下',
       '久坐伤腰，起来扭一扭吧'
     ]
+  },
+  {
+    name: '提肛练习',
+    intervalMinutes: 180,
+    dailyGoal: 3,
+    texts: ['该做一组了，收紧 3 秒、放松 3 秒，共 10 次', '久坐之后练一组，别憋气', '一组静力练习，约 1 分钟']
   }
 ]
+
+/**
+ * 提肛预设的判定：这个预设要用节奏卡，而 REMINDER_PRESETS 的条目类型是固定四个键，
+ * 所以不往预设里塞 kegel 字段，改由新建提醒的地方按名称补 `kegel: true`。
+ */
+export function isKegelPreset(name: string): boolean {
+  return name.trim() === '提肛练习'
+}
 
 /** 编辑器里的内置文案帮助：同名预设优先，否则用通用提醒文案 */
 export function builtinTextsForReminder(name: string): { label: string; texts: string[] } {

@@ -44,6 +44,14 @@ export interface ReminderItem {
   strict?: boolean
   /** 除弹幕外额外发一条系统通知 */
   systemNotify?: boolean
+  /** 提肛提醒：不飘弹幕，进强提醒栈渲染成一张跟练的节奏卡 */
+  kegel?: boolean
+  /** 节奏卡：收紧秒数（放松用同样秒数），默认 3 */
+  kegelHoldSec?: number
+  /** 节奏卡：一组次数，默认 10 */
+  kegelReps?: number
+  /** 节奏卡：低调文案，标题显示「静力练习」而不是「提肛练习」 */
+  kegelDiscreet?: boolean
 }
 
 /** 定时日程：按钟点触发（每天/每周几/一次性），与间隔提醒分开管理 */
