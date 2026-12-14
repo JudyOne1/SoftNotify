@@ -12,6 +12,8 @@ const POLL_SECS: u64 = 10;
 const SESSION_GAP_SECS: u64 = 10 * 60;
 /** 两次采样相隔超过这个时长，多半是休眠/卡顿，直接重置，避免把睡眠算成听歌 */
 const MAX_TICK_SECS: u64 = 2 * 60;
+/** 刚还在播、下一拍没探到「正在播放」时的宽限：切歌间隙、蓝牙抖动都按还在听算 */
+const PLAY_GRACE_SECS: u64 = 30;
 
 #[derive(Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -98,6 +100,8 @@ struct Tracker {
     accumulated: u64,
     gap: u64,
     pending: bool,
+    /** 还剩多少秒的「当作还在播」宽限，用来跨过切歌间隙 */
+    grace: u64,
 }
 
 impl Tracker {
@@ -118,6 +122,14 @@ impl Tracker {
         if probe.headphones && probe.playing {
             self.accumulated += delta;
             self.gap = 0;
+            self.grace = PLAY_GRACE_SECS;
+        } else if probe.headphones && self.grace > 0 {
+            // macOS 的「设备是否在运行」在切歌、缓冲区排空的瞬间会掉成 false；
+            // 刚播过的 30 秒内仍按在听算，否则一首歌下来只记到几十秒
+            let counted = delta.min(self.grace);
+            self.accumulated += counted;
+            self.grace -= counted;
+            self.gap += delta;
         } else {
             self.gap += delta;
             if self.gap > SESSION_GAP_SECS {
@@ -415,6 +427,18 @@ mod tests {
         for _ in 0..seconds / 10 {
             tracker.tick(10, &probe(true, false), 60 * 60);
         }
+    }
+
+    #[test]
+    fn short_gaps_between_tracks_still_count() {
+        let mut tracker = Tracker::default();
+        // 每 30 秒里只有前 10 秒探到在播：像切歌间隙 / 蓝牙抖动
+        for _ in 0..60 {
+            tracker.tick(10, &probe(true, true), 60 * 60);
+            tracker.tick(10, &probe(true, false), 60 * 60);
+            tracker.tick(10, &probe(true, false), 60 * 60);
+        }
+        assert!(tracker.accumulated >= 29 * 60, "宽限应把间隙盖住，实际 {}", tracker.accumulated);
     }
 
     #[test]
