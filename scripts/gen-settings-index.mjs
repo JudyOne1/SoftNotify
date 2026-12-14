@@ -16,6 +16,7 @@ const out = join(root, 'src/renderer/lib/settings-index.ts')
 /** 文件 → 目标 leaf；inEditor 表示该行的编辑面板入口在列表页 */
 const SOURCES = [
   ['src/renderer/settings/SoundSection.tsx', 'sound', false],
+  ['src/renderer/settings/HearingSection.tsx', 'hearing', false],
   ['src/renderer/settings/QuietSection.tsx', 'quiet', false],
   ['src/renderer/settings/DanmakuSection.tsx', 'danmaku', false],
   ['src/renderer/settings/AppSection.tsx', 'app', false],
@@ -35,6 +36,7 @@ const PAGES = [
   ['待办提醒', 'todos', '待办 事项 提前 多久 优先级'],
   ['模式', 'profiles', '场景 组合 切换'],
   ['通知与声音', 'sound', '声音 提示音 语音'],
+  ['听觉健康', 'hearing', '耳机 听力 时长 设备 识别'],
   ['免打扰', 'quiet', '安静时段 会议 全屏'],
   ['弹幕与显示', 'danmaku', '弹幕 胶囊 速度 屏幕'],
   ['应用与数据', 'app', '自启 主题 更新 导出']
@@ -67,8 +69,8 @@ const KEYWORDS = {
   'sound:戴耳机提醒': '耳机 听觉健康 听歌 时长 休息',
   'sound:提醒间隔': '耳机 提醒间隔 多久',
   'sound:免打扰时也提醒': '免打扰 会议 全屏 安静时段',
-  'sound:当前识别': '耳机 扬声器 输出设备 检测',
-  'sound:设备识别': '耳机 扬声器 认出 识别错 手动指定 输出设备',
+  'hearing:当前识别': '耳机 扬声器 输出设备 检测 播放中 累计',
+  'hearing:设备识别': '耳机 扬声器 认出 识别错 手动指定 输出设备',
   'quiet:启用安静时段': '夜间 免打扰 安静时段',
   'quiet:时段范围': '夜间 免打扰 跨零点',
   'quiet:会议进行中': '会议 摄像头 麦克风',

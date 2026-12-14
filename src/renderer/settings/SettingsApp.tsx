@@ -8,6 +8,7 @@ import ProfilesSection from './ProfilesSection'
 import FocusStatusBar from './FocusStatusBar'
 import TodaySection, { type TodayView } from './TodaySection'
 import SoundSection from './SoundSection'
+import HearingSection from './HearingSection'
 import QuietSection from './QuietSection'
 import DanmakuSection, { type DisplayInfo } from './DanmakuSection'
 import AppSection from './AppSection'
@@ -40,7 +41,7 @@ import {
   AnimatedSidebarProvider
 } from '@/components/motion/animated-sidebar'
 
-type LeafKey = TodayView | 'reminders' | 'schedules' | 'todos' | 'profiles' | 'sound' | 'quiet' | 'danmaku' | 'app'
+type LeafKey = TodayView | 'reminders' | 'schedules' | 'todos' | 'profiles' | 'hearing' | 'sound' | 'quiet' | 'danmaku' | 'app'
 
 interface NavLeaf {
   key: LeafKey
@@ -84,7 +85,8 @@ const NAV: NavGroup[] = [
       { key: 'reminders', label: '间隔提醒', title: '间隔提醒', hint: '按固定间隔反复提醒，可以设每天做几次' },
       { key: 'schedules', label: '定时日程', title: '定时日程', hint: '在每天或某一天的固定时刻提醒你' },
       { key: 'todos', label: '待办提醒', title: '待办提醒', hint: '给一件事定个时刻，提前多久提醒' },
-      { key: 'profiles', label: '模式', title: '模式', hint: '把常用的提醒组合成套，随时整体切换或按时自动换' }
+      { key: 'profiles', label: '模式', title: '模式', hint: '把常用的提醒组合成套，随时整体切换或按时自动换' },
+      { key: 'hearing', label: '听觉健康', title: '听觉健康', hint: '当前耳机/扬声器识别、累计时长与设备表' }
     ]
   },
   {
@@ -618,6 +620,8 @@ export default function SettingsApp(): React.JSX.Element {
         )
       case 'sound':
         return <SoundSection config={cfg} actions={actions} focusSetting={pendingSetting} />
+      case 'hearing':
+        return <HearingSection config={cfg} actions={actions} />
       case 'quiet':
         return <QuietSection config={cfg} actions={actions} />
       case 'danmaku':
