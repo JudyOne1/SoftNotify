@@ -36,6 +36,10 @@ interface DanmakuItem {
   time: string
   name?: string
   completing?: boolean
+  /** 常驻不消失：飘完一遍重新飘 / 卡片一直留着 */
+  persist?: boolean
+  /** 弹幕重飘的轮次，用作 key 让节点重挂载、动画从头播 */
+  round?: number
   /** 合并胶囊：同屏超出上限时，多出来的提醒折叠成一条计数 */
   merged?: number
   /** 触发这条提醒时的今日打卡进度，让「完成了」点下去有落点 */
@@ -302,18 +306,21 @@ export default function OverlayApp(): React.JSX.Element {
           visible.current++
           setItems((prev) => [
             ...prev,
-            randomItem(
-              payload.text,
-              payload.itemId,
-              payload.priority,
-              configRef.current,
-              lane,
-              payload.strict,
-              payload.escalate,
-              payload.name,
-              payload.todayCount === undefined ? undefined : { count: payload.todayCount, goal: payload.dailyGoal },
-              payload.source
-            )
+            {
+              ...randomItem(
+                payload.text,
+                payload.itemId,
+                payload.priority,
+                configRef.current,
+                lane,
+                payload.strict,
+                payload.escalate,
+                payload.name,
+                payload.todayCount === undefined ? undefined : { count: payload.todayCount, goal: payload.dailyGoal },
+                payload.source
+              ),
+              persist: payload.persist === true
+            }
           ])
         }
       }
@@ -504,7 +511,7 @@ export default function OverlayApp(): React.JSX.Element {
       <h1 className="sr-only">SoftNotify 提醒浮层</h1>
       {items.map((item) => (
         <div
-          key={item.id}
+          key={`${item.id}:${item.round ?? 0}`}
           data-dm-ui
           className={`danmaku-wrap${item.completing ? ' is-completing' : ''}${hoverEnabled && hoveredId === item.id ? ' danmaku-hover' : ''}`}
           ref={(el) => {
@@ -515,11 +522,26 @@ export default function OverlayApp(): React.JSX.Element {
              --dm-hold 也要一并给：减弱动效下 CSS 用 var(--dm-hold, 12s) !important 覆盖
              inline 时长，只写 animationDuration 的话用户设 5 秒实际还是会停 12 秒 */
           style={cardForm
-            ? { animationDuration: `${item.duration}s`, '--dm-hold': `${item.duration}s` } as React.CSSProperties
+            ? {
+                animationDuration: `${item.duration}s`,
+                '--dm-hold': `${item.duration}s`,
+                // 常驻卡片不走 card-hold（它结尾会淡出），停在原地直到完成/忽略
+                ...(item.persist ? { animationName: 'none' } : {})
+              } as React.CSSProperties
             : { top: `${item.top}%`, animationDuration: `${item.duration}s`, '--dm-hold': `${item.duration}s` } as React.CSSProperties}
           onAnimationEnd={(event) => {
             // 只认飘行自身结束；子元素（操作条淡入、完成动画）的 animationend 会冒泡上来
-            if (event.target === event.currentTarget) remove(item.id)
+            if (event.target !== event.currentTarget) return
+            if (!item.persist) {
+              remove(item.id)
+              return
+            }
+            // 常驻：弹幕飘完一遍重新飘（换 key 让节点重挂载）；卡片形态已停住，无需处理
+            if (!cardForm) {
+              setItems((prev) =>
+                prev.map((it) => (it.id === item.id ? { ...it, round: (it.round ?? 0) + 1 } : it))
+              )
+            }
           }}
         >
           {cardForm ? (

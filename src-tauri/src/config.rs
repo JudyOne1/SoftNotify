@@ -175,6 +175,9 @@ pub struct ReminderItem {
     pub system_notify: bool,
     #[serde(default)]
     pub strict: bool,
+    /// 常驻不消失：弹幕飘完再飘、角落卡片一直留着，直到完成或忽略
+    #[serde(default)]
+    pub persist: bool,
     /// 提肛提醒：不飘弹幕，进强提醒栈渲染成一张跟练的节奏卡。
     #[serde(default, skip_serializing_if = "is_false")]
     pub kegel: bool,
@@ -490,6 +493,7 @@ fn default_reminders() -> Vec<ReminderItem> {
         voice_clip: None,
         system_notify: false,
         strict: false,
+        persist: false,
         kegel: false,
         kegel_hold_sec: None,
         kegel_reps: None,
@@ -876,6 +880,11 @@ impl ItemRef<'_> {
 
     pub fn is_todo(&self) -> bool {
         matches!(self, ItemRef::Todo(_))
+    }
+
+    /// 常驻不消失（只有间隔提醒有这个开关）
+    pub fn persist(&self) -> bool {
+        matches!(self, ItemRef::Reminder(r) if r.persist)
     }
 
     /// 提肛提醒：浮层不飘弹幕，改渲染成节奏卡（只有间隔提醒有这个概念）

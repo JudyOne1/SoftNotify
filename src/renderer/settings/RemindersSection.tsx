@@ -538,6 +538,9 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
         <EditorRow label="严格模式" hint="强提醒：进右下角常驻栈，只能完成或贪睡">
           <SettingsSwitch checked={item.strict ?? false} onCheckedChange={(value) => onChange({ strict: value || undefined })} />
         </EditorRow>
+        <EditorRow label="常驻不消失" hint="弹幕飘完一遍会再飘一遍；角落卡片会一直留着，直到点完成或忽略">
+          <SettingsSwitch checked={item.persist ?? false} onCheckedChange={(value) => onChange({ persist: value || undefined })} />
+        </EditorRow>
         <EditorRow label="系统通知" hint="除弹幕外再发一条系统通知，弹幕被拦截时也能收到">
           <SettingsSwitch
             checked={item.systemNotify ?? false}

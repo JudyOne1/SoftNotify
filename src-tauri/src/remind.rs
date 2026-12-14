@@ -36,6 +36,9 @@ pub struct ReminderPayload {
     pub voice_gap_ms: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub strict: Option<bool>,
+    /// 常驻不消失：浮层侧飘完再飘 / 卡片一直留着
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub persist: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub escalate: Option<u32>,
     /// 强提醒：严格模式，或重要提醒开启了追到点。手动测试与待办不进来
@@ -183,6 +186,7 @@ pub fn remind(
         voice_volume: Some(cfg.voice_volume),
         voice_gap_ms: Some(cfg.voice_gap_ms),
         strict: None,
+        persist: None,
         escalate: None,
         strong: None,
         strong_host: None,
@@ -221,6 +225,9 @@ pub fn remind(
     };
     if strict {
         payload.strict = Some(true);
+    }
+    if cfg.find_item(item_id).is_some_and(|item| item.persist()) {
+        payload.persist = Some(true);
     }
     // 提肛提醒走节奏卡：不飘弹幕，直接像严格模式那样进强提醒栈（并被持久化），
     // 手动测试同样如此——用户点「测试这条」要看到的就是那张卡。
@@ -363,6 +370,7 @@ pub fn send_direct(app: &AppHandle, text: &str, sound: bool, volume: f64, voice_
         voice_volume: Some(cfg.voice_volume),
         voice_gap_ms: Some(cfg.voice_gap_ms),
         strict: None,
+        persist: None,
         escalate: None,
         strong: None,
         strong_host: None,
@@ -418,6 +426,7 @@ pub fn send_health(app: &AppHandle, text: &str) {
         voice_volume,
         voice_gap_ms,
         strict: None,
+        persist: None,
         escalate: None,
         strong: None,
         strong_host: None,

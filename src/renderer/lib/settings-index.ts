@@ -96,6 +96,7 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '每组次数', leaf: 'reminders', inEditor: true, keywords: '节奏卡 提肛 凯格尔 一组 次数' },
   { label: '文案', leaf: 'reminders', inEditor: true, keywords: '节奏卡 提肛 凯格尔 低调 静力练习 直白' },
   { label: '严格模式', leaf: 'reminders', inEditor: true, keywords: '不可忽略 强制' },
+  { label: '常驻不消失', leaf: 'reminders', inEditor: true, keywords: '' },
   { label: '系统通知', leaf: 'reminders', inEditor: true, keywords: '系统通知 弹窗 权限' },
   { label: '启用日程', leaf: 'schedules', inEditor: true, keywords: '开关 停用' },
   { label: '触发时间', leaf: 'schedules', inEditor: true, keywords: '时间 几点' },

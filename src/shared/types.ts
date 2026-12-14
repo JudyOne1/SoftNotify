@@ -43,6 +43,8 @@ export interface ReminderItem {
   voiceClip?: VoiceClipChoice
   /** 严格模式：弹幕不可忽略，只能完成或贪睡 */
   strict?: boolean
+  /** 常驻不消失：弹幕飘完再飘 / 角落卡片一直留着，直到完成或忽略 */
+  persist?: boolean
   /** 除弹幕外额外发一条系统通知 */
   systemNotify?: boolean
   /** 提肛提醒：不飘弹幕，进强提醒栈渲染成一张跟练的节奏卡 */
@@ -293,6 +295,7 @@ export interface ReminderPayload {
   voiceGapMs?: number
   /** 严格模式：不显示「忽略」按钮 */
   strict?: boolean
+  persist?: boolean
   /** 逐级升级等级（≥2 时弹幕加码） */
   escalate?: number
   /** 强提醒：严格模式，或重要提醒开启了追到点；进右下角常驻栈 */
