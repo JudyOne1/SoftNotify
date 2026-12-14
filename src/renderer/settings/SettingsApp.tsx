@@ -17,6 +17,7 @@ import { ThemeToggle } from '@/components/theme-toggle'
 import { Tooltip } from '@/components/ui/tooltip'
 import { MorphingIcon } from '@/components/ui/morphing-icon'
 import { usePomodoroState } from './usePomodoroState'
+import GoalsSection from './GoalsSection'
 import { useSettingsActions } from './useSettingsActions'
 import { Toast, useToast } from '@/components/toast'
 import { Disclosure } from '@/components/disclosure'
@@ -41,7 +42,7 @@ import {
   AnimatedSidebarProvider
 } from '@/components/motion/animated-sidebar'
 
-type LeafKey = TodayView | 'reminders' | 'schedules' | 'todos' | 'profiles' | 'hearing' | 'sound' | 'quiet' | 'danmaku' | 'app'
+type LeafKey = TodayView | 'goals' | 'reminders' | 'schedules' | 'todos' | 'profiles' | 'hearing' | 'sound' | 'quiet' | 'danmaku' | 'app'
 
 interface NavLeaf {
   key: LeafKey
@@ -74,6 +75,7 @@ const NAV: NavGroup[] = [
     label: '回顾',
     leaves: [
       { key: 'stats', label: '统计', title: '统计', hint: '回顾打卡、专注与本机活跃情况' },
+      { key: 'goals', label: '目标', title: '目标', hint: '今天每个每日目标完成了多少' },
       { key: 'history', label: '历史', title: '历史', hint: '最近 50 条提醒记录，仅保存在本机' }
     ]
   },
@@ -521,6 +523,8 @@ export default function SettingsApp(): React.JSX.Element {
   function renderLeaf(): React.JSX.Element {
     switch (leaf) {
       case 'overview':
+      case 'goals':
+        return <GoalsSection config={cfg} todayByItem={todayByItem} />
       case 'stats':
       case 'history':
         return (
