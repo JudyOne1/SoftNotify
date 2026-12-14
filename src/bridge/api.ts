@@ -107,8 +107,11 @@ export const api = {
   /** 某条提醒已在任何窗口被完成/贪睡/忽略；常驻强提醒据此同步移除 */
   onReminderHandled: (callback: (itemId: string) => void): (() => void) =>
     listenEvent<string>('notify:handled', callback),
-  onOverlayHover: (callback: (id: number | null) => void): (() => void) =>
-    listenEvent<number | null>('overlay:hover', callback)
+  /** overlay:hover 的载荷：命中的 id + 光标在窗口内的逻辑坐标（给环形菜单定位用） */
+  onOverlayHover: (
+    callback: (info: { id: number | null; x: number; y: number }) => void
+  ): (() => void) =>
+    listenEvent<{ id: number | null; x: number; y: number }>('overlay:hover', callback)
 }
 
 export type NotifyAPI = typeof api

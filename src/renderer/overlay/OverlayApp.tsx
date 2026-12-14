@@ -16,6 +16,7 @@ import { formatNow } from '@/lib/format'
 import { unlockAudio } from '../audio/chime'
 import { motionMs } from '@/lib/motion'
 import { NotificationStack } from '@/components/notification-stack'
+import RadialActions from './RadialActions'
 import { KegelCard } from './KegelCard'
 import './overlay.css'
 
@@ -188,6 +189,8 @@ export default function OverlayApp(): React.JSX.Element {
   /** 胶囊与角落卡片是否跟随主题；关闭时固定深底白字 */
   const [followTheme, setFollowTheme] = useState(false)
   const [hoveredId, setHoveredId] = useState<number | null>(null)
+  /** 悬停开始时光标在窗口内的位置（Rust 的命中轮询带过来的），环形菜单画在这儿 */
+  const [hoverPos, setHoverPos] = useState<{ x: number; y: number } | null>(null)
   /** 各弹幕交互区元素引用，用于向主进程上报可点击区域 */
   const wrapperRefs = useRef(new Map<number, HTMLElement>())
   /** 各车道当前占用数（固定 MAX_LANES 长度，实际使用前 zone.laneCount 个） */
@@ -417,7 +420,8 @@ export default function OverlayApp(): React.JSX.Element {
           // 打卡胶囊覆盖在文字上，范围略放宽便于命中
           rects.push({ id, x: Math.round(r.left) - 6, y: Math.round(r.top) - 6, w: Math.round(r.width) + 12, h: Math.round(r.height + 12) })
           // 悬停动作条绝对定位在弹幕右侧，伸出去的部分不在 wrapper 的矩形里，得单独报
-          const actions = el.querySelector<HTMLElement>('.dm-actions')
+          // 环形菜单的外层 span 是 0×0 的圆心，真正占地方的是里面的 svg，取 svg 的矩形
+          const actions = el.querySelector<HTMLElement>('.dm-actions, .dm-ring svg')
           if (actions) {
             const ar = actions.getBoundingClientRect()
             if (ar.width > 0 && ar.height > 0) {
@@ -444,7 +448,11 @@ export default function OverlayApp(): React.JSX.Element {
 
   useEffect(() => {
     // 普通弹幕关闭悬停交互时，命中区只剩强提醒栈；这里依然要收它的事件
-    return window.notifyAPI.onOverlayHover(setHoveredId)
+    return window.notifyAPI.onOverlayHover((info) => {
+      setHoveredId(info.id)
+      // 只在命中真实弹幕（id >= 0）时记坐标；强提醒栈的虚拟 id 不需要
+      if (info.id !== null && info.id >= 0) setHoverPos({ x: info.x, y: info.y })
+    })
   }, [])
 
   const remove = (id: number): void => {
@@ -609,7 +617,7 @@ export default function OverlayApp(): React.JSX.Element {
               {item.text}
             </span>
           )}
-          {item.itemId && hoverEnabled && (
+          {item.itemId && hoverEnabled && cardForm && (
             <span className="dm-actions">
               <button type="button" className="dm-btn dm-done" onClick={(event) => { event.stopPropagation(); done(item) }}>
                 ✓ 完成了
@@ -638,6 +646,30 @@ export default function OverlayApp(): React.JSX.Element {
               )}
             </span>
           )}
+          {/* 飘行弹幕：悬停时在鼠标处弹一个环形菜单（完成 / 延迟 / 忽略），
+              替代原来悬在弹幕右侧的一排按钮——那排按钮的颜色跟弹幕主题对不上，
+              还会把命中区往右撑出去一截 */}
+          {item.itemId && hoverEnabled && !cardForm && hoveredId === item.id && hoverPos && (() => {
+            const rect = wrapperRefs.current.get(item.id)?.getBoundingClientRect()
+            if (!rect) return null
+            return (
+              <RadialActions
+                x={hoverPos.x - rect.left}
+                y={hoverPos.y - rect.top}
+                canDismiss={!item.strict}
+                onDone={() => done(item)}
+                onSnooze={() => {
+                  if (item.itemId) void window.notifyAPI.snoozeReminder(item.itemId)
+                  remove(item.id)
+                }}
+                onDismiss={() => {
+                  remove(item.id)
+                  // 主进程那边有在途的「追到点」计时器，不告诉它就停不下来
+                  if (item.itemId) void window.notifyAPI.dismissReminder(item.itemId)
+                }}
+              />
+            )
+          })()}
           {/* 卡片会停留很久，只给「点击=完成」不够：需要一个不打卡就能收掉的动作 */}
           {cardForm && (
             <button

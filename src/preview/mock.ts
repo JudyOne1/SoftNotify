@@ -405,8 +405,11 @@ const mock = {
   },
   onReminderHandled: (_cb: (itemId: string) => void) => () => undefined,
   /** 预览里没有 Rust 命中轮询，用 window 事件模拟：dispatchEvent(new CustomEvent('preview:overlay-hover', { detail: -1000000 })) */
-  onOverlayHover: (cb: (id: number | null) => void) => {
-    const handler = (event: Event): void => cb((event as CustomEvent<number | null>).detail)
+  onOverlayHover: (cb: (info: { id: number | null; x: number; y: number }) => void) => {
+    const handler = (event: Event): void => {
+      const detail = (event as CustomEvent<number | null | { id: number | null; x: number; y: number }>).detail
+      cb(typeof detail === 'object' && detail !== null ? detail : { id: detail, x: 0, y: 0 })
+    }
     window.addEventListener('preview:overlay-hover', handler)
     return () => window.removeEventListener('preview:overlay-hover', handler)
   }

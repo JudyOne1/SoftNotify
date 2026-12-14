@@ -469,6 +469,64 @@ html.overlay-document #root {
   background: rgba(255, 255, 255, 0.12);
 }
 
+/* 悬停环形操作菜单：以光标为圆心，按动作数量等分扇区（完成 / 延迟 / 忽略）。
+   颜色全走主题 token，浅色主题下不再是固定的深底白字。 */
+.dm-ring {
+  position: absolute;
+  z-index: 3;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  animation: dm-ring-in 140ms var(--ease-signature) both;
+}
+
+.dm-ring svg {
+  position: absolute;
+  left: -66px;
+  top: -66px;
+  overflow: visible;
+  pointer-events: auto;
+}
+
+.dm-ring-sector {
+  fill: color-mix(in srgb, var(--popover) 94%, transparent);
+  stroke: var(--border);
+  stroke-width: 1;
+  cursor: pointer;
+  transition: fill 0.12s ease;
+}
+
+.dm-ring-item:hover .dm-ring-sector {
+  fill: color-mix(in srgb, var(--primary) 24%, var(--popover));
+}
+
+.dm-ring-primary .dm-ring-sector {
+  fill: color-mix(in srgb, var(--primary) 12%, var(--popover));
+}
+
+.dm-ring-primary:hover .dm-ring-sector {
+  fill: color-mix(in srgb, var(--primary) 30%, var(--popover));
+}
+
+.dm-ring-label {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--foreground);
+  pointer-events: none;
+  user-select: none;
+}
+
+@keyframes dm-ring-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .dm-done {
   color: #34d399;
   font-weight: 600;

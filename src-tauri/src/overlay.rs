@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Listener, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 use crate::config::Config;
@@ -255,6 +255,16 @@ mod win {
  * 悬停检测：轮询光标位置，命中弹幕交互区则关闭该窗口穿透（接收点击），否则保持穿透。
  * 与 Electron 版一致用轮询而非事件转发（Electron 的 forward 模式在本机触发渲染崩溃）。
  */
+/// overlay:hover 的载荷：命中的弹幕 id + 光标在窗口内的逻辑坐标。
+/// 环形操作菜单要画在鼠标当前位置，但 macOS 上浮层不是 key window、
+/// 渲染层收不到 pointermove，只能借 Rust 这边的命中轮询把坐标带过去。
+#[derive(Clone, Serialize)]
+struct HoverInfo {
+    id: Option<i64>,
+    x: i32,
+    y: i32,
+}
+
 pub fn start_hover_polling(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
@@ -285,6 +295,7 @@ pub fn start_hover_polling(app: &AppHandle) {
                     .cloned()
                     .unwrap_or_default();
                 let mut hit: Option<i64> = None;
+                let mut pos = (0i32, 0i32);
                 if !ui.is_empty() {
                     // 渲染层上报的是 CSS 逻辑点，而光标与窗口尺寸都是物理像素，
                     // Retina 下必须先除以 scale_factor，否则命中区整体缩小一半。scale=1 时数值不变。
@@ -293,6 +304,7 @@ pub fn start_hover_polling(app: &AppHandle) {
                     {
                         let lx = ((cx - p.x) as f64 / scale).floor() as i32;
                         let ly = ((cy - p.y) as f64 / scale).floor() as i32;
+                        pos = (lx, ly);
                         let sw = (s.width as f64 / scale).floor() as i32;
                         let sh = (s.height as f64 / scale).floor() as i32;
                         if lx >= 0 && ly >= 0 && lx < sw && ly < sh {
@@ -314,7 +326,15 @@ pub fn start_hover_polling(app: &AppHandle) {
                 // 靠 CSS 永远等不到鼠标移动事件，只有 Rust 侧的命中结果是可靠的。
                 if last_hover.get(&label) != Some(&hit) {
                     last_hover.insert(label.to_string(), hit);
-                    let _ = app.emit_to(label.as_str(), "overlay:hover", hit);
+                    let _ = app.emit_to(
+                        label.as_str(),
+                        "overlay:hover",
+                        HoverInfo {
+                            id: hit,
+                            x: pos.0,
+                            y: pos.1,
+                        },
+                    );
                 }
             }
         }
