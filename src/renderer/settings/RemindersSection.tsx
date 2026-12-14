@@ -473,7 +473,8 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
           <GridSelect
             label="提示音色"
             value={item.soundPreset ?? 'global'}
-            options={[{ value: 'global', label: '跟随全局' }, ...SOUND_PRESETS]}
+            options={[{ value: 'global', label: '跟随全局', group: '通用' }, ...SOUND_PRESETS]}
+            grouped
             onValueChange={(value) => onChange({ soundPreset: value === 'global' ? undefined : (value as SoundPreset) })}
           />
         </EditorRow>

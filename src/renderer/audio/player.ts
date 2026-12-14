@@ -1,5 +1,5 @@
 import type { SoundPreset } from '@shared/types'
-import { playPreset } from './chime'
+import { playPreset, SOUND_PRESETS } from './chime'
 
 const PRESET_DURATION_MS: Record<SoundPreset, number> = {
   /* 新加的两个尾巴长，但指数衰减到 2 秒时基本听不见了，别让语音等太久 */
@@ -26,7 +26,8 @@ const PRESET_DURATION_MS: Record<SoundPreset, number> = {
 /** 播放提醒音：配置了自定义音频则播放之，失败或未配置时播放所选音色 */
 export function playReminderSound(volume: number, audioUrl?: string, preset?: SoundPreset): Promise<void> {
   if (volume <= 0) return Promise.resolve()
-  const selectedPreset = preset ?? 'classic'
+  // 配置里可能还留着已经下掉的音色（风铃、水滴…）：回退到经典双音，别变成哑的
+  const selectedPreset = preset && SOUND_PRESETS.some((item) => item.value === preset) ? preset : 'classic'
   if (!audioUrl) {
     playPreset(selectedPreset, volume)
     return new Promise((resolve) => window.setTimeout(resolve, PRESET_DURATION_MS[selectedPreset]))

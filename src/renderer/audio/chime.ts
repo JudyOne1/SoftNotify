@@ -1,19 +1,15 @@
 import type { SoundPreset } from '@shared/types'
 
-export const SOUND_PRESETS: Array<{ value: SoundPreset; label: string }> = [
-  { value: 'boarding', label: '登机' },
-  { value: 'soft', label: '轻响' },
-  { value: 'classic', label: '经典双音' },
-  { value: 'windchime', label: '风铃' },
-  { value: 'water', label: '水滴' },
-  { value: 'musicbox', label: '八音盒' },
-  { value: 'dingdong', label: '叮咚' },
-  { value: 'bell', label: '银铃' },
-  { value: 'crystal', label: '水晶' },
-  { value: 'zen', label: '禅钟' },
-  { value: 'harp', label: '竖琴' },
-  { value: 'sparkle', label: '星芒' },
-  { value: 'flute', label: '短笛' }
+export const SOUND_PRESETS: Array<{ value: SoundPreset; label: string; group: '原声' | '新增' }> = [
+  { value: 'classic', label: '经典双音', group: '原声' },
+  { value: 'musicbox', label: '八音盒', group: '原声' },
+  { value: 'dingdong', label: '叮咚', group: '原声' },
+  { value: 'bell', label: '银铃', group: '原声' },
+  { value: 'crystal', label: '水晶', group: '原声' },
+  { value: 'zen', label: '禅钟', group: '原声' },
+  { value: 'flute', label: '短笛', group: '原声' },
+  { value: 'boarding', label: '登机', group: '新增' },
+  { value: 'soft', label: '轻响', group: '新增' }
 ]
 
 export function isValidPreset(v: unknown): v is SoundPreset {
@@ -48,23 +44,7 @@ interface ToneOpts {
   lowpass?: number
 }
 
-/**
- * 柔和包络：起音至少 60ms（原来的 3–20ms 就是「突然炸一下」的来源）、峰值砍半
- * 且不超过 0.18、再按这个音的高音挂一道低通。旋律完全不动，只是不再扎耳朵。
- * 新音色本来就是按这套参数写的，传 raw 跳过二次处理。
- */
-function soften(opts: ToneOpts): ToneOpts {
-  const high = opts.to !== undefined ? Math.max(opts.from, opts.to) : opts.from
-  return {
-    ...opts,
-    attack: Math.max(opts.attack ?? 0.02, 0.06),
-    peak: Math.min((opts.peak ?? 0.35) * 0.5, 0.18),
-    lowpass: opts.lowpass ?? Math.min(2400, Math.max(900, high * 1.6))
-  }
-}
-
-function tone(ac: AudioContext, volume: number, rawOpts: ToneOpts, raw = false): void {
-  const opts = raw ? rawOpts : soften(rawOpts)
+function tone(ac: AudioContext, volume: number, opts: ToneOpts): void {
   const osc = ac.createOscillator()
   const gain = ac.createGain()
   osc.type = opts.type
@@ -110,15 +90,15 @@ export function playPreset(preset: SoundPreset, volume: number, retried = false)
   switch (preset) {
     case 'boarding': {
       // 低八度的三音：G3 → C4 → E4。起音 90ms，低通 1.2kHz，峰值 0.14
-      tone(ac, volume, { type: 'sine', from: 196.0, start: 0, dur: 2.2, attack: 0.09, peak: 0.14, lowpass: 1200 }, true)
-      tone(ac, volume, { type: 'sine', from: 261.63, start: 0.34, dur: 2.2, attack: 0.09, peak: 0.14, lowpass: 1200 }, true)
-      tone(ac, volume, { type: 'sine', from: 329.63, start: 0.68, dur: 2.4, attack: 0.09, peak: 0.13, lowpass: 1200 }, true)
+      tone(ac, volume, { type: 'sine', from: 196.0, start: 0, dur: 2.2, attack: 0.09, peak: 0.14, lowpass: 1200 })
+      tone(ac, volume, { type: 'sine', from: 261.63, start: 0.34, dur: 2.2, attack: 0.09, peak: 0.14, lowpass: 1200 })
+      tone(ac, volume, { type: 'sine', from: 329.63, start: 0.68, dur: 2.4, attack: 0.09, peak: 0.13, lowpass: 1200 })
       break
     }
     case 'soft': {
       // 只有两次触发：C4 → G4 纯四度。起音 110ms，低通 1kHz，最不容易惊到人
-      tone(ac, volume, { type: 'sine', from: 261.63, start: 0, dur: 2.4, attack: 0.11, peak: 0.13, lowpass: 1000 }, true)
-      tone(ac, volume, { type: 'sine', from: 392.0, start: 0.45, dur: 2.6, attack: 0.11, peak: 0.13, lowpass: 1000 }, true)
+      tone(ac, volume, { type: 'sine', from: 261.63, start: 0, dur: 2.4, attack: 0.11, peak: 0.13, lowpass: 1000 })
+      tone(ac, volume, { type: 'sine', from: 392.0, start: 0.45, dur: 2.6, attack: 0.11, peak: 0.13, lowpass: 1000 })
       break
     }
     case 'classic': {

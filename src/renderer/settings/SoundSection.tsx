@@ -132,6 +132,7 @@ export default function SoundSection({
             /* 旧配置可能还停在已经下掉的音色上：列表里没有就按默认显示，避免空白 */
             value={SOUND_PRESETS.some((p) => p.value === config.soundPreset) ? config.soundPreset : 'classic'}
             options={SOUND_PRESETS}
+            grouped
             disabled={config.audioMode === 'file'}
             onValueChange={(v) => void actions.patch({ soundPreset: v as Config['soundPreset'] })}
             onPreview={(v) => playPreset(v, config.volume)}
