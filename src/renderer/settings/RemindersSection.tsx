@@ -147,7 +147,9 @@ export default function RemindersSection({ todayByItem = {}, limit, reminders, o
       texts: preset ? [...preset.texts] : [],
       dailyGoal: preset?.dailyGoal,
       // 提肛预设直接带节奏卡；预设本身不带 kegel 字段，按名字判定
-      kegel: isKegelPreset(preset?.name ?? '') || undefined
+      kegel: isKegelPreset(preset?.name ?? '') || undefined,
+      // 跟着做的练习不适合同时播语音，默认关掉，要开可以在编辑器里改
+      voiceClip: isKegelPreset(preset?.name ?? '') ? 'off' : undefined
     }
     onChange([...reminders, item])
     setDraft(preset ? null : { id, signature: draftSignature(item) })

@@ -1,6 +1,6 @@
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import { ChevronDown, HelpCircle } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 /** 收紧/放松默认 3 秒，一组 10 次 */
 const DEFAULT_HOLD_SEC = 3
@@ -71,18 +71,23 @@ export function KegelCard({
   const hold = clampInt(holdSec, DEFAULT_HOLD_SEC, 1, 60)
   const total = clampInt(reps, DEFAULT_REPS, 1, 99)
   const [running, setRunning] = useState(false)
+  const [paused, setPaused] = useState(false)
   const [frame, setFrame] = useState<RhythmFrame | null>(null)
   const [finished, setFinished] = useState(false)
+  /** 已经走了多少毫秒：暂停时停在这里，继续时从这里接着算 */
+  const elapsedRef = useRef(0)
 
-  // 用累计时间推节奏：每帧只读一次 performance.now()，掉帧也不会走拍
+  // 用累计时间推节奏：每帧只读一次 performance.now()，掉帧也不会走拍。
+  // 暂停靠「起点往前挪」实现：继续时把 startedAt 推回到已走过的位置，节拍不跳。
   useEffect(() => {
-    if (!running) return
+    if (!running || paused) return
     const holdMs = hold * 1000
     const cycleMs = holdMs * 2
-    const startedAt = performance.now()
+    const startedAt = performance.now() - elapsedRef.current
     let raf = 0
     const tick = (): void => {
       const elapsed = performance.now() - startedAt
+      elapsedRef.current = elapsed
       if (elapsed >= cycleMs * total) {
         setFrame(null)
         setFinished(true)
@@ -99,7 +104,7 @@ export function KegelCard({
     raf = requestAnimationFrame(tick)
     // 卸载（收起卡片 / 别的窗口点掉了）时必须停掉，否则循环会在无主组件上空转
     return () => window.cancelAnimationFrame(raf)
-  }, [running, hold, total])
+  }, [running, paused, hold, total])
 
   const title = discreet ? '静力练习' : '提肛练习'
   /** 未开始时的一句说明；默认参数下读起来正好是「10 次 · 约 1 分钟」 */
@@ -140,6 +145,19 @@ export function KegelCard({
             </div>
           </div>
           <KegelBar percent={percent} />
+          <div className="kegel-actions">
+            <button
+              type="button"
+              className="kegel-btn"
+              aria-pressed={paused}
+              onClick={() => setPaused((value) => !value)}
+            >
+              {paused ? '继续' : '暂停'}
+            </button>
+            <button type="button" className="kegel-btn" onClick={onSnooze}>
+              稍后
+            </button>
+          </div>
         </>
       ) : finished ? (
         <>
@@ -160,6 +178,8 @@ export function KegelCard({
               type="button"
               className="kegel-btn kegel-btn-primary"
               onClick={() => {
+                elapsedRef.current = 0
+                setPaused(false)
                 setFinished(false)
                 setRunning(true)
               }}

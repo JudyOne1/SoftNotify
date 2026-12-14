@@ -126,7 +126,8 @@ export default function SoundSection({
         </SettingsRow>
         <SettingsRow label="提示音色" hint={config.audioMode === 'file' ? '自定义音频启用时不生效' : undefined}>
           <Select
-            value={config.soundPreset}
+            /* 旧配置可能还停在已经下掉的音色上：列表里没有就按默认显示，避免下拉空白 */
+            value={SOUND_PRESETS.some((p) => p.value === config.soundPreset) ? config.soundPreset : 'classic'}
             disabled={config.audioMode === 'file'}
             onValueChange={(v) => void actions.patch({ soundPreset: v as Config['soundPreset'] })}
           >
