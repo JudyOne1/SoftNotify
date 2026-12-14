@@ -20,7 +20,7 @@
   background: var(--surface-muted);
 }
 /* The track owns the stacking context so the gliding highlight passes under every label, not over earlier ones. */
-.track { isolation: isolate; display: flex; min-width: 0; gap: 2px; overflow-x: auto; overscroll-behavior-x: contain; padding: 3px; border-radius: inherit; scrollbar-width: none; }
+.track { position: relative; isolation: isolate; display: flex; min-width: 0; gap: 2px; overflow-x: auto; overscroll-behavior-x: contain; padding: 3px; border-radius: inherit; scrollbar-width: none; }
 .track::-webkit-scrollbar { display: none; }
 /* 两端的渐隐不用 mask：mask 会把整条轨道推进一个合成层，WebKit 里文字随即失去
    次像素抗锯齿，看着发虚（越长越明显）。改成盖在轨道上的两块渐变遮罩，
@@ -48,6 +48,9 @@
 .button { position: relative; flex: 0 0 auto; min-height: var(--control-height-sm); border: 0; border-radius: calc(var(--radius-control) - 4px); padding: 0 8px; background: transparent; color: var(--text-muted); font: inherit; font-size: var(--text-sm); font-weight: 500; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--duration-fast) var(--ease-standard); }
 @media (hover: hover) and (pointer: fine) { .button:hover { color: var(--foreground); } }
 .button:active, .button[aria-pressed="true"] { color: var(--foreground); }
-.selection { position: absolute; z-index: -1; inset: 0; border: 1px solid var(--border); border-radius: inherit; background: var(--surface); box-shadow: var(--shadow-resting); }
+.selection { position: absolute; left: 0; top: 0; z-index: -1; border: 1px solid var(--border); border-radius: calc(var(--radius-control) - 4px); background: var(--surface); box-shadow: var(--shadow-resting); }
+/* 自己算位置而不是用 layoutId 动画：后者按视口坐标量，页面滚动后再切 tab 会从斜上方飞过来 */
+.selection[data-animate] { transition: transform 260ms var(--ease-grow), width 260ms var(--ease-grow), height 180ms var(--ease-grow); }
+@media (prefers-reduced-motion: reduce) { .selection[data-animate] { transition: none; } }
 .label { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .button { transition: none; } }

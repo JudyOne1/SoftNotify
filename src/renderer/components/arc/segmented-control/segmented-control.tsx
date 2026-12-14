@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
-import { LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { motionTokens } from "../lib/motion-tokens";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import styles from "./segmented-control.module.css";
 
 export interface Segment { value: string; label: string; /** Optional content after the label, such as a badge. */ accessory?: ReactNode; }
@@ -20,8 +18,11 @@ export interface SegmentedControlProps {
 
 export default function SegmentedControl({ options, value, onValueChange, label, onOptionIntent, wrap = false, className }: SegmentedControlProps) {
   const id = useId();
-  const reduced = useReducedMotion();
   const track = useRef<HTMLDivElement>(null);
+  /** 选中块的位置：按按钮的 offsetLeft/Top 量，跟着文档滚动不会错位 */
+  const [indicator, setIndicator] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  /** 首帧不要从 (0,0) 滑过来 */
+  const [ready, setReady] = useState(false);
 
   // When the options are wider than the container, the track scrolls inside itself. Edges fade only on the side with more to see.
   useLayoutEffect(() => {
@@ -39,6 +40,25 @@ export default function SegmentedControl({ options, value, onValueChange, label,
     return () => { node.removeEventListener("scroll", edges); observer?.disconnect(); };
   }, [options.length]);
 
+  useLayoutEffect(() => {
+    const node = track.current;
+    if (!node) return;
+    const measure = (): void => {
+      const button = node.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (!button) return;
+      setIndicator({ left: button.offsetLeft, top: button.offsetTop, width: button.offsetWidth, height: button.offsetHeight });
+    };
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(node);
+    return () => observer?.disconnect();
+  }, [value, options]);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
   // The selected option is always scrolled fully into view, with a little room so it clears the fade.
   const first = useRef(true);
   useEffect(() => {
@@ -47,9 +67,9 @@ export default function SegmentedControl({ options, value, onValueChange, label,
     if (!node || !button || node.scrollWidth <= node.clientWidth) { first.current = false; return; }
     const room = 20, start = button.offsetLeft - room, end = button.offsetLeft + button.offsetWidth + room - node.clientWidth;
     const left = node.scrollLeft > start ? start : node.scrollLeft < end ? end : node.scrollLeft;
-    if (left !== node.scrollLeft) node.scrollTo({ left: Math.max(0, left), behavior: first.current || reduced ? "auto" : "smooth" });
+    if (left !== node.scrollLeft) node.scrollTo({ left: Math.max(0, left), behavior: first.current ? "auto" : "smooth" });
     first.current = false;
-  }, [value, reduced]);
+  }, [value]);
 
   // Arrow keys, Home and End move the selection like a tab list; only the selected option is a tab stop.
   const selectedIndex = Math.max(0, options.findIndex(option => option.value === value));
@@ -69,11 +89,11 @@ export default function SegmentedControl({ options, value, onValueChange, label,
         （mask 会让 WebKit 把整条轨道的文字栅格化到合成层里，字会发虚） */}
     <span className={`${styles.fade} ${styles["fade-start"]}`} aria-hidden="true" />
     <span className={`${styles.fade} ${styles["fade-end"]}`} aria-hidden="true" />
-    <LayoutGroup id={id}><motion.div ref={track} layoutScroll className={styles.track}>
+    <div ref={track} className={styles.track}>
+      {indicator && <span className={styles.selection} data-animate={ready || undefined} style={{ transform: `translate(${indicator.left}px, ${indicator.top}px)`, width: indicator.width, height: indicator.height }} aria-hidden="true" />}
       {options.map((option, index) => <button key={option.value} id={`${id}-${option.value}`} className={styles.button} type="button" data-value={option.value} aria-pressed={value === option.value} tabIndex={index === selectedIndex ? 0 : -1} onClick={() => onValueChange(option.value)} onKeyDown={onKeyDown} onPointerEnter={onOptionIntent ? () => onOptionIntent(option.value) : undefined} onFocus={onOptionIntent ? () => onOptionIntent(option.value) : undefined}>
-        {value === option.value && <motion.span className={styles.selection} layoutId="selection" layoutDependency={value} transition={reduced ? { duration: 0 } : motionTokens.spring.morph} aria-hidden="true" />}
         <span className={styles.label}>{option.label}{option.accessory}</span>
       </button>)}
-    </motion.div></LayoutGroup>
+    </div>
   </div>;
 }

@@ -421,6 +421,17 @@ html.overlay-document #root {
 }
 
 /* 打卡按钮：悬停时追加在胶囊右侧，不遮挡提醒文案 */
+/* 悬停动作改成绝对定位贴在弹幕右侧：原来走文档流，一 hover 就把弹幕撑宽一大截。
+   命中区由 OverlayApp 单独把这块矩形也报上去，否则伸出弹幕外的部分点不到。 */
+.overlay-root:not(.dm-form-card) .danmaku-wrap > .dm-actions {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  margin-left: 6px;
+  z-index: 2;
+}
+
 .dm-actions {
   display: none;
   align-items: center;

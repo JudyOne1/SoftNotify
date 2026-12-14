@@ -409,6 +409,14 @@ export default function OverlayApp(): React.JSX.Element {
           const r = el.getBoundingClientRect()
           // 打卡胶囊覆盖在文字上，范围略放宽便于命中
           rects.push({ id, x: Math.round(r.left) - 6, y: Math.round(r.top) - 6, w: Math.round(r.width) + 12, h: Math.round(r.height + 12) })
+          // 悬停动作条绝对定位在弹幕右侧，伸出去的部分不在 wrapper 的矩形里，得单独报
+          const actions = el.querySelector<HTMLElement>('.dm-actions')
+          if (actions) {
+            const ar = actions.getBoundingClientRect()
+            if (ar.width > 0 && ar.height > 0) {
+              rects.push({ id, x: Math.round(ar.left) - 4, y: Math.round(ar.top) - 4, w: Math.round(ar.width) + 8, h: Math.round(ar.height) + 8 })
+            }
+          }
         }
       }
       if (rects.length === 0) {
