@@ -733,7 +733,7 @@ impl Config {
         self.custom_displays.retain(|d| *d < 8);
         self.custom_displays.sort();
         self.custom_displays.dedup();
-        if !["full", "top-half", "top-30", "custom"].contains(&self.danmaku_zone.as_str()) {
+        if !["full", "top-half", "bottom-half", "custom"].contains(&self.danmaku_zone.as_str()) {
             self.danmaku_zone = "full".into();
         }
         self.zone_start = self.zone_start.clamp(0, 80);

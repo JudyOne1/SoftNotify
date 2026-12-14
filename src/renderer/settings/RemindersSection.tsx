@@ -76,10 +76,27 @@ interface Props {
   reminders: ReminderItem[]
   onChange: (next: ReminderItem[]) => void
   onTest: (id: string) => void
+  /** 从别的页（目标页）点进来时要直接展开编辑的条目 id */
+  focusId?: string | null
+  onFocusHandled?: () => void
 }
 
-export default function RemindersSection({ todayByItem = {}, limit, reminders, onChange, onTest }: Props): React.JSX.Element {
+export default function RemindersSection({
+  todayByItem = {},
+  limit,
+  reminders,
+  onChange,
+  onTest,
+  focusId,
+  onFocusHandled
+}: Props): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // 从目标页跳进来：展开那一条的编辑面板，再把请求清掉
+  useEffect(() => {
+    if (!focusId) return
+    setSelectedId(focusId)
+    onFocusHandled?.()
+  }, [focusId, onFocusHandled])
   const [draft, setDraft] = useState<{ id: string; signature: string } | null>(null)
   const selected = reminders.find((item) => item.id === selectedId) ?? null
   const arrived = useArrivedIds(reminders.map((item) => item.id))

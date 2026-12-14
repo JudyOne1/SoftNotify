@@ -88,7 +88,7 @@ function resolveZone(config: Config | null): { start: number; end: number; laneC
   let start = 0
   let end = 100
   if (zone === 'top-half') end = 50
-  else if (zone === 'top-30') end = 30
+  else if (zone === 'bottom-half') start = 50
   else if (zone === 'custom') {
     start = config?.zoneStart ?? 0
     end = config?.zoneEnd ?? 30

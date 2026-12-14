@@ -7,6 +7,7 @@ interface GoalItem {
   id: string
   name: string
   goal: number
+  source: 'reminder' | 'schedule'
 }
 
 /**
@@ -18,17 +19,27 @@ interface GoalItem {
  */
 export default function GoalsSection({
   config,
-  todayByItem
+  todayByItem,
+  onOpenItem,
+  onChangeGoal
 }: {
   config: Config
   todayByItem: Record<string, number>
+  onOpenItem: (id: string, source: 'reminder' | 'schedule') => void
+  onChangeGoal: (source: 'reminder' | 'schedule', id: string, goal: number) => void
 }): React.JSX.Element {
   const goals: GoalItem[] = [
-    ...config.reminders.map((item) => ({ id: item.id, name: item.name, goal: item.dailyGoal ?? 0, enabled: item.enabled })),
-    ...config.schedules.map((item) => ({ id: item.id, name: item.name, goal: item.dailyGoal ?? 0, enabled: item.enabled }))
+    ...config.reminders.flatMap((item) =>
+      item.enabled && (item.dailyGoal ?? 0) > 0
+        ? [{ id: item.id, name: item.name, goal: item.dailyGoal ?? 0, source: 'reminder' as const }]
+        : []
+    ),
+    ...config.schedules.flatMap((item) =>
+      item.enabled && (item.dailyGoal ?? 0) > 0
+        ? [{ id: item.id, name: item.name, goal: item.dailyGoal ?? 0, source: 'schedule' as const }]
+        : []
+    )
   ]
-    .filter((item) => item.enabled && item.goal > 0)
-    .map(({ id, name, goal }) => ({ id, name, goal }))
 
   const totalGoal = goals.reduce((sum, item) => sum + item.goal, 0)
   const totalDone = goals.reduce((sum, item) => sum + Math.min(item.goal, todayByItem[item.id] ?? 0), 0)
@@ -66,8 +77,16 @@ export default function GoalsSection({
                 const pct = Math.min(100, Math.round((done / item.goal) * 100))
                 const reached = done >= item.goal
                 return (
-                  <div key={item.id} className="flex items-center gap-3 py-3">
-                    <span className="min-w-0 flex-1 truncate text-ui">{item.name}</span>
+                  <div key={`${item.source}:${item.id}`} className="flex items-center gap-3 py-3">
+                    {/* 点名字跳到对应的提醒去改内容；目标次数在这里也能直接 ± */}
+                    <button
+                      type="button"
+                      onClick={() => onOpenItem(item.id, item.source)}
+                      className="min-w-0 flex-1 truncate text-left text-ui transition-colors hover:text-primary"
+                      title="去这条提醒里修改"
+                    >
+                      {item.name}
+                    </button>
                     <div className="h-2 w-32 flex-none overflow-hidden rounded-full bg-muted">
                       <div
                         className={cn(
@@ -77,9 +96,30 @@ export default function GoalsSection({
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <span className={cn('w-12 flex-none text-right text-xs tabular-nums', reached ? 'text-success' : 'text-muted-foreground')}>
-                      {done}/{item.goal}
+                    <span className={cn('flex-none text-right text-xs tabular-nums', reached ? 'text-success' : 'text-muted-foreground')}>
+                      {done}/
                     </span>
+                    <div className="flex flex-none items-center gap-0.5">
+                      <button
+                        type="button"
+                        aria-label={`减少 ${item.name} 的每日目标`}
+                        disabled={item.goal <= 1}
+                        onClick={() => onChangeGoal(item.source, item.id, item.goal - 1)}
+                        className="grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
+                      >
+                        −
+                      </button>
+                      <span className="w-6 text-center text-xs tabular-nums">{item.goal}</span>
+                      <button
+                        type="button"
+                        aria-label={`增加 ${item.name} 的每日目标`}
+                        disabled={item.goal >= 99}
+                        onClick={() => onChangeGoal(item.source, item.id, item.goal + 1)}
+                        className="grid size-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
+                      >
+                        +
+                      </button>
+                    </div>
                   </div>
                 )
               })}

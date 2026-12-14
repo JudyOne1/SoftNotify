@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { MessageSquareText, Monitor, MousePointerClick } from 'lucide-react'
+import { MessageSquareText, Monitor, MousePointerClick, Palette, StickyNote } from 'lucide-react'
 import type { Config } from '@shared/types'
 import { cn } from '@/lib/utils'
 import { ErrorBlock } from '@/components/error-block'
@@ -41,6 +41,27 @@ const COLOR_PRESETS = [
   { value: '#65a65a', label: '绿' },
   { value: '#169d83', label: '青' }
 ]
+
+const ZONE_OPTIONS = [
+  { value: 'full' as const, label: '全屏' },
+  { value: 'top-half' as const, label: '上半屏' },
+  { value: 'bottom-half' as const, label: '下半屏' },
+  { value: 'custom' as const, label: '自定义' }
+]
+
+/** 预设区域对应的垂直百分比区间；自定义取用户拖出来的 zoneStart/zoneEnd */
+function zoneBand(config: Config): { start: number; end: number } {
+  switch (config.danmakuZone) {
+    case 'top-half':
+      return { start: 0, end: 50 }
+    case 'bottom-half':
+      return { start: 50, end: 100 }
+    case 'custom':
+      return { start: config.zoneStart, end: config.zoneEnd }
+    default:
+      return { start: 0, end: 100 }
+  }
+}
 
 const FORM_OPTIONS = [
   { value: 'danmaku' as const, label: '飘行弹幕' },
@@ -138,6 +159,7 @@ export default function DanmakuSection({
         className="mb-4"
       />
       {tab === 'style' && (
+      <>
       <SettingsGroup icon={<MessageSquareText />} title="弹幕样式" hint="普通提醒的外观；严格模式/重要追到点的强提醒固定用右下角常驻卡片，不受这里的形态和角落设置影响">
         <SettingsRow label="呈现形态" hint={isCard ? '固定在屏幕角落出现，读完自动消失' : '从屏幕一侧横飘到另一侧'}>
           <SegmentedControl
@@ -149,130 +171,138 @@ export default function DanmakuSection({
             }
           />
         </SettingsRow>
-        {isCard && (
-          <>
-            <SettingsRow label="停靠角落" hint="卡片出现的位置，同一条提醒会盖在上一张上方">
-              <Select
-                value={config.danmaku.cardCorner}
-                onValueChange={(v) => void actions.patch({ danmaku: { ...config.danmaku, cardCorner: v as 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left' } })}
-              >
-                <SelectTrigger className="min-w-36">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="bottom-right">右下角</SelectItem>
-                  <SelectItem value="bottom-left">左下角</SelectItem>
-                  <SelectItem value="top-right">右上角</SelectItem>
-                  <SelectItem value="top-left">左上角</SelectItem>
-                </SelectContent>
-              </Select>
-            </SettingsRow>
-            <SettingsRow label="悬浮时长" hint="卡片停留多久后自动淡出">
-              <DebouncedSlider
-                className="w-[208px]"
-                value={config.danmaku.cardSeconds}
-                min={3}
-                max={120}
-                step={1}
-                format={(v) => `${Math.round(v)} 秒`}
-                onCommit={(v) => void actions.patch({ danmaku: { ...config.danmaku, cardSeconds: Math.round(v) } })}
-              />
-            </SettingsRow>
-          </>
-        )}
-        <SettingsRow
-          label="弹幕配色"
-          hint={config.theme === 'custom' ? '点右侧色块选择颜色' : '白色文字与浅灰强调条'}
-        >
-          <ColorPicker
-            defaultValue={config.danmakuColor}
-            onValueCommit={(hex) => void actions.patch({ danmakuColor: hex })}
-            alpha={false}
-            aria-label="自定义弹幕颜色"
-            className="max-w-none"
-            open={colorOpen}
-            onOpenChange={setColorOpen}
+      </SettingsGroup>
+
+      {isCard ? (
+        <SettingsGroup icon={<StickyNote />} title="角落卡片" hint="固定在屏幕角落的卡片，读完自动淡出">
+        <SettingsRow label="停靠角落" hint="卡片出现的位置，同一条提醒会盖在上一张上方">
+          <Select
+            value={config.danmaku.cardCorner}
+            onValueChange={(v) => void actions.patch({ danmaku: { ...config.danmaku, cardCorner: v as 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left' } })}
           >
-            <div className="flex items-center justify-end gap-2">
-              <SegmentedControl
-                label="弹幕配色"
-                value={config.theme}
-                options={THEME_OPTIONS}
-                onValueChange={(next) => void actions.patch({ theme: next as Config['theme'] })}
-              />
-              {config.theme === 'custom' && (
-                <ColorPickerTrigger
-                  className="h-8 w-8 justify-center rounded-md p-0"
-                  title="选择自定义颜色"
-                  aria-label="选择自定义颜色"
-                >
-                  <span className="sr-only">选择自定义颜色</span>
-                </ColorPickerTrigger>
-              )}
-            </div>
-            {config.theme === 'custom' && (
-              <ColorPickerContent align="start" aria-label="选择自定义颜色" className="w-80">
-                <CustomColorHeader onDone={() => setColorOpen(false)} />
-                <ColorPickerArea label="饱和度与亮度" />
-                <ColorPickerHue label="色相" />
-                <div className="flex items-start gap-2">
-                  <ColorPickerHexInput aria-label="十六进制颜色" />
-                  <ColorPickerSwatch />
-                </div>
-                <ColorPickerPresets aria-label="预设颜色" className="justify-between px-0.5 pt-1">
-                  {COLOR_PRESETS.map((preset) => (
-                    <ColorPickerPreset key={preset.value} value={preset.value} label={preset.label} />
-                  ))}
-                </ColorPickerPresets>
-              </ColorPickerContent>
-            )}
-          </ColorPicker>
+            <SelectTrigger className="min-w-36">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="bottom-right">右下角</SelectItem>
+              <SelectItem value="bottom-left">左下角</SelectItem>
+              <SelectItem value="top-right">右上角</SelectItem>
+              <SelectItem value="top-left">左上角</SelectItem>
+            </SelectContent>
+          </Select>
         </SettingsRow>
-        {/* 飘行专属参数，卡片形态下没有意义 */}
-        {!isCard && (
-        <>
-        <SettingsRow
-          label="飘过速度"
-          hint={`${config.speedSeconds.toFixed(1)} 秒穿过屏幕`}
-        >
-          <SegmentedControl
-            label="飘过速度"
-            value={String(config.speedSeconds)}
-            options={SPEED_OPTIONS}
-            onValueChange={(v) => {
-              setTuneOpen(false)
-              void actions.patch({ speedSeconds: Number(v) })
-            }}
+        <SettingsRow label="悬浮时长" hint="卡片停留多久后自动淡出">
+          <DebouncedSlider
+            className="w-[208px]"
+            value={config.danmaku.cardSeconds}
+            min={3}
+            max={120}
+            step={1}
+            format={(v) => `${Math.round(v)} 秒`}
+            onCommit={(v) => void actions.patch({ danmaku: { ...config.danmaku, cardSeconds: Math.round(v) } })}
           />
-          <button
-            type="button"
-            onClick={() => setTuneOpen((open) => !open)}
-            aria-expanded={showTune}
-            className={cn(
-              'cursor-pointer rounded-md px-2.5 py-1 text-xs transition-colors',
-              showTune
-                ? 'bg-primary/15 text-primary'
-                : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-            )}
-          >
-            精调
-          </button>
         </SettingsRow>
-        <Disclosure open={showTune}>
-          <SettingsRow label="速度精调">
-            <DebouncedSlider
-              className="w-[208px]"
-              value={config.speedSeconds}
-              min={3}
-              max={30}
-              step={0.5}
-              format={(v) => `${v.toFixed(1)}s`}
-              onCommit={(v) => void actions.patch({ speedSeconds: v })}
-            />
-          </SettingsRow>
-        </Disclosure>
-        </>
+        </SettingsGroup>
+      ) : (
+        <SettingsGroup icon={<MessageSquareText />} title="飘行弹幕" hint="从屏幕一侧横飘到另一侧的弹幕">
+    <SettingsRow
+      label="弹幕配色"
+      hint={config.theme === 'custom' ? '点右侧色块选择颜色' : '白色文字与浅灰强调条'}
+    >
+      <ColorPicker
+        defaultValue={config.danmakuColor}
+        onValueCommit={(hex) => void actions.patch({ danmakuColor: hex })}
+        alpha={false}
+        aria-label="自定义弹幕颜色"
+        className="max-w-none"
+        open={colorOpen}
+        onOpenChange={setColorOpen}
+      >
+        <div className="flex items-center justify-end gap-2">
+          <SegmentedControl
+            label="弹幕配色"
+            value={config.theme}
+            options={THEME_OPTIONS}
+            onValueChange={(next) => void actions.patch({ theme: next as Config['theme'] })}
+          />
+          {config.theme === 'custom' && (
+            <ColorPickerTrigger
+              className="h-8 w-8 justify-center rounded-md p-0"
+              title="选择自定义颜色"
+              aria-label="选择自定义颜色"
+            >
+              <span className="sr-only">选择自定义颜色</span>
+            </ColorPickerTrigger>
+          )}
+        </div>
+        {config.theme === 'custom' && (
+          <ColorPickerContent align="start" aria-label="选择自定义颜色" className="w-80">
+            <CustomColorHeader onDone={() => setColorOpen(false)} />
+            <ColorPickerArea label="饱和度与亮度" />
+            <ColorPickerHue label="色相" />
+            <div className="flex items-start gap-2">
+              <ColorPickerHexInput aria-label="十六进制颜色" />
+              <ColorPickerSwatch />
+            </div>
+            <ColorPickerPresets aria-label="预设颜色" className="justify-between px-0.5 pt-1">
+              {COLOR_PRESETS.map((preset) => (
+                <ColorPickerPreset key={preset.value} value={preset.value} label={preset.label} />
+              ))}
+            </ColorPickerPresets>
+          </ColorPickerContent>
         )}
+      </ColorPicker>
+    </SettingsRow>
+    <SettingsRow
+      label="飘过速度"
+      hint={`${config.speedSeconds.toFixed(1)} 秒穿过屏幕`}
+    >
+      <SegmentedControl
+        label="飘过速度"
+        value={String(config.speedSeconds)}
+        options={SPEED_OPTIONS}
+        onValueChange={(v) => {
+          setTuneOpen(false)
+          void actions.patch({ speedSeconds: Number(v) })
+        }}
+      />
+      <button
+        type="button"
+        onClick={() => setTuneOpen((open) => !open)}
+        aria-expanded={showTune}
+        className={cn(
+          'cursor-pointer rounded-md px-2.5 py-1 text-xs transition-colors',
+          showTune
+            ? 'bg-primary/15 text-primary'
+            : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+        )}
+      >
+        精调
+      </button>
+    </SettingsRow>
+    <Disclosure open={showTune}>
+      <SettingsRow label="速度精调">
+        <DebouncedSlider
+          className="w-[208px]"
+          value={config.speedSeconds}
+          min={3}
+          max={30}
+          step={0.5}
+          format={(v) => `${v.toFixed(1)}s`}
+          onCommit={(v) => void actions.patch({ speedSeconds: v })}
+        />
+      </SettingsRow>
+    </Disclosure>
+    <SettingsRow label="文字描边" hint="裸文字模式下给字加深色轮廓，浅色壁纸也看得清">
+      <SettingsSwitch checked={d.stroke} onCheckedChange={(v) => void actions.patch({ danmaku: { ...d, stroke: v } })} />
+    </SettingsRow>
+    <SettingsRow label="半透明胶囊" hint="关闭后改为随机彩色裸文字，没有底色衬底">
+      <SettingsSwitch checked={d.capsule} onCheckedChange={(v) => void actions.patch({ danmaku: { ...d, capsule: v } })} />
+    </SettingsRow>
+        </SettingsGroup>
+      )}
+
+      <SettingsGroup icon={<Palette />} title="通用外观" hint="飘行弹幕与角落卡片共用的外观参数">
         <SettingsRow label="不透明度">
           <DebouncedSlider
             className="w-[208px]"
@@ -295,12 +325,6 @@ export default function DanmakuSection({
             onCommit={(v) => void actions.patch({ danmaku: { ...d, fontScale: v } })}
           />
         </SettingsRow>
-        <SettingsRow label="文字描边" hint="裸文字模式下给字加深色轮廓，浅色壁纸也看得清">
-          <SettingsSwitch checked={d.stroke} onCheckedChange={(v) => void actions.patch({ danmaku: { ...d, stroke: v } })} />
-        </SettingsRow>
-        <SettingsRow label="半透明胶囊" hint="关闭后改为随机彩色裸文字，没有底色衬底">
-          <SettingsSwitch checked={d.capsule} onCheckedChange={(v) => void actions.patch({ danmaku: { ...d, capsule: v } })} />
-        </SettingsRow>
         <SettingsRow
           label="弹幕外观跟随主题"
           hint="关闭时胶囊与角落卡片固定深底白字，飘在任意桌面上都清晰；开启后跟随明暗主题，亮色下裸文字会换成深色字。自定义弹幕颜色不会自动调整，亮色下请选深一点的颜色"
@@ -308,7 +332,7 @@ export default function DanmakuSection({
           <SettingsSwitch checked={config.danmakuFollowTheme} onCheckedChange={(v) => void actions.patch({ danmakuFollowTheme: v })} />
         </SettingsRow>
       </SettingsGroup>
-
+      </>
       )}
       {tab === 'screen' && (
       <SettingsGroup icon={<Monitor />} title="区域与屏幕" hint="控制弹幕出现在哪些屏幕和垂直区域">
@@ -367,24 +391,22 @@ export default function DanmakuSection({
         )}
         {/* 卡片形态的位置由「停靠角落」决定，垂直区域只作用于飘行；
             但入口不隐藏，只在说明里点出来，免得以为功能没了 */}
-        <SettingsRow label="显示区域" hint={isCard ? '仅「飘行弹幕」形态生效' : undefined}>
-          <Select value={config.danmakuZone} onValueChange={(v) => void actions.patch({ danmakuZone: v as Config['danmakuZone'] })}>
-            <SelectTrigger className="min-w-32">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="full">全屏</SelectItem>
-              <SelectItem value="top-half">上半屏</SelectItem>
-              <SelectItem value="top-30">顶部 30%</SelectItem>
-              <SelectItem value="custom">自定义</SelectItem>
-            </SelectContent>
-          </Select>
+        <SettingsRow label="显示区域" hint={isCard ? '仅「飘行弹幕」形态生效' : '拖示意屏里的手柄会自动切到「自定义」'}>
+          <SegmentedControl
+            label="显示区域"
+            value={config.danmakuZone}
+            options={ZONE_OPTIONS}
+            onValueChange={(v) => void actions.patch({ danmakuZone: v as Config['danmakuZone'] })}
+          />
         </SettingsRow>
-        {config.danmakuZone === 'custom' && (
-          <div className="py-4">
-            <ZonePicker start={config.zoneStart} end={config.zoneEnd} onChange={(s, e) => void actions.patch({ zoneStart: s, zoneEnd: e })} />
-          </div>
-        )}
+        {/* 示意图常驻：选预设时高亮跟着变，直接拖手柄就切到自定义 */}
+        <div className="py-4">
+          <ZonePicker
+            start={zoneBand(config).start}
+            end={zoneBand(config).end}
+            onChange={(s, e) => void actions.patch({ danmakuZone: 'custom', zoneStart: s, zoneEnd: e })}
+          />
+        </div>
       </SettingsGroup>
 
       )}

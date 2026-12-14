@@ -156,6 +156,8 @@ export default function SettingsApp(): React.JSX.Element {
   const [limits, setLimits] = useState<AppLimits>({ reminders: 20, schedules: 20, todos: 60, profiles: 10 })
   /** 今日各项打卡数，供提醒列表显示进度 */
   const [todayByItem, setTodayByItem] = useState<Record<string, number>>({})
+  /** 从目标页点进来时要展开编辑的那条提醒；用完即清 */
+  const [focusReminder, setFocusReminder] = useState<string | null>(null)
   /** 生效主题（themeMode=system 时随系统切换），传给需要配色适配的分区 */
   const [effectiveTheme, setEffectiveTheme] = useState<'light' | 'dark'>('dark')
   /** 搜索跳转后需要定位并高亮的设置行 */
@@ -522,9 +524,29 @@ export default function SettingsApp(): React.JSX.Element {
 
   function renderLeaf(): React.JSX.Element {
     switch (leaf) {
-      case 'overview':
       case 'goals':
-        return <GoalsSection config={cfg} todayByItem={todayByItem} />
+        return (
+          <GoalsSection
+            config={cfg}
+            todayByItem={todayByItem}
+            onOpenItem={(id, source) => {
+              if (source === 'reminder') setFocusReminder(id)
+              setLeaf(source === 'reminder' ? 'reminders' : 'schedules')
+            }}
+            onChangeGoal={(source, id, goal) => {
+              if (source === 'reminder') {
+                void actions.patch({
+                  reminders: cfg.reminders.map((item) => (item.id === id ? { ...item, dailyGoal: goal } : item))
+                })
+              } else {
+                void actions.patch({
+                  schedules: cfg.schedules.map((item) => (item.id === id ? { ...item, dailyGoal: goal } : item))
+                })
+              }
+            }}
+          />
+        )
+      case 'overview':
       case 'stats':
       case 'history':
         return (
@@ -565,6 +587,8 @@ export default function SettingsApp(): React.JSX.Element {
             todayByItem={todayByItem}
             limit={limits.reminders}
             reminders={cfg.reminders}
+            focusId={focusReminder}
+            onFocusHandled={() => setFocusReminder(null)}
             onChange={(reminders) => void actions.patch({ reminders })}
             onTest={(id) => void actions.testReminder(id)}
           />
