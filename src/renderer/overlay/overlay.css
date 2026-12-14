@@ -160,6 +160,7 @@ html.overlay-document #root {
 
 /* 卡片本体：矩形圆角 + 左侧强调条，与飘行的药丸形态区分开 */
 .dm-card {
+  animation: card-in 260ms var(--ease-grow) both;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -288,23 +289,28 @@ html.overlay-document #root {
   background: rgba(30, 36, 48, 0.95);
 }
 
-/* 卡片不移动，只淡入驻留淡出；时长即用户设置的悬浮秒数 */
+/* 卡片不移动，驻留后淡出；时长即用户设置的悬浮秒数。
+   入场交给 .dm-card 自己的 card-in（固定 260ms）——原来入场也按百分比算，
+   悬浮时长设成 30 秒时，一张卡要花 2.4 秒才淡进来。 */
 @keyframes card-hold {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.98);
-  }
-  8% {
-    opacity: 1;
-    transform: none;
-  }
+  0%,
   92% {
     opacity: 1;
-    transform: none;
   }
   to {
     opacity: 0;
-    transform: translateY(6px) scale(0.98);
+  }
+}
+
+/* 角落卡片的入场：从角落方向轻轻推上来，固定时长，不随悬浮秒数变 */
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
