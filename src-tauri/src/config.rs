@@ -393,10 +393,6 @@ pub struct Config {
     pub meeting_detect: bool,
     #[serde(default = "default_true")]
     pub fullscreen_detect: bool,
-    /// 全屏免打扰的白名单应用名：macOS 上全屏本身不再一律静默，
-    /// 只有这些应用全屏（或全屏时正在播放媒体）才算
-    #[serde(default)]
-    pub fullscreen_apps: Vec<String>,
     /// 戴耳机播放达到间隔后提醒休息（默认开）
     #[serde(default = "default_true")]
     pub headphone_reminder: bool,

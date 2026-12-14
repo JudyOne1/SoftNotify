@@ -90,8 +90,8 @@ fn covers_display(b: &win::Rect, x: f64, y: f64, w: f64, h: f64, scale: f64) -> 
 mod mac {
     use core_graphics::geometry::CGRect;
     use core_graphics::window::{
-        kCGWindowBounds, kCGWindowLayer, kCGWindowListOptionOnScreenOnly, kCGWindowOwnerName,
-        kCGWindowOwnerPID, kCGNullWindowID, CGWindowListCopyWindowInfo,
+        kCGWindowBounds, kCGWindowLayer, kCGWindowListOptionOnScreenOnly, kCGWindowOwnerPID,
+        kCGNullWindowID, CGWindowListCopyWindowInfo,
     };
     use std::ffi::c_void;
 
@@ -104,9 +104,7 @@ mod mac {
         fn CFDictionaryGetValue(theDict: *const c_void, key: *const c_void) -> *const c_void;
         fn CFNumberGetValue(number: *const c_void, theType: u32, valuePtr: *mut c_void) -> i8;
         fn CFRelease(cf: *const c_void);
-        fn CFStringGetCString(theString: *const c_void, buffer: *mut u8, bufferSize: isize, encoding: u32) -> u8;
     }
-    const K_CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
     #[link(name = "CoreGraphics", kind = "framework")]
     extern "C" {
         fn CGRectMakeWithDictionaryRepresentation(dict: *const c_void, rect: *mut CGRect) -> i8;
@@ -115,27 +113,7 @@ mod mac {
     pub struct Window {
         pub pid: i64,
         pub layer: i64,
-        pub owner: String,
         pub rect: CGRect,
-    }
-
-    unsafe fn owner_name(dict: *const c_void) -> String {
-        let value = CFDictionaryGetValue(dict, kCGWindowOwnerName as *const c_void);
-        if value.is_null() {
-            return String::new();
-        }
-        let mut buf = [0u8; 256];
-        if CFStringGetCString(
-            value as *const c_void,
-            buf.as_mut_ptr(),
-            buf.len() as isize,
-            K_CF_STRING_ENCODING_UTF8,
-        ) == 0
-        {
-            return String::new();
-        }
-        let len = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
-        String::from_utf8_lossy(&buf[..len]).into_owned()
     }
 
     unsafe fn number(dict: *const c_void, key: *const c_void) -> Option<i64> {
@@ -178,12 +156,62 @@ mod mac {
                 if CGRectMakeWithDictionaryRepresentation(bounds, &mut rect) == 0 {
                     continue;
                 }
-                let owner = owner_name(dict);
-                out.push(Window { pid, layer, owner, rect });
+                out.push(Window { pid, layer, rect });
             }
             CFRelease(list as *const c_void);
         }
         out
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod apps {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    use std::process::Command;
+
+    #[link(name = "proc")]
+    extern "C" {
+        fn proc_pidpath(pid: i32, buffer: *mut u8, buffersize: u32) -> i32;
+    }
+
+    thread_local! {
+        /// pid → 是不是游戏；`defaults` 要起进程，按 pid 缓存，别每 3 秒问一次
+        static CACHE: RefCell<HashMap<i64, bool>> = RefCell::new(HashMap::new());
+    }
+
+    /// 全屏的是不是游戏：读 App 的 Info.plist 里 `LSApplicationCategoryType`，
+    /// 以 `public.app-category.games` 开头就算。macOS 自带这个分类，不必让用户填白名单。
+    pub fn is_game(pid: i64) -> bool {
+        if let Some(hit) = CACHE.with(|c| c.borrow().get(&pid).copied()) {
+            return hit;
+        }
+        let result = detect(pid);
+        CACHE.with(|c| c.borrow_mut().insert(pid, result));
+        result
+    }
+
+    fn detect(pid: i64) -> bool {
+        let mut buf = vec![0u8; 4096];
+        let len = unsafe { proc_pidpath(pid as i32, buf.as_mut_ptr(), buf.len() as u32) };
+        if len <= 0 {
+            return false;
+        }
+        let path = String::from_utf8_lossy(&buf[..len as usize]).into_owned();
+        // /Applications/Foo.app/Contents/MacOS/Foo → /Applications/Foo.app
+        let Some(idx) = path.find("/Contents/MacOS/") else {
+            return false;
+        };
+        let plist = format!("{}/Contents/Info", &path[..idx]);
+        let out = Command::new("/usr/bin/defaults")
+            .args(["read", &plist, "LSApplicationCategoryType"])
+            .output();
+        match out {
+            Ok(o) if o.status.success() => {
+                String::from_utf8_lossy(&o.stdout).trim().starts_with("public.app-category.games")
+            }
+            _ => false,
+        }
     }
 }
 
@@ -243,37 +271,35 @@ fn probe(app: &AppHandle) -> bool {
             return false;
         };
         // macOS 上全屏本身不再一律免打扰：浏览器 / 编辑器全屏时你还在干活。
-        // 只有「全屏 + 正在播放媒体」或白名单应用（游戏等）全屏才算；全屏会议
-        // 另外由 meeting 的麦克风占用检测负责。
-        let whitelist = {
-            let state = app.state::<crate::state::AppState>();
-            let list = state.store.lock().unwrap().config.fullscreen_apps.clone();
-            list
-        };
+        // 只认两类：全屏 + 正在播放媒体（视频），或全屏的是游戏（按 App 类别自动认，
+        // 不用用户填白名单）；全屏会议另外由 meeting 的麦克风占用检测负责。
         let playing = crate::hearing::is_media_playing();
         let windows = mac::onscreen_windows();
         windows.iter().any(|w| {
             // 只看普通应用窗口层（0）：菜单栏 24、控制中心 25、全屏附属条 26、
             // 通知中心 21 以及壁纸/Dock 的负层级窗口都可能整屏大小，必须排除。
-            let listed = whitelist
-                .iter()
-                .any(|name| name.trim().eq_ignore_ascii_case(w.owner.trim()));
-            w.layer == 0 && w.pid != own && (playing || listed)
-                && monitors.iter().any(|m| {
-                    let s = m.scale_factor();
-                    let p = m.position();
-                    let sz = m.size();
-                    covers(
-                        w.rect.origin.x,
-                        w.rect.origin.y,
-                        w.rect.size.width,
-                        w.rect.size.height,
-                        p.x as f64 / s,
-                        p.y as f64 / s,
-                        sz.width as f64 / s,
-                        sz.height as f64 / s,
-                    )
-                })
+            if w.layer != 0 || w.pid == own {
+                return false;
+            }
+            let covered = monitors.iter().any(|m| {
+                let s = m.scale_factor();
+                let p = m.position();
+                let sz = m.size();
+                covers(
+                    w.rect.origin.x,
+                    w.rect.origin.y,
+                    w.rect.size.width,
+                    w.rect.size.height,
+                    p.x as f64 / s,
+                    p.y as f64 / s,
+                    sz.width as f64 / s,
+                    sz.height as f64 / s,
+                )
+            });
+            if !covered {
+                return false;
+            }
+            playing || apps::is_game(w.pid)
         })
     }
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
