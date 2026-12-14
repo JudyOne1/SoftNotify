@@ -38,6 +38,7 @@ const baseConfig: Config = {
   quietEnd: '07:00',
   meetingDetect: true,
   fullscreenDetect: true,
+    fullscreenApps: [],
   headphoneReminder: true,
   headphoneIntervalMinutes: 60,
   headphoneIgnoreDnd: false,

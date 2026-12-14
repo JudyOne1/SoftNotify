@@ -90,8 +90,8 @@ fn covers_display(b: &win::Rect, x: f64, y: f64, w: f64, h: f64, scale: f64) -> 
 mod mac {
     use core_graphics::geometry::CGRect;
     use core_graphics::window::{
-        kCGWindowBounds, kCGWindowLayer, kCGWindowListOptionOnScreenOnly, kCGWindowOwnerPID,
-        kCGNullWindowID, CGWindowListCopyWindowInfo,
+        kCGWindowBounds, kCGWindowLayer, kCGWindowListOptionOnScreenOnly, kCGWindowOwnerName,
+        kCGWindowOwnerPID, kCGNullWindowID, CGWindowListCopyWindowInfo,
     };
     use std::ffi::c_void;
 
@@ -104,7 +104,9 @@ mod mac {
         fn CFDictionaryGetValue(theDict: *const c_void, key: *const c_void) -> *const c_void;
         fn CFNumberGetValue(number: *const c_void, theType: u32, valuePtr: *mut c_void) -> i8;
         fn CFRelease(cf: *const c_void);
+        fn CFStringGetCString(theString: *const c_void, buffer: *mut u8, bufferSize: isize, encoding: u32) -> u8;
     }
+    const K_CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
     #[link(name = "CoreGraphics", kind = "framework")]
     extern "C" {
         fn CGRectMakeWithDictionaryRepresentation(dict: *const c_void, rect: *mut CGRect) -> i8;
@@ -113,7 +115,27 @@ mod mac {
     pub struct Window {
         pub pid: i64,
         pub layer: i64,
+        pub owner: String,
         pub rect: CGRect,
+    }
+
+    unsafe fn owner_name(dict: *const c_void) -> String {
+        let value = CFDictionaryGetValue(dict, kCGWindowOwnerName as *const c_void);
+        if value.is_null() {
+            return String::new();
+        }
+        let mut buf = [0u8; 256];
+        if CFStringGetCString(
+            value as *const c_void,
+            buf.as_mut_ptr(),
+            buf.len() as isize,
+            K_CF_STRING_ENCODING_UTF8,
+        ) == 0
+        {
+            return String::new();
+        }
+        let len = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
+        String::from_utf8_lossy(&buf[..len]).into_owned()
     }
 
     unsafe fn number(dict: *const c_void, key: *const c_void) -> Option<i64> {
@@ -156,7 +178,8 @@ mod mac {
                 if CGRectMakeWithDictionaryRepresentation(bounds, &mut rect) == 0 {
                     continue;
                 }
-                out.push(Window { pid, layer, rect });
+                let owner = owner_name(dict);
+                out.push(Window { pid, layer, owner, rect });
             }
             CFRelease(list as *const c_void);
         }
@@ -219,11 +242,23 @@ fn probe(app: &AppHandle) -> bool {
         let Ok(monitors) = app.available_monitors() else {
             return false;
         };
+        // macOS 上全屏本身不再一律免打扰：浏览器 / 编辑器全屏时你还在干活。
+        // 只有「全屏 + 正在播放媒体」或白名单应用（游戏等）全屏才算；全屏会议
+        // 另外由 meeting 的麦克风占用检测负责。
+        let whitelist = {
+            let state = app.state::<crate::state::AppState>();
+            let list = state.store.lock().unwrap().config.fullscreen_apps.clone();
+            list
+        };
+        let playing = crate::hearing::is_media_playing();
         let windows = mac::onscreen_windows();
         windows.iter().any(|w| {
             // 只看普通应用窗口层（0）：菜单栏 24、控制中心 25、全屏附属条 26、
             // 通知中心 21 以及壁纸/Dock 的负层级窗口都可能整屏大小，必须排除。
-            w.layer == 0 && w.pid != own
+            let listed = whitelist
+                .iter()
+                .any(|name| name.trim().eq_ignore_ascii_case(w.owner.trim()));
+            w.layer == 0 && w.pid != own && (playing || listed)
                 && monitors.iter().any(|m| {
                     let s = m.scale_factor();
                     let p = m.position();

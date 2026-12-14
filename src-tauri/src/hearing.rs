@@ -15,6 +15,13 @@ const MAX_TICK_SECS: u64 = 2 * 60;
 /** 刚还在播、下一拍没探到「正在播放」时的宽限：切歌间隙、蓝牙抖动都按还在听算 */
 const PLAY_GRACE_SECS: u64 = 30;
 
+/** 正在播放媒体（macOS 全屏免打扰判断「全屏 + 在播媒体」时读它） */
+static MEDIA_PLAYING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn is_media_playing() -> bool {
+    MEDIA_PLAYING.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 #[derive(Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HearingStatus {
@@ -226,6 +233,7 @@ pub fn start(app: AppHandle) {
                 crate::remind::send_health(&app, &text);
             }
 
+            MEDIA_PLAYING.store(probe.playing, std::sync::atomic::Ordering::Relaxed);
             publish(HearingStatus {
                 supported: probe.supported,
                 device_name: probe.device_name,

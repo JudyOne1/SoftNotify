@@ -52,6 +52,7 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '时段范围', leaf: 'quiet', keywords: '夜间 免打扰 跨零点' },
   { label: '会议进行中', leaf: 'quiet', keywords: '会议 摄像头 麦克风' },
   { label: '全屏应用', leaf: 'quiet', keywords: '全屏 游戏 视频' },
+  { label: '全屏白名单', leaf: 'quiet', keywords: '' },
   { label: '休眠错过的提醒', leaf: 'quiet', keywords: '休眠 错过 补发' },
   { label: '呈现形态', leaf: 'danmaku', keywords: '卡片 角落 飘 样式 不飘' },
   { label: '停靠角落', leaf: 'danmaku', keywords: '位置 左下 右下 左上 右上' },

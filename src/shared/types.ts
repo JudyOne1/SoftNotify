@@ -189,6 +189,8 @@ export interface Config {
   meetingDetect: boolean
   /** 前台应用全屏（观影/游戏）时自动免打扰 */
   fullscreenDetect: boolean
+  /** 全屏免打扰白名单应用名（macOS 全屏 + 正在播放媒体 / 白名单才静默） */
+  fullscreenApps: string[]
   /** 戴耳机播放达到间隔后提醒休息（默认开） */
   headphoneReminder: boolean
   /** 听觉健康提醒间隔（分钟，10-180） */

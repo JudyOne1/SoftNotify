@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { AlarmClock, BellOff, Moon } from 'lucide-react'
 import type { Config } from '@shared/types'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -36,9 +37,17 @@ export default function QuietSection({
         <SettingsRow label="会议进行中" hint="有应用在占用麦克风时自动静默（不录音，只读设备占用状态）">
           <SettingsSwitch checked={config.meetingDetect} onCheckedChange={(v) => void actions.patch({ meetingDetect: v })} />
         </SettingsRow>
-        <SettingsRow label="全屏应用" hint="观看视频、演示或游戏时自动静默">
+        <SettingsRow label="全屏应用" hint="观看视频、演示或游戏时自动静默（macOS 只认全屏时正在播放媒体，或下面白名单里的应用）">
           <SettingsSwitch checked={config.fullscreenDetect} onCheckedChange={(v) => void actions.patch({ fullscreenDetect: v })} />
         </SettingsRow>
+        {config.fullscreenDetect && (
+          <SettingsRow label="全屏白名单" hint="这些应用全屏时一律静默（游戏等）；浏览器、编辑器全屏不算">
+            <WhitelistEditor
+              apps={config.fullscreenApps}
+              onChange={(next) => void actions.patch({ fullscreenApps: next })}
+            />
+          </SettingsRow>
+        )}
       </SettingsGroup>
 
       <SettingsGroup icon={<AlarmClock />} title="唤醒策略">
@@ -55,5 +64,52 @@ export default function QuietSection({
         </SettingsRow>
       </SettingsGroup>
     </>
+  )
+}
+
+
+/** 全屏白名单：每项一个可删的小胶囊 + 一个回车添加的输入框 */
+function WhitelistEditor({
+  apps,
+  onChange
+}: {
+  apps: string[]
+  onChange: (next: string[]) => void
+}): React.JSX.Element {
+  const [draft, setDraft] = useState('')
+  const add = (): void => {
+    const name = draft.trim()
+    if (!name || apps.some((app) => app.toLowerCase() === name.toLowerCase())) return
+    onChange([...apps, name])
+    setDraft('')
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-1.5">
+      {apps.map((name) => (
+        <span key={name} className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs">
+          {name}
+          <button
+            type="button"
+            aria-label={`移除 ${name}`}
+            onClick={() => onChange(apps.filter((app) => app !== name))}
+            className="text-muted-foreground transition-colors hover:text-foreground"
+          >
+            ×
+          </button>
+        </span>
+      ))}
+      <input
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            add()
+          }
+        }}
+        placeholder="加应用名，回车"
+        className="h-7 w-32 rounded-md border border-border bg-background px-2 text-xs outline-none transition-shadow focus-visible:ring-1 focus-visible:ring-ring"
+      />
+    </div>
   )
 }
