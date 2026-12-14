@@ -520,15 +520,7 @@ html.overlay-document #root {
   animation: dm-fade 140ms var(--ease-signature) both;
 }
 
-.dm-hover-bar.is-below {
-  top: 100%;
-  margin-top: 6px;
-}
-
-.dm-hover-bar.is-above {
-  bottom: 100%;
-  margin-bottom: 6px;
-}
+/* 具体位置由 JS 内联样式给（跟着光标走），这里只管外观 */
 
 .dm-done {
   color: #34d399;

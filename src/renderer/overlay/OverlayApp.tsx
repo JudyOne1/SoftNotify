@@ -189,6 +189,8 @@ export default function OverlayApp(): React.JSX.Element {
   /** 胶囊与角落卡片是否跟随主题；关闭时固定深底白字 */
   const [followTheme, setFollowTheme] = useState(false)
   const [hoveredId, setHoveredId] = useState<number | null>(null)
+  /** 悬停开始时鼠标在窗口内的位置（Rust 命中轮询带过来的），胶囊条跟在光标正下方 */
+  const [hoverPos, setHoverPos] = useState<{ x: number; y: number } | null>(null)
   /** 各弹幕交互区元素引用，用于向主进程上报可点击区域 */
   const wrapperRefs = useRef(new Map<number, HTMLElement>())
   /** 各车道当前占用数（固定 MAX_LANES 长度，实际使用前 zone.laneCount 个） */
@@ -446,7 +448,10 @@ export default function OverlayApp(): React.JSX.Element {
 
   useEffect(() => {
     // 普通弹幕关闭悬停交互时，命中区只剩强提醒栈；这里依然要收它的事件
-    return window.notifyAPI.onOverlayHover((info) => setHoveredId(info.id))
+    return window.notifyAPI.onOverlayHover((info) => {
+      setHoveredId(info.id)
+      if (info.id !== null && info.id >= 0) setHoverPos({ x: info.x, y: info.y })
+    })
   }, [])
 
   const remove = (id: number): void => {
@@ -675,10 +680,17 @@ export default function OverlayApp(): React.JSX.Element {
           {/* 飘行弹幕悬停操作：两种形式二选一（设置 → 交互 → 悬停操作形式） */}
           {item.itemId && hoverEnabled && !cardForm && hoveredId === item.id && hoverActionStyle === 'pill' && (() => {
             const rect = wrapperRefs.current.get(item.id)?.getBoundingClientRect()
-            // 下方放不下（靠近屏幕底部）就翻到弹幕上沿
-            const below = !rect || window.innerHeight - rect.bottom >= 48
+            if (!rect) return null
+            // 跟着光标：水平方向以鼠标为准（贴左右边时夹住别出屏），
+            // 垂直方向放在光标正下方；下面不够就翻到光标上方
+            const cx = Math.min(Math.max(hoverPos?.x ?? rect.left + rect.width / 2, 100), window.innerWidth - 100)
+            const cy = hoverPos?.y ?? rect.bottom
+            const below = cy + 56 <= window.innerHeight
             return (
-              <span className={`dm-hover-bar ${below ? 'is-below' : 'is-above'}`}>
+              <span
+                className={`dm-hover-bar ${below ? 'is-below' : 'is-above'}`}
+                style={{ left: cx - rect.left, top: below ? cy - rect.top + 10 : undefined, bottom: below ? undefined : rect.bottom - cy + 10 }}
+              >
                 <HoverActions
                   variant="pill"
                   canDismiss={!item.strict}

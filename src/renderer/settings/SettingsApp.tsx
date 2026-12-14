@@ -533,6 +533,11 @@ export default function SettingsApp(): React.JSX.Element {
               if (source === 'reminder') setFocusReminder(id)
               setLeaf(source === 'reminder' ? 'reminders' : 'schedules')
             }}
+            onCheckin={(source, id) => {
+              // 手动记一笔：和弹幕上点「完成」走的是同一条打卡接口
+              void window.notifyAPI.checkin(id)
+              void source
+            }}
             onChangeGoal={(source, id, goal) => {
               if (source === 'reminder') {
                 void actions.patch({
