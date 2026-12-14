@@ -163,10 +163,12 @@ export default function AppSection({
       </SettingsGroup>
 
       <SettingsGroup icon={<Trash2 />} title="数据清理" hint="只删除本机记录，不影响提醒配置">
-        <SettingsRow label="提醒历史" hint="最近 50 条提醒记录；清空后不可恢复，提醒本身不受影响">
+        <SettingsRow
+          label="提醒历史"
+          hint={clearArmed === 'history' ? '确认清空？无法恢复；提醒本身不受影响' : '最近 50 条提醒记录'}
+        >
           {clearArmed === 'history' ? (
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <span role="alert" className="text-note text-destructive">确认清空？无法恢复</span>
+            <>
               <Button variant="ghost" size="sm" onClick={() => setClearArmed(null)}>取消</Button>
               <Button
                 variant="destructive"
@@ -178,17 +180,19 @@ export default function AppSection({
               >
                 确认清空
               </Button>
-            </div>
+            </>
           ) : (
             <Button variant="secondary" size="sm" onClick={() => setClearArmed('history')}>
               清空提醒历史
             </Button>
           )}
         </SettingsRow>
-        <SettingsRow label="统计数据" hint="打卡、活跃与专注统计；清空后不可恢复">
+        <SettingsRow
+          label="统计数据"
+          hint={clearArmed === 'stats' ? '确认清空？无法恢复；提醒配置不受影响' : '打卡、活跃与专注统计'}
+        >
           {clearArmed === 'stats' ? (
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <span role="alert" className="text-note text-destructive">确认清空？无法恢复</span>
+            <>
               <Button variant="ghost" size="sm" onClick={() => setClearArmed(null)}>取消</Button>
               <Button
                 variant="destructive"
@@ -200,7 +204,7 @@ export default function AppSection({
               >
                 确认清空
               </Button>
-            </div>
+            </>
           ) : (
             <Button variant="secondary" size="sm" onClick={() => setClearArmed('stats')}>
               清空统计数据

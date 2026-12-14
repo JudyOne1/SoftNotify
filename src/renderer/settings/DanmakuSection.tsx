@@ -365,10 +365,9 @@ export default function DanmakuSection({
             )}
           </div>
         )}
-        {/* 卡片形态的位置由「停靠角落」决定，垂直区域只作用于飘行 */}
-        {!isCard && (
-        <>
-        <SettingsRow label="显示区域">
+        {/* 卡片形态的位置由「停靠角落」决定，垂直区域只作用于飘行；
+            但入口不隐藏，只在说明里点出来，免得以为功能没了 */}
+        <SettingsRow label="显示区域" hint={isCard ? '仅「飘行弹幕」形态生效' : undefined}>
           <Select value={config.danmakuZone} onValueChange={(v) => void actions.patch({ danmakuZone: v as Config['danmakuZone'] })}>
             <SelectTrigger className="min-w-32">
               <SelectValue />
@@ -385,8 +384,6 @@ export default function DanmakuSection({
           <div className="py-4">
             <ZonePicker start={config.zoneStart} end={config.zoneEnd} onChange={(s, e) => void actions.patch({ zoneStart: s, zoneEnd: e })} />
           </div>
-        )}
-        </>
         )}
       </SettingsGroup>
 

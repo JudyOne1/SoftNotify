@@ -11,21 +11,18 @@ pub const MAX_PROFILE_RULES: usize = 8;
 
 const SOUND_PRESETS: &[&str] = &[
     "classic",
-    "windchime",
-    "water",
-    "knock",
     "musicbox",
-    "marimba",
-    "kalimba",
     "dingdong",
     "bell",
     "crystal",
-    "birds",
-    "bubble",
     "zen",
-    "harp",
-    "sparkle",
     "flute",
+    "boarding",
+    "soft",
+    "fall",
+    "fifth",
+    "triplet",
+    "echo",
 ];
 
 /// 语音内容可选类别（12 类 + off）。与 public/voices 的 clip id 对齐。
