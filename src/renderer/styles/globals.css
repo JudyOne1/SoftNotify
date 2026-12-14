@@ -259,7 +259,7 @@ body.native-material .content-ambient {
 }
 
 @keyframes pop-in {
-  from { opacity: 0; transform: scale(0.97); }
+  from { opacity: 0; transform: scale(0.96); }
   to { opacity: 1; transform: scale(1); }
 }
 
@@ -276,7 +276,11 @@ body.native-material .content-ambient {
 .anim-overlay-in { animation: overlay-in 200ms var(--ease-entrance) both; }
 .anim-sheet-in { animation: sheet-in var(--dur-slow) var(--ease-entrance) both; }
 .anim-sheet-out { animation: sheet-out var(--dur-sheet-out) var(--ease-exit) both; }
-.anim-pop-in { animation: pop-in 200ms var(--ease-entrance) both; }
+.anim-pop-in {
+  /* 从触发控件那个角长出来，而不是从面板中心鼓出来；Radix 会把锚点写进这个变量 */
+  transform-origin: var(--radix-popover-content-transform-origin, top center);
+  animation: pop-in 140ms var(--ease-entrance) both;
+}
 .anim-toast-out { animation: toast-out var(--dur-toast-out) var(--ease-exit) both; }
 
 /* 焦点环兜底。全站原语（Button / Select / Switch / Checkbox…）自己带了
@@ -383,47 +387,47 @@ body.native-material .content-ambient {
    但只有面板知道自己是朝上还是朝下开的，所以用 :has() 从根上反查。
    必须限定在 .sel-root 内：全站 19 个下拉，从 body 反查会串到别人的面板上。 */
 .sel-root:has(> .sel-panel[data-side='bottom']) .sel-trigger[data-state='open'] {
-  animation: sel-trigger-below 600ms var(--ease-decel) both;
+  animation: sel-trigger-below 240ms var(--ease-decel) both;
 }
 
 .sel-root:has(> .sel-panel[data-side='top']) .sel-trigger[data-state='open'] {
-  animation: sel-trigger-above 600ms var(--ease-decel) both;
+  animation: sel-trigger-above 240ms var(--ease-decel) both;
 }
 
 /* 收回时那条角先压平再长回来，等于"啪"地贴回去。
    data-visited 是必需的：面板收起是初始状态，没有这个开关首屏每个触发器都会演一遍 */
 .sel-root:has(> .sel-panel[data-side='bottom'][data-visited]) .sel-trigger[data-state='closed'] {
-  animation: sel-trigger-below-back 420ms var(--ease-decel) both;
+  animation: sel-trigger-below-back 180ms var(--ease-decel) both;
 }
 
 .sel-root:has(> .sel-panel[data-side='top'][data-visited]) .sel-trigger[data-state='closed'] {
-  animation: sel-trigger-above-back 420ms var(--ease-decel) both;
+  animation: sel-trigger-above-back 180ms var(--ease-decel) both;
 }
 
 .sel-panel {
   pointer-events: none;
   opacity: 0;
   transition:
-    height 260ms var(--ease-decel) 140ms,
-    opacity 160ms linear 120ms,
-    margin 300ms var(--ease-decel),
-    border-top-left-radius 160ms var(--ease-decel),
-    border-top-right-radius 160ms var(--ease-decel),
-    border-bottom-left-radius 160ms var(--ease-decel),
-    border-bottom-right-radius 160ms var(--ease-decel);
+    height 140ms var(--ease-decel) 60ms,
+    opacity 100ms linear 50ms,
+    margin 160ms var(--ease-decel),
+    border-top-left-radius 120ms var(--ease-decel),
+    border-top-right-radius 120ms var(--ease-decel),
+    border-bottom-left-radius 120ms var(--ease-decel),
+    border-bottom-right-radius 120ms var(--ease-decel);
 }
 
 .sel-panel[data-state='open'] {
   pointer-events: auto;
   opacity: 1;
   transition:
-    height 420ms var(--ease-grow),
-    opacity 180ms linear,
-    margin 600ms var(--ease-bounce) 120ms,
-    border-top-left-radius 300ms var(--ease-decel) 140ms,
-    border-top-right-radius 300ms var(--ease-decel) 140ms,
-    border-bottom-left-radius 300ms var(--ease-decel) 140ms,
-    border-bottom-right-radius 300ms var(--ease-decel) 140ms;
+    height 180ms var(--ease-decel),
+    opacity 120ms linear,
+    margin 200ms var(--ease-decel),
+    border-top-left-radius 160ms var(--ease-decel) 40ms,
+    border-top-right-radius 160ms var(--ease-decel) 40ms,
+    border-bottom-left-radius 160ms var(--ease-decel) 40ms,
+    border-bottom-right-radius 160ms var(--ease-decel) 40ms;
 }
 
 /* 收起时贴着触发器的那两个角是直角，等于还挂在它下面没揭开的状态 */

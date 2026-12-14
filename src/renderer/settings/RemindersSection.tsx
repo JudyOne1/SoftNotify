@@ -4,6 +4,7 @@ import { Activity, Bell, Clock3, Flag, HelpCircle, Lock, MessageSquareText, Penc
 import type { ReminderItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { builtinTextsForReminder, isKegelPreset, REMINDER_PRESETS } from '@shared/templates'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
+import { GridSelect } from '@/components/grid-select'
 import PageActions from '@/components/page-actions'
 import { Disclosure } from '@/components/disclosure'
 import { useArrivedIds } from '@/lib/arrived'
@@ -463,13 +464,13 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
           </Select>
         </EditorRow>
         <EditorRow label="提示音色">
-          <Select value={item.soundPreset ?? 'global'} onValueChange={(value) => onChange({ soundPreset: value === 'global' ? undefined : (value as SoundPreset) })}>
-            <SelectTrigger className="min-w-32"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="global">跟随全局</SelectItem>
-              {SOUND_PRESETS.map((preset) => <SelectItem key={preset.value} value={preset.value}>{preset.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          {/* 和设置页同一套两列网格：12 个选项排成一行太长 */}
+          <GridSelect
+            label="提示音色"
+            value={item.soundPreset ?? 'global'}
+            options={[{ value: 'global', label: '跟随全局' }, ...SOUND_PRESETS]}
+            onValueChange={(value) => onChange({ soundPreset: value === 'global' ? undefined : (value as SoundPreset) })}
+          />
         </EditorRow>
         <EditorRow label="语音内容" hint="自动匹配会根据提醒名称和文案选择；可单独关闭这条提醒的语音">
           <Select

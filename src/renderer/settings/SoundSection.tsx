@@ -6,8 +6,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DebouncedSlider } from '@/components/debounced-slider'
 import { VolumeSlider } from '@/components/volume-slider'
 import SegmentedControl from '@/components/arc/segmented-control/segmented-control'
-import { SOUND_PRESETS } from '../audio/chime'
+import { playPreset, SOUND_PRESETS } from '../audio/chime'
 import { isVoicePackAvailable } from '../audio/voice'
+import { GridSelect } from '@/components/grid-select'
 import { SettingsGroup, SettingsRow } from './SettingsGroup'
 import { SettingsSwitch } from '@/components/settings-switch'
 import type { SettingsActions } from './useSettingsActions'
@@ -125,21 +126,16 @@ export default function SoundSection({
           </Select>
         </SettingsRow>
         <SettingsRow label="提示音色" hint={config.audioMode === 'file' ? '自定义音频启用时不生效' : undefined}>
-          <Select
-            /* 旧配置可能还停在已经下掉的音色上：列表里没有就按默认显示，避免下拉空白 */
+          {/* 11 个音色排成一行太长：改成两列网格，每一格右边自带试听 */}
+          <GridSelect
+            label="提示音色"
+            /* 旧配置可能还停在已经下掉的音色上：列表里没有就按默认显示，避免空白 */
             value={SOUND_PRESETS.some((p) => p.value === config.soundPreset) ? config.soundPreset : 'classic'}
+            options={SOUND_PRESETS}
             disabled={config.audioMode === 'file'}
             onValueChange={(v) => void actions.patch({ soundPreset: v as Config['soundPreset'] })}
-          >
-            <SelectTrigger className="min-w-32">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SOUND_PRESETS.map((p) => (
-                <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            onPreview={(v) => playPreset(v, config.volume)}
+          />
           <Button variant="secondary" size="sm" disabled={config.audioMode === 'file'} onClick={actions.previewPresetSound}>
             <Play />
             试听
