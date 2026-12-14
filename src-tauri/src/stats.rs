@@ -21,6 +21,8 @@ struct StatsFile {
     active_minutes: HashMap<String, u64>,
     celebrated: Vec<String>,
     focus_sessions: HashMap<String, u64>,
+    /** 每天「戴耳机且在播放」的秒数，key 为 YYYY-MM-DD；缺字段按空表处理 */
+    hearing_daily: HashMap<String, u64>,
 }
 
 pub struct Stats {
@@ -72,6 +74,14 @@ impl Stats {
                         }
                     }
                 }
+                // 旧 stats.json 没有这个键，缺就留空表，不当作损坏
+                if let Some(m) = v.get("hearingDaily").and_then(|m| m.as_object()) {
+                    for (k, val) in m {
+                        if let Some(n) = val.as_u64() {
+                            f.hearing_daily.insert(k.clone(), n);
+                        }
+                    }
+                }
                 f
             })
             .unwrap_or_default();
@@ -95,11 +105,16 @@ impl Stats {
         for (k, v) in &d.focus_sessions {
             focus.insert(k.clone(), Value::from(*v));
         }
+        let mut hearing = Map::new();
+        for (k, v) in &d.hearing_daily {
+            hearing.insert(k.clone(), Value::from(*v));
+        }
         let value = json!({
             "checkins": checkins,
             "activeMinutes": active,
             "celebrated": d.celebrated,
             "focusSessions": focus,
+            "hearingDaily": hearing,
         });
         if let Some(parent) = self.path.parent() {
             let _ = std::fs::create_dir_all(parent);
@@ -110,7 +125,7 @@ impl Stats {
         );
     }
 
-    /// 清空打卡、活跃时长、里程碑与专注计数；调用方负责二次确认
+    /// 清空打卡、活跃时长、里程碑、专注计数与耳机时长；调用方负责二次确认
     pub fn clear(&self) {
         *self.data.lock().unwrap() = StatsFile::default();
         self.save();
@@ -202,6 +217,31 @@ impl Stats {
             .unwrap_or(&0)
     }
 
+    /// 把「戴耳机且在播放」的秒数记到今天的键上；采样线程每 10 秒调一次，
+    /// 所以只在真的听到东西（secs > 0）时才落盘
+    pub fn add_hearing_seconds(&self, secs: u64) {
+        if secs == 0 {
+            return;
+        }
+        {
+            let mut d = self.data.lock().unwrap();
+            *d.hearing_daily.entry(today()).or_insert(0) += secs;
+        }
+        self.save();
+    }
+
+    /// 今天已累计的耳机秒数（测试用；界面走 get_stats，不另开一条读路径）
+    #[cfg(test)]
+    pub fn today_hearing_seconds(&self) -> u64 {
+        *self
+            .data
+            .lock()
+            .unwrap()
+            .hearing_daily
+            .get(&today())
+            .unwrap_or(&0)
+    }
+
     /// 活跃时长采集：1 分钟内有过输入计 1 分钟（GetLastInputInfo）
     pub fn start_usage_tracking(self: &std::sync::Arc<Self>) {
         let stats = self.clone();
@@ -263,6 +303,13 @@ impl Stats {
            打卡记录带时间戳，够画「我一般在几点完成提醒」，不必另存一份矩阵。 */
         let span = days.max(1) as i64;
         let cutoff = today_str(now - chrono::Duration::days(span - 1));
+        /* 耳机时长只发窗口内的日期：一年的秒数表前端用不上，也没必要撑大 IPC 与导出文件 */
+        let mut hearing_daily = Map::new();
+        for (k, v) in &d.hearing_daily {
+            if k.as_str() >= cutoff.as_str() {
+                hearing_daily.insert(k.clone(), Value::from(*v));
+            }
+        }
         let mut checkins_by_hour = vec![vec![0u64; 24]; 7];
         for c in &d.checkins {
             if c.date.as_str() < cutoff.as_str() {
@@ -283,6 +330,7 @@ impl Stats {
             "todayTotal": today_total,
             "itemDaily": item_daily,
             "todayFocus": d.focus_sessions.get(&t).copied().unwrap_or(0),
+            "hearingDaily": hearing_daily,
         })
     }
 }
@@ -398,4 +446,70 @@ fn idle_seconds() -> u32 {
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn idle_seconds() -> u32 {
     u32::MAX
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{today, Stats};
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+
+    /** 每个用例一个独立的临时文件，避免踩到真实 stats.json，也避免测试之间互相串数据 */
+    fn temp_path() -> std::path::PathBuf {
+        let n = SEQ.fetch_add(1, Ordering::Relaxed);
+        std::env::temp_dir().join(format!(
+            "softnotify-stats-test-{}-{n}.json",
+            std::process::id()
+        ))
+    }
+
+    #[test]
+    fn hearing_seconds_accumulate_and_survive_reload() {
+        let path = temp_path();
+        let stats = Stats::load(path.clone());
+        stats.add_hearing_seconds(90);
+        stats.add_hearing_seconds(30);
+        // 0 秒不该建出今天的键，也不该白落一次盘
+        stats.add_hearing_seconds(0);
+        assert_eq!(stats.today_hearing_seconds(), 120);
+
+        let reloaded = Stats::load(path.clone());
+        assert_eq!(reloaded.today_hearing_seconds(), 120);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn hearing_seconds_are_cleared_with_the_rest() {
+        let path = temp_path();
+        let stats = Stats::load(path.clone());
+        stats.add_hearing_seconds(600);
+        stats.clear();
+        assert_eq!(stats.today_hearing_seconds(), 0);
+        let reloaded = Stats::load(path.clone());
+        assert_eq!(reloaded.today_hearing_seconds(), 0);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn hearing_daily_in_stats_window_only_carries_recent_days() {
+        let path = temp_path();
+        // 旧版本写下的 stats.json（没有 hearingDaily）也要能读，这里顺便塞一条窗口外的记录
+        std::fs::write(&path, r#"{"hearingDaily":{"2020-01-01":50}}"#).unwrap();
+        let stats = Stats::load(path.clone());
+        stats.add_hearing_seconds(60);
+
+        let daily = stats.get_stats(7);
+        let map = daily["hearingDaily"].as_object().unwrap();
+        assert_eq!(
+            map.get(&today()).and_then(|v| v.as_u64()),
+            Some(60),
+            "今天的秒数要带出来"
+        );
+        assert!(
+            !map.contains_key("2020-01-01"),
+            "窗口外的日期不该随包发给前端"
+        );
+        let _ = std::fs::remove_file(&path);
+    }
 }

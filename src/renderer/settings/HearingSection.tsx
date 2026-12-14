@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import type { Config, HeadphoneDevice, HeadphoneStatus } from '@shared/types'
-import { Headphones, Volume2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Config, HeadphoneDevice, HeadphoneStatus, StatsSummary } from '@shared/types'
+import { BarChart3, Headphones, Volume2 } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SettingsGroup, SettingsRow } from './SettingsGroup'
 import type { SettingsActions } from './useSettingsActions'
@@ -8,12 +8,13 @@ import { startVisiblePolling } from '@/lib/poll'
 import { cn } from '@/lib/utils'
 
 /**
- * 听觉健康独立页：当前识别 + 见过的设备。
+ * 听觉健康独立页：近 7 天时长 + 当前识别 + 见过的设备。
  * 它原本是「通知与声音」里的第四个 tab，但这里是状态与识别结果、不是设置项，
  * 所以单独成页放到侧栏「提醒」组；开关和间隔仍留在设置里。
  */
 export default function HearingSection({ config, actions }: { config: Config; actions: SettingsActions }): React.JSX.Element {
   const [status, setStatus] = useState<HeadphoneStatus | null>(null)
+  const [stats, setStats] = useState<StatsSummary | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -29,6 +30,26 @@ export default function HearingSection({ config, actions }: { config: Config; ac
     }
     load()
     const stopPolling = startVisiblePolling(load, 3000)
+    return () => {
+      alive = false
+      stopPolling()
+    }
+  }, [])
+
+  /* 历史时长按秒累计、后端 10 秒才采一次，跟着状态每 3 秒轮询没意义；
+     读失败就留着上一份，图表自己会处理空数据，不弹错。 */
+  useEffect(() => {
+    let alive = true
+    const load = (): void => {
+      void window.notifyAPI.getStats().then(
+        (next) => {
+          if (alive) setStats(next)
+        },
+        () => undefined
+      )
+    }
+    load()
+    const stopPolling = startVisiblePolling(load, 30_000)
     return () => {
       alive = false
       stopPolling()
@@ -52,6 +73,16 @@ export default function HearingSection({ config, actions }: { config: Config; ac
 
   return (
     <>
+      <SettingsGroup
+        icon={<BarChart3 />}
+        title="每天戴耳机听了多久"
+        hint="只统计耳机在播放的秒数，后端每 10 秒采一次；这里看最近 7 天"
+      >
+        <SettingsRow label="最近 7 天" hint="鼠标停在柱子上看当天听了多久" wide>
+          <HearingChart daily={stats ? (stats.hearingDaily ?? {}) : null} />
+        </SettingsRow>
+      </SettingsGroup>
+
       <SettingsGroup icon={<Headphones />} title="耳机状态" hint="每 3 秒刷新一次；不录音，只读输出设备和播放状态">
         <SettingsRow label="当前识别" hint="换输出设备时这里会跟着变" wide>
           <HearingStatusCard status={status} />
@@ -68,6 +99,96 @@ export default function HearingSection({ config, actions }: { config: Config; ac
         </SettingsRow>
       </SettingsGroup>
     </>
+  )
+}
+
+/** 柱状图的天数：一周一眼看得完，也不会把卡片撑太高 */
+const CHART_DAYS = 7
+
+/** 与 stats.rs 的 today_str 同格式，好和后端写下的 key 对上 */
+function dayKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+/** 秒数说成人话；不足 1 分钟给秒数，免得「0 分钟」看着像没听 */
+function formatListen(seconds: number): string {
+  if (seconds <= 0) return '0 分钟'
+  if (seconds < 60) return `${seconds} 秒`
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes} 分钟`
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return rest === 0 ? `${hours} 小时` : `${hours} 小时 ${rest} 分钟`
+}
+
+/**
+ * 近 7 天的「戴耳机时长」柱状图：每天一根柱，高度按这 7 天的最大值归一，
+ * 今天那根高亮。全为 0 时说一句话，不画一排看不出高低的柱子。
+ */
+function HearingChart({ daily }: { daily: Record<string, number> | null }): React.JSX.Element {
+  const days = useMemo(() => {
+    const today = new Date()
+    return Array.from({ length: CHART_DAYS }, (_, index) => {
+      const date = new Date(today)
+      date.setDate(date.getDate() - (CHART_DAYS - 1 - index))
+      const key = dayKey(date)
+      const isToday = index === CHART_DAYS - 1
+      return {
+        key,
+        seconds: daily?.[key] ?? 0,
+        isToday,
+        label: isToday ? '今天' : `${date.getMonth() + 1}/${date.getDate()}`
+      }
+    })
+  }, [daily])
+
+  if (!daily) return <p className="text-note text-muted-foreground">读取中…</p>
+
+  const peak = days.reduce((max, day) => Math.max(max, day.seconds), 0)
+  if (peak === 0) {
+    return (
+      <p className="w-full rounded-md border border-dashed border-border px-3 py-2 text-note leading-relaxed text-muted-foreground">
+        还没有戴耳机听歌的记录
+      </p>
+    )
+  }
+
+  const todaySeconds = days[days.length - 1].seconds
+  return (
+    <div className="w-full rounded-md bg-muted/50 px-3 py-2.5">
+      <div className="mb-2 flex items-baseline gap-1.5">
+        <span className="text-value font-semibold tabular-nums">{formatListen(todaySeconds)}</span>
+        <span className="text-note text-muted-foreground">今天已听</span>
+      </div>
+      <div className="flex h-24 items-end gap-1.5">
+        {days.map((day) => (
+          <div
+            key={day.key}
+            className="flex h-full min-w-0 flex-1 items-end"
+            title={`${day.label}：${formatListen(day.seconds)}`}
+          >
+            {/* 有几秒也留一截高度，否则聊胜于无的一天在图上等于不存在 */}
+            <div
+              className={cn('w-full rounded-t-[3px]', day.isToday ? 'bg-primary' : 'bg-primary/40')}
+              style={{ height: `${day.seconds > 0 ? Math.max(4, (day.seconds / peak) * 100) : 0}%` }}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="mt-1.5 flex gap-1.5">
+        {days.map((day) => (
+          <span
+            key={day.key}
+            className={cn(
+              'min-w-0 flex-1 truncate text-center text-micro tabular-nums',
+              day.isToday ? 'font-medium text-foreground' : 'text-muted-foreground'
+            )}
+          >
+            {day.label}
+          </span>
+        ))}
+      </div>
+    </div>
   )
 }
 

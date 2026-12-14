@@ -214,11 +214,22 @@ pub fn start(app: AppHandle) {
                 _ => {}
             }
             if cfg.headphone_reminder {
+                let before = tracker.accumulated;
                 tracker.tick(
                     elapsed,
                     &probe,
                     cfg.headphone_interval_minutes as u64 * 60,
                 );
+                /* 用前后差值只记「这一拍真正听进去的秒数」：tick 里长停顿或休眠会
+                   reset 掉累计，差值天然把被丢掉的部分排除在外。
+                   cfg 的 store 锁在上面就已经放掉了，这里只碰 stats 自己的锁，
+                   两把锁不会互相等。 */
+                let gained = tracker.accumulated.saturating_sub(before);
+                if gained > 0 {
+                    app.state::<crate::state::AppState>()
+                        .stats
+                        .add_hearing_seconds(gained);
+                }
             } else {
                 tracker.reset();
             }

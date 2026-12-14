@@ -46,6 +46,7 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '戴耳机提醒', leaf: 'sound', keywords: '耳机 听觉健康 听歌 时长 休息' },
   { label: '提醒间隔', leaf: 'sound', keywords: '耳机 提醒间隔 多久' },
   { label: '免打扰时也提醒', leaf: 'sound', keywords: '免打扰 会议 全屏 安静时段' },
+  { label: '最近 7 天', leaf: 'hearing', keywords: '时长 柱状图 每天 听歌 分钟 一周 统计' },
   { label: '当前识别', leaf: 'hearing', keywords: '耳机 扬声器 输出设备 检测 播放中 累计' },
   { label: '设备识别', leaf: 'hearing', keywords: '耳机 扬声器 认出 识别错 手动指定 输出设备' },
   { label: '启用安静时段', leaf: 'quiet', keywords: '夜间 免打扰 安静时段' },

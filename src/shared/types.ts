@@ -378,6 +378,8 @@ export interface StatsSummary {
   itemDaily: Record<string, Record<string, number>>
   /** 今日完成的番茄钟数 */
   todayFocus: number
+  /** 每天戴耳机听的秒数（YYYY-MM-DD → 秒），只含 getStats 请求窗口内的日期 */
+  hearingDaily?: Record<string, number>
 }
 
 export interface TrayPanelSnapshot {

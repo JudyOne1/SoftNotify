@@ -130,6 +130,14 @@ function stats(): StatsSummary {
       checkinsByHour[wd][hour] += 1
     }
   }
+  /* 近 7 天的耳机时长：与后端 getStats 同形状，给听觉健康页的柱状图喂样例 */
+  const hearingDaily: Record<string, number> = {}
+  for (let i = 0; i < 7; i++) {
+    const d = new Date()
+    d.setDate(d.getDate() - i)
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    hearingDaily[key] = Math.round(3 * 3600 * Math.abs(Math.sin(i * 2.3 + 1)))
+  }
   return {
     checkinsPerDay: perDay,
     checkinsByHour,
@@ -139,7 +147,8 @@ function stats(): StatsSummary {
       : { r1: 4, r2: 5, r3: 1, s1: 0, s2: 0 },
     todayTotal: q.get('edge') === '1' ? 2240 : 10,
     itemDaily: {},
-    todayFocus: 2
+    todayFocus: 2,
+    hearingDaily
   }
 }
 
