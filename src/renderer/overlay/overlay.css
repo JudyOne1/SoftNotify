@@ -469,62 +469,65 @@ html.overlay-document #root {
   background: rgba(255, 255, 255, 0.12);
 }
 
-/* 悬停环形操作菜单：以光标为圆心，按动作数量等分扇区（完成 / 延迟 / 忽略）。
+/* 飘行弹幕悬停操作：两种形式（设置 → 交互 → 悬停操作形式）
+   inline = 原地展开，按钮直接排在弹幕文字后面；
+   pill   = 在弹幕下沿浮出一条胶囊条（放不下就翻到上沿）。
    颜色全走主题 token，浅色主题下不再是固定的深底白字。 */
-.dm-ring {
-  position: absolute;
-  z-index: 3;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-  animation: dm-ring-in 140ms var(--ease-signature) both;
+.dm-hover-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
 }
 
-.dm-ring svg {
-  position: absolute;
-  left: -66px;
-  top: -66px;
-  overflow: visible;
-  pointer-events: auto;
-}
-
-.dm-ring-sector {
-  fill: color-mix(in srgb, var(--popover) 94%, transparent);
-  stroke: var(--border);
-  stroke-width: 1;
-  cursor: pointer;
-  transition: fill 0.12s ease;
-}
-
-.dm-ring-item:hover .dm-ring-sector {
-  fill: color-mix(in srgb, var(--primary) 24%, var(--popover));
-}
-
-.dm-ring-primary .dm-ring-sector {
-  fill: color-mix(in srgb, var(--primary) 12%, var(--popover));
-}
-
-.dm-ring-primary:hover .dm-ring-sector {
-  fill: color-mix(in srgb, var(--primary) 30%, var(--popover));
-}
-
-.dm-ring-label {
+.dm-act {
+  border: 0;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font: inherit;
   font-size: 12px;
-  font-weight: 600;
-  fill: var(--foreground);
-  pointer-events: none;
-  user-select: none;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+  transition: background 0.12s ease;
 }
 
-@keyframes dm-ring-in {
-  from {
-    opacity: 0;
-    transform: scale(0.86);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+.dm-act:hover {
+  background: color-mix(in srgb, var(--foreground) 18%, transparent);
+}
+
+.dm-act-done {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 16%, transparent);
+}
+
+.dm-act-done:hover {
+  background: color-mix(in srgb, var(--success) 26%, transparent);
+}
+
+.dm-hover-bar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--popover) 94%, transparent);
+  backdrop-filter: blur(10px) saturate(1.3);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  animation: dm-fade 140ms var(--ease-signature) both;
+}
+
+.dm-hover-bar.is-below {
+  top: 100%;
+  margin-top: 6px;
+}
+
+.dm-hover-bar.is-above {
+  bottom: 100%;
+  margin-bottom: 6px;
 }
 
 .dm-done {

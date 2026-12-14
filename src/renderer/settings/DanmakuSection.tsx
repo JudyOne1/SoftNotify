@@ -25,6 +25,11 @@ import { SettingsGroup, SettingsRow } from './SettingsGroup'
 import { SettingsSwitch } from '@/components/settings-switch'
 import type { SettingsActions } from './useSettingsActions'
 
+const HOVER_ACTION_OPTIONS = [
+  { value: 'inline' as const, label: '原地展开' },
+  { value: 'pill' as const, label: '胶囊条' }
+]
+
 const THEME_OPTIONS = [
   { value: 'default' as const, label: '默认' },
   { value: 'custom' as const, label: '自定义' }
@@ -415,6 +420,16 @@ export default function DanmakuSection({
         <SettingsRow label="悬停操作" hint="鼠标移入时暂停飘动并显示打卡操作">
           <SettingsSwitch checked={config.hoverInteraction} onCheckedChange={(v) => void actions.patch({ hoverInteraction: v })} />
         </SettingsRow>
+        {config.hoverInteraction && (
+          <SettingsRow label="悬停操作形式" hint="原地展开：弹幕暂停，按钮直接出现在弹幕里；胶囊条：在弹幕下沿浮出一条按钮，放不下就翻到上面">
+            <SegmentedControl
+              label="悬停操作形式"
+              value={config.hoverActionStyle}
+              options={HOVER_ACTION_OPTIONS}
+              onValueChange={(next) => void actions.patch({ hoverActionStyle: next as Config['hoverActionStyle'] })}
+            />
+          </SettingsRow>
+        )}
         <SettingsRow label="逐级升级" hint="同一提醒连续贪睡后自动加强显示">
           <SettingsSwitch checked={config.escalateEnabled} onCheckedChange={(v) => void actions.patch({ escalateEnabled: v })} />
         </SettingsRow>

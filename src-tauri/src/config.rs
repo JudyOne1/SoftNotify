@@ -78,6 +78,10 @@ fn default_missed_policy() -> String {
 fn default_display_mode() -> String {
     "all".into()
 }
+fn default_hover_action_style() -> String {
+    "inline".into()
+}
+
 fn default_danmaku_zone() -> String {
     "full".into()
 }
@@ -429,6 +433,9 @@ pub struct Config {
     pub high_priority_notify: bool,
     #[serde(default = "default_true")]
     pub hover_interaction: bool,
+    /// 悬停操作的形式：inline 原地展开 / pill 贴边胶囊条
+    #[serde(default = "default_hover_action_style")]
+    pub hover_action_style: String,
     #[serde(default = "default_true")]
     pub escalate_enabled: bool,
     #[serde(default = "default_display_mode")]
@@ -729,6 +736,9 @@ impl Config {
         self.custom_displays.retain(|d| *d < 8);
         self.custom_displays.sort();
         self.custom_displays.dedup();
+        if !["inline", "pill"].contains(&self.hover_action_style.as_str()) {
+            self.hover_action_style = "inline".into();
+        }
         if !["full", "top-half", "bottom-half", "custom"].contains(&self.danmaku_zone.as_str()) {
             self.danmaku_zone = "full".into();
         }

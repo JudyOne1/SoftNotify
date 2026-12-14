@@ -54,6 +54,7 @@ const baseConfig: Config = {
   festivalEnabled: true,
   highPriorityNotify: true,
   hoverInteraction: true,
+  hoverActionStyle: 'inline',
   escalateEnabled: true,
   displayMode: 'all',
   customDisplays: [0],

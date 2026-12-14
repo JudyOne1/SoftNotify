@@ -217,6 +217,8 @@ export interface Config {
   highPriorityNotify: boolean
   /** 弹幕悬停交互：鼠标移入弹幕暂停并浮出打卡按钮 */
   hoverInteraction: boolean
+  /** 悬停操作的形式：inline 原地展开 / pill 贴边胶囊条 */
+  hoverActionStyle: 'inline' | 'pill'
   /** 逐级升级：同一提醒连续贪睡后弹幕加码（默认开） */
   escalateEnabled: boolean
   /** 弹幕输出屏幕：全部 / 仅主屏 / 自定义 */

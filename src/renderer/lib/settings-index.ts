@@ -68,6 +68,7 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '输出屏幕', leaf: 'danmaku', keywords: '多屏 显示器 副屏' },
   { label: '显示区域', leaf: 'danmaku', keywords: '区域 上半屏 位置' },
   { label: '悬停操作', leaf: 'danmaku', keywords: '悬停 鼠标' },
+  { label: '悬停操作形式', leaf: 'danmaku', keywords: '' },
   { label: '逐级升级', leaf: 'danmaku', keywords: '升级 贪睡' },
   { label: '节日祝福', leaf: 'danmaku', keywords: '节日 春节' },
   { label: '明暗主题', leaf: 'app', keywords: '外观 主题 深色 浅色 夜间模式' },
