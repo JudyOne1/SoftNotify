@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
-import { MessageSquareText, Monitor, MousePointerClick, Palette, StickyNote } from 'lucide-react'
+import { Droplets, MessageSquareText, Monitor, MousePointerClick, Palette, StickyNote } from 'lucide-react'
 import type { Config } from '@shared/types'
+import { themeAccent } from '@shared/theme-accents'
+import PageActions from '@/components/page-actions'
+import '../overlay/overlay.css'
 import { cn } from '@/lib/utils'
 import { ErrorBlock } from '@/components/error-block'
 import { Disclosure } from '@/components/disclosure'
@@ -82,7 +85,7 @@ const TAB_OPTIONS = [
 ] as const
 
 const SCREEN_LABELS = new Set(['输出屏幕', '显示区域'])
-const INTERACTION_LABELS = new Set(['悬停操作', '逐级升级', '节日祝福'])
+const INTERACTION_LABELS = new Set(['悬停操作', '悬停操作形式', '逐级升级', '节日祝福'])
 
 const SPEED_PRESETS = [
   { label: '慢速', sec: 17 },
@@ -111,6 +114,53 @@ const isPresetSpeedValue = (value: number): boolean => SPEED_PRESETS.some((item)
 /** 分段控件的值是字符串；精调出来的非预设值落不进任何一格 */
 const SPEED_OPTIONS = SPEED_PRESETS.map((item) => ({ value: String(item.sec), label: item.label }))
 
+function StylePreview({ config, style }: { config: Config; style: Config['danmaku'] }): React.JSX.Element {
+  const card = style.form === 'card'
+  const accent = themeAccent(config.theme, config.danmakuColor)
+  const text = '起来喝口水吧'
+  const fontSize = `${(card || style.capsule ? 15 : 30) * style.fontScale}px`
+  const sampleStyle = { '--dm-accent': accent, fontSize, opacity: style.opacity } as React.CSSProperties
+  const corner = style.cardCorner
+  return (
+    <div
+      role="img"
+      aria-label="当前提醒样式预览"
+      className={cn(
+        'dm-sample flex h-28 overflow-hidden rounded-md border border-border p-2.5',
+        config.danmakuFollowTheme && 'dm-follow-theme',
+        card ? (corner.startsWith('bottom') ? 'items-end' : 'items-start') : 'items-center',
+        card ? (corner.endsWith('right') ? 'justify-end' : 'justify-start') : 'justify-center'
+      )}
+    >
+      {card ? (
+        <article className="danmaku dm-card" style={{ ...sampleStyle, width: 'min(240px, 100%)' }}>
+          <header className="dm-card-head"><Droplets />喝水<time>10:30</time></header>
+          <p className="dm-card-body">{text}</p>
+        </article>
+      ) : (
+        <div
+          key={config.speedSeconds}
+          className="dm-sample-motion"
+          style={{ animationDuration: `${config.speedSeconds / 8}s` }}
+        >
+          {style.capsule ? (
+            <span className="danmaku danmaku-capsule" style={sampleStyle}>
+              <Droplets /><span className="danmaku-copy">{text}</span><time>10:30</time>
+            </span>
+          ) : (
+            <span
+              className={cn('danmaku', !style.stroke && 'danmaku-nostroke')}
+              style={{ ...sampleStyle, color: config.theme === 'custom' ? accent : undefined }}
+            >
+              {text}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export interface DisplayInfo {
   index: number
   primary: boolean
@@ -138,6 +188,7 @@ export default function DanmakuSection({
   const [tab, setTab] = useState<DanmakuTab>('style')
   const [tuneOpen, setTuneOpen] = useState(false)
   const [colorOpen, setColorOpen] = useState(false)
+  const [draft, setDraft] = useState<Partial<Config['danmaku']>>({})
   const d = config.danmaku
   const isPresetSpeed = isPresetSpeedValue(config.speedSeconds)
   const showTune = tuneOpen || !isPresetSpeed
@@ -156,6 +207,11 @@ export default function DanmakuSection({
 
   return (
     <>
+      <PageActions>
+        <Button size="sm" variant="secondary" disabled={actions.testingReminder} onClick={() => void actions.testReminder()}>
+          {actions.testingReminder ? '发送中…' : '桌面预览'}
+        </Button>
+      </PageActions>
       <SegmentedControl
         label="弹幕设置分类"
         value={tab}
@@ -165,7 +221,10 @@ export default function DanmakuSection({
       />
       {tab === 'style' && (
       <>
-      <SettingsGroup icon={<MessageSquareText />} title="弹幕样式" hint="普通提醒的外观；严格模式/重要追到点的强提醒固定用右下角常驻卡片，不受这里的形态和角落设置影响">
+      <SettingsGroup icon={<MessageSquareText />} title="弹幕样式" hint="强提醒固定在右下角，以下样式用于普通提醒">
+        <div className="pt-3">
+          <StylePreview config={config} style={{ ...d, ...draft }} />
+        </div>
         <SettingsRow label="呈现形态" hint={isCard ? '固定在屏幕角落出现，读完自动消失' : '从屏幕一侧横飘到另一侧'}>
           <SegmentedControl
             label="呈现形态"
@@ -180,7 +239,7 @@ export default function DanmakuSection({
 
       {isCard ? (
         <SettingsGroup icon={<StickyNote />} title="角落卡片" hint="固定在屏幕角落的卡片，读完自动淡出">
-        <SettingsRow label="停靠角落" hint="卡片出现的位置，同一条提醒会盖在上一张上方">
+        <SettingsRow label="停靠角落" hint="多张卡片在所选角落依次排列">
           <Select
             value={config.danmaku.cardCorner}
             onValueChange={(v) => void actions.patch({ danmaku: { ...config.danmaku, cardCorner: v as 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left' } })}
@@ -301,7 +360,7 @@ export default function DanmakuSection({
     <SettingsRow label="文字描边" hint="裸文字模式下给字加深色轮廓，浅色壁纸也看得清">
       <SettingsSwitch checked={d.stroke} onCheckedChange={(v) => void actions.patch({ danmaku: { ...d, stroke: v } })} />
     </SettingsRow>
-    <SettingsRow label="半透明胶囊" hint="关闭后改为随机彩色裸文字，没有底色衬底">
+    <SettingsRow label="半透明胶囊" hint="关闭后只显示文字">
       <SettingsSwitch checked={d.capsule} onCheckedChange={(v) => void actions.patch({ danmaku: { ...d, capsule: v } })} />
     </SettingsRow>
         </SettingsGroup>
@@ -312,6 +371,7 @@ export default function DanmakuSection({
           <DebouncedSlider
             className="w-[208px]"
             value={d.opacity}
+            onDraft={(value) => setDraft(value === null ? {} : { opacity: value })}
             min={0.3}
             max={1}
             step={0.05}
@@ -323,6 +383,7 @@ export default function DanmakuSection({
           <DebouncedSlider
             className="w-[208px]"
             value={d.fontScale}
+            onDraft={(value) => setDraft(value === null ? {} : { fontScale: value })}
             min={0.8}
             max={1.6}
             step={0.05}

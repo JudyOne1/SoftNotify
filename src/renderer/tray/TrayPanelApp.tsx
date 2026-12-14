@@ -15,7 +15,7 @@ import {
   Timer,
   X
 } from 'lucide-react'
-import type { Config, StatsSummary, TrayPanelSnapshot } from '@shared/types'
+import type { Config, TrayPanelSnapshot } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -28,6 +28,7 @@ import { formatCountdown, formatDistance, formatListTime, formatResumeAt } from 
 import { describeProfile, memberCount, toRefs } from '@/lib/profile'
 import { profileInEffect } from '@shared/profile-core'
 import { startVisiblePolling } from '@/lib/poll'
+import { useRemainingMs } from '../settings/usePomodoroState'
 
 /** 面板中部的展开区：一次只展开一个，避免浮层被固定尺寸窗口裁切 */
 type Panel = 'status' | 'pause' | 'checkin' | 'focus'
@@ -39,18 +40,20 @@ export default function TrayPanelApp(): React.JSX.Element {
   const [config, setConfig] = useState<Config | null>(null)
   const [snapshot, setSnapshot] = useState<TrayPanelSnapshot | null>(null)
   const [panel, setPanel] = useState<Panel>('status')
-  const [todayStats, setTodayStats] = useState<StatsSummary | null>(null)
   const [recent, setRecent] = useState<Awaited<ReturnType<typeof window.notifyAPI.getHistory>>>([])
   const [loadFailed, setLoadFailed] = useState(false)
   const [nonce, setNonce] = useState(0)
   const [dismissedFallbackAt, setDismissedFallbackAt] = useState(0)
   const { toast, show, dismiss } = useToast()
 
+  const requestId = useRef(0)
   const refresh = useCallback(async (): Promise<void> => {
     try {
-      setSnapshot(await window.notifyAPI.getTrayPanelState())
+      const id = ++requestId.current
+      const next = await window.notifyAPI.getTrayPanelState()
+      if (id === requestId.current) setSnapshot(next)
     } catch {
-      // 保留上一次状态，下一秒重试；轮询失败不该刷屏
+      // 保留上一次状态，下次刷新时重试；轮询失败不该刷屏
     }
   }, [])
 
@@ -92,19 +95,17 @@ export default function TrayPanelApp(): React.JSX.Element {
     void window.notifyAPI.getHistory().then((list) => alive && setRecent(list.slice(0, 8))).catch(() => undefined)
     const offConfig = window.notifyAPI.onConfigChanged((next) => {
       setConfig(next)
-      void refresh()
     })
     const offRefresh = window.notifyAPI.onTrayRefresh(() => {
+      if (document.hidden) return
       void refresh()
       // 托盘可能一直开着：新提醒产生后「最近」也要跟着变，不能只刷新快照
       refreshHistory()
     })
-    const stopPolling = startVisiblePolling(() => void refresh(), 1000)
     return () => {
       alive = false
       offConfig()
       offRefresh()
-      stopPolling()
     }
   }, [refresh, refreshHistory, nonce])
 
@@ -121,11 +122,15 @@ export default function TrayPanelApp(): React.JSX.Element {
     return () => media.removeEventListener('change', apply)
   }, [config])
 
-  // 展开补打卡时才拉一次今日计数，避免每秒轮询带上全部条目
+  const remainingMs = useRemainingMs(snapshot, refresh)
+  useEffect(() => startVisiblePolling(refresh, 15_000), [refresh])
   useEffect(() => {
-    if (panel !== 'checkin' || todayStats) return
-    void window.notifyAPI.getStats().then(setTodayStats).catch(() => undefined)
-  }, [panel, todayStats])
+    const onShow = (): void => {
+      if (!document.hidden) refreshHistory()
+    }
+    document.addEventListener('visibilitychange', onShow)
+    return () => document.removeEventListener('visibilitychange', onShow)
+  }, [refreshHistory])
 
   const enabledItems = useMemo(
     () => config ? [...config.reminders, ...config.schedules].filter((item) => item.enabled) : [],
@@ -174,8 +179,6 @@ export default function TrayPanelApp(): React.JSX.Element {
       await window.notifyAPI.checkin(itemId)
       await refresh()
       show(`已补打卡：${name}`)
-      // 计数是展开时才拉的，补完作废一次，下次进来才是新数字
-      setTodayStats(null)
       setPanel('status')
     })
   }
@@ -245,7 +248,7 @@ export default function TrayPanelApp(): React.JSX.Element {
   const showFallback = fallback.count > 0 && fallback.latestAt > dismissedFallbackAt
   const { status, pomodoro, today } = snapshot
   const tone = statusTone(status.kind)
-  const nextBlock = nextReminderBlock(status.kind)
+  const nextBlock = nextReminderBlock(status.kind, snapshot.next?.ignoreQuiet)
   const pauseActive = config.paused || Boolean(config.pausedUntil && config.pausedUntil > Date.now())
   const progress = today.goalItems > 0
     ? Math.round((today.goalsCompleted / today.goalItems) * 100)
@@ -275,7 +278,7 @@ export default function TrayPanelApp(): React.JSX.Element {
             <div className={cn('text-ui font-semibold leading-tight', tone.text)}>{status.label}</div>
             <div className="mt-0.5 truncate text-note leading-tight text-muted-foreground">
               {pomodoro.active
-                ? `还剩 ${formatCountdown(pomodoro.remainingMs)}`
+                ? `还剩 ${formatCountdown(remainingMs)}`
                 : status.resumeAt
                   ? formatResumeAt(status.resumeAt)
                   : status.detail}
@@ -372,8 +375,8 @@ export default function TrayPanelApp(): React.JSX.Element {
                   <span className="min-w-0 flex-1 truncate">{item.name}</span>
                   <span className="flex-none text-note tabular-nums text-muted-foreground">
                     {item.dailyGoal
-                      ? `今天 ${todayStats?.todayByItem[item.id] ?? 0}/${item.dailyGoal}`
-                      : `今天已记 ${todayStats?.todayByItem[item.id] ?? 0} 次`}
+                      ? `今天 ${today.byItem[item.id] ?? 0}/${item.dailyGoal}`
+                      : `今天已记 ${today.byItem[item.id] ?? 0} 次`}
                   </span>
                 </button>
               ))}
@@ -406,9 +409,9 @@ export default function TrayPanelApp(): React.JSX.Element {
                   {nextBlock.blocked ? (
                     <div
                       className="mt-0.5 truncate text-xs font-medium text-warning"
-                      title={`${nextBlock.label}：这条提醒不会响；原定 ${formatListTime(snapshot.next.at)}`}
+                      title={`${nextBlock.label} · 原定 ${formatListTime(snapshot.next.at)}`}
                     >
-                      不会响 · 原定 {formatListTime(snapshot.next.at)}
+                      原定 {formatListTime(snapshot.next.at)}
                     </div>
                   ) : (
                     <div className="mt-0.5 text-xs font-medium text-primary">{formatDistance(snapshot.next.at)}</div>

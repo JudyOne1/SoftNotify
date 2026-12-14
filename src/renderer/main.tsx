@@ -1,20 +1,21 @@
 import { createRoot } from 'react-dom/client'
 import './styles/globals.css'
-import OverlayApp from './overlay/OverlayApp'
-import SettingsApp from './settings/SettingsApp'
-import WelcomeApp from './settings/WelcomeApp'
-import TrayPanelApp from './tray/TrayPanelApp'
 
 const route = window.location.hash.replace(/^#/, '')
 const isOverlay = route.startsWith('/overlay')
 document.documentElement.classList.toggle('overlay-document', isOverlay)
 
-const App = isOverlay
-  ? OverlayApp
+const page = isOverlay
+  ? import('./overlay/OverlayApp')
   : route.startsWith('/welcome')
-    ? WelcomeApp
+    ? import('./settings/WelcomeApp')
     : route.startsWith('/tray')
-      ? TrayPanelApp
-      : SettingsApp
+      ? import('./tray/TrayPanelApp')
+      : import('./settings/SettingsApp')
 
-createRoot(document.getElementById('root')!).render(<App />)
+const root = createRoot(document.getElementById('root')!)
+void page.then(({ default: App }) => root.render(<App />), () => {
+  if (!isOverlay) {
+    root.render(<button className="m-6" onClick={() => location.reload()}>加载失败，点击重试</button>)
+  }
+})

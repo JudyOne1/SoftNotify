@@ -1,0 +1,63 @@
+.welcome-logo {
+  display: grid;
+  position: relative;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 9px;
+  background: #1b2434;
+  color: #f5f8ff;
+}
+.welcome-logo::after {
+  position: absolute;
+  content: '';
+  width: 8px;
+  height: 8px;
+  right: 4px;
+  top: 4px;
+  border: 1px solid #1b2434;
+  border-radius: 50%;
+  background: #64dbc1;
+}
+.welcome-scene {
+  position: relative;
+  container-type: inline-size;
+  isolation: isolate;
+  height: clamp(80px, 15vh, 120px);
+  border-radius: 16px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 42% 100% at 3% 152%, #22344f 98%, transparent),
+    radial-gradient(ellipse 55% 148% at 97% 186%, #233e63 99%, transparent),
+    radial-gradient(ellipse 58% 95% at 55% 157%, #426286 99%, transparent),
+    radial-gradient(ellipse 40% 123% at 5% 156%, #557ba2 99%, transparent),
+    radial-gradient(ellipse 40% 95% at 90% 131%, #658bb0 99%, transparent),
+    radial-gradient(circle at 77% 46%, #fffbe6 0 22px, transparent 23px),
+    radial-gradient(ellipse 55% 160% at 76% 110%, #ffd397 0%, #ffdea970 35%, transparent 65%),
+    linear-gradient(160deg, #39598b, #85adcf 58%, #f6c59b);
+}
+.welcome-scene .welcome-demo-capsule {
+  animation-delay: -3.5s;
+}
+.welcome-card {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 16px;
+  background: #121d31eb;
+  color: white;
+  border-radius: 12px;
+  box-shadow: 0 8px 22px #0b1c3b40;
+  font-size: 13px;
+  animation: welcome-page-fwd var(--dur-standard) var(--ease-entrance) both;
+}
+.welcome input:disabled,
+.welcome select:disabled {
+  opacity: 0.55;
+}
+[data-theme='dark'] .welcome {
+  color-scheme: dark;
+}

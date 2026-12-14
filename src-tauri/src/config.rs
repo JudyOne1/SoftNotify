@@ -522,6 +522,43 @@ impl Default for Config {
 }
 
 impl Config {
+    /// 文件导入会替换整份配置。先识别备份结构，避免 serde 默认值把无关 JSON 补成新配置。
+    fn from_backup(mut value: Value) -> Option<Self> {
+        let wrapped = ["kind", "version", "config"]
+            .iter()
+            .any(|key| value.get(key).is_some());
+        if wrapped {
+            if value["kind"] != "softnotify-config" || value["version"] != 1 {
+                return None;
+            }
+            value = value.get_mut("config")?.take();
+        }
+
+        // 最早的裸配置还没有待办。各列表允许为空，但条目必须具备对应的核心字段。
+        let legacy = !wrapped && value.get("todoKeepHistory").is_none();
+        for (list, field) in [
+            ("reminders", "intervalSeconds"),
+            ("schedules", "time"),
+            ("profiles", "itemIds"),
+            ("todos", "dueAt"),
+        ] {
+            if list == "todos" && legacy && value.get(list).is_none() {
+                continue;
+            }
+            for item in value.get(list)?.as_array()? {
+                item.get("id")?.as_str()?;
+                item.get("name")?.as_str()?;
+                item.get(field)?;
+            }
+        }
+        value.get("danmaku")?.as_object()?;
+        let config: Self = serde_json::from_value(value).ok()?;
+        if config.todos.iter().any(|todo| todo.due_at <= 0) {
+            return None;
+        }
+        Some(config)
+    }
+
     /// 当前生效的模式。id 指向一个已不存在的模式时必须当作「没有模式」，
     /// 否则模式一旦变成过滤器，悬空 id 会让所有提醒静默。
     pub fn active_profile_ref(&self) -> Option<&Profile> {
@@ -1068,44 +1105,132 @@ impl Store {
         }
     }
 
-    pub fn save(&self) {
-        if let Some(dir) = self.path.parent() {
-            let _ = fs::create_dir_all(dir);
-        }
-        if let Ok(text) = serde_json::to_string_pretty(&self.config) {
-            let _ = fs::write(&self.path, text);
+    fn persist(&self, config: &Config) -> Result<(), String> {
+        let dir = self.path.parent().ok_or("配置路径无效")?;
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        let mut file = tempfile::NamedTempFile::new_in(dir).map_err(|e| e.to_string())?;
+        let bytes = serde_json::to_vec_pretty(config).map_err(|e| e.to_string())?;
+        std::io::Write::write_all(&mut file, &bytes).map_err(|e| e.to_string())?;
+        file.as_file().sync_all().map_err(|e| e.to_string())?;
+        file.persist(&self.path).map_err(|e| e.error.to_string())?;
+        Ok(())
+    }
+
+    pub fn save(&self) -> Result<(), String> {
+        self.persist(&self.config)
+    }
+
+    // 自动触发后的运行状态已经生效，保留内存状态避免本次运行重复提醒。
+    pub fn save_runtime_state(&self) {
+        if let Err(error) = self.save() {
+            eprintln!("[config] failed to save runtime state: {error}");
         }
     }
 
-    /// 整体替换（配置导入）：先清洗再落盘，不让外部 JSON 绕过现有约束
-    pub fn replace(&mut self, mut config: Config) {
+    // 写入成功才替换内存，失败时仍能读到上一次确认的配置。
+    pub fn replace(&mut self, mut config: Config) -> Result<(), String> {
         config.normalize();
+        self.persist(&config)?;
         self.config = config;
         self.fresh = false;
         self.corrupted = false;
-        self.save();
+        Ok(())
     }
 
-    /// 顶层键浅合并 + 清洗 + 落盘（与 Electron updateConfig 对齐）
-    pub fn apply_patch(&mut self, patch: Value) {
-        let mut current =
-            serde_json::to_value(&self.config).unwrap_or(Value::Object(Default::default()));
-        if let (Some(base), Some(p)) = (current.as_object_mut(), patch.as_object()) {
-            for (k, v) in p {
-                base.insert(k.clone(), v.clone());
-            }
-        }
-        let mut next: Config =
-            serde_json::from_value(current).unwrap_or_else(|_| Config::default());
-        next.normalize();
-        self.config = next;
-        self.save();
+    pub fn import_backup(&mut self, value: Value) -> Result<(), &'static str> {
+        let config = Config::from_backup(value).ok_or("invalid")?;
+        self.replace(config).map_err(|_| "io")
+    }
+
+    pub fn apply_patch(&mut self, patch: Value) -> Result<(), String> {
+        let mut current = serde_json::to_value(&self.config).map_err(|e| e.to_string())?;
+        let changes = patch.as_object().ok_or("配置变更必须是对象")?;
+        let base = current.as_object_mut().ok_or("配置格式错误")?;
+        base.extend(changes.clone());
+        let next = serde_json::from_value(current).map_err(|e| e.to_string())?;
+        self.replace(next)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{Config, ItemRef};
+    use serde_json::json;
+
+    #[test]
+    fn imports_exported_config_and_legacy_bare_config() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = super::Store::load(dir.path());
+        let mut config = json!(Config::default());
+        config["reminders"] = json!([]);
+        config["todos"] = json!([{"id": "t1", "name": "开会", "dueAt": 1_800_000_000_000_i64}]);
+        store
+            .import_backup(json!({
+                "kind": "softnotify-config", "version": 1, "config": config
+            }))
+            .unwrap();
+        assert_eq!(super::Store::load(dir.path()).config.todos[0].name, "开会");
+        assert!(store.config.reminders.is_empty());
+        config.as_object_mut().unwrap().remove("todos");
+        config.as_object_mut().unwrap().remove("todoKeepHistory");
+        config["volume"] = json!(0.25);
+        store.import_backup(config).unwrap();
+        assert!(store.config.todos.is_empty());
+        assert_eq!(super::Store::load(dir.path()).config.volume, 0.25);
+    }
+
+    #[test]
+    fn invalid_import_preserves_memory_and_disk() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = super::Store::load(dir.path());
+        store
+            .apply_patch(json!({
+                "reminders": [{"id": "custom", "name": "喝水"}],
+                "todos": [{"id": "t1", "name": "开会", "dueAt": 1_800_000_000_000_i64}]
+            }))
+            .unwrap();
+        let before = json!(store.config);
+        let bytes = std::fs::read(&store.path).unwrap();
+        let mut malformed = json!(Config::default());
+        malformed["reminders"] = json!([{}]);
+        let mut missing_todos = json!(Config::default());
+        missing_todos.as_object_mut().unwrap().remove("todos");
+        let stats = crate::stats::Stats::load(dir.path().join("stats.json"));
+        for invalid in [
+            json!({}),
+            json!([]),
+            json!({"other": true}),
+            stats.get_stats(365),
+            json!({"reminders": []}),
+            malformed,
+            missing_todos,
+            json!({"config": before}),
+            json!({"kind": "other", "version": 1, "config": before}),
+            json!({"kind": "softnotify-config", "version": 2, "config": before}),
+            json!({"kind": "softnotify-config", "version": 1, "config": {}}),
+        ] {
+            assert_eq!(store.import_backup(invalid), Err("invalid"));
+            assert_eq!(json!(store.config), before);
+            assert_eq!(std::fs::read(&store.path).unwrap(), bytes);
+        }
+        store.path = dir.path().to_owned();
+        assert_eq!(store.import_backup(json!(Config::default())), Err("io"));
+        assert_eq!(json!(store.config), before);
+        assert_eq!(std::fs::read(dir.path().join("config.json")).unwrap(), bytes);
+    }
+
+    #[test]
+    fn invalid_or_unwritable_patch_preserves_previous_configuration() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = super::Store::load(dir.path());
+        store.apply_patch(serde_json::json!({"volume": 0.3})).unwrap();
+        assert!(store.apply_patch(serde_json::json!({"volume": "bad"})).is_err());
+        assert_eq!(store.config.volume, 0.3);
+        store.path = dir.path().to_owned();
+        assert!(store.apply_patch(serde_json::json!({"volume": 0.9})).is_err());
+        assert_eq!(store.config.volume, 0.3);
+        assert_eq!(super::Store::load(dir.path()).config.volume, 0.3);
+    }
 
     /** 待办的清洗：非法档位丢掉、提前量封顶、名字兜底 */
     #[test]

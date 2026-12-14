@@ -65,6 +65,8 @@ export interface NotificationStackProps {
   onItemActivate?: (item: NotificationStackItem) => void
   /** 弹幕浮层这类由命中区驱动展开的场景，关掉组件自带的悬停展开 */
   hoverExpand?: boolean
+  /** 与普通卡片混排时，展开的内容也参与布局。 */
+  inFlow?: boolean
 }
 
 const STACK_PEEK = 8
@@ -164,7 +166,8 @@ export function NotificationStack({
   compact = false,
   renderActions,
   onItemActivate,
-  hoverExpand = true
+  hoverExpand = true,
+  inFlow = false
 }: NotificationStackProps): React.JSX.Element {
   const reduce = useReducedMotion()
   const hasFocus = useRef(false)
@@ -252,21 +255,23 @@ export function NotificationStack({
   const stackBody = (
     <>
       {/* 看不见的首卡只负责撑出折叠态的高度，真正的内容都在下面的绝对层里 */}
-      <span aria-hidden="true" className={cn('invisible block', compact ? 'p-1.5' : 'p-3')}>
-        <span className="block">
-          <span className={cn('block rounded-2xl border border-transparent px-4', compact && 'px-3', classNames?.card)}>
-            <CardContent item={primaryItem} compact={compact} clamp classNames={classNames} />
-            {interactive && renderActions ? (
-              <span className={cn('mt-1 block border-t border-border/60 pt-1.5 pb-2', classNames?.actions)}>
-                {renderActions(primaryItem)}
-              </span>
-            ) : null}
+      {!inFlow && (
+        <span aria-hidden="true" className={cn('invisible block', compact ? 'p-1.5' : 'p-3')}>
+          <span className="block">
+            <span className={cn('block rounded-2xl border border-transparent px-4', compact && 'px-3', classNames?.card)}>
+              <CardContent item={primaryItem} compact={compact} clamp classNames={classNames} />
+              {interactive && renderActions ? (
+                <span className={cn('mt-1 block border-t border-border/60 pt-1.5 pb-2', classNames?.actions)}>
+                  {renderActions(primaryItem)}
+                </span>
+              ) : null}
+            </span>
           </span>
+          <span className={cn('block', compact ? 'mt-0.5 h-6' : 'mt-2 h-9')} />
         </span>
-        <span className={cn('block', compact ? 'mt-0.5 h-6' : 'mt-2 h-9')} />
-      </span>
+      )}
 
-      <span className={cn('absolute inset-x-0 bottom-0 block', compact ? 'p-1.5' : 'p-3')}>
+      <span className={cn('block', !inFlow && 'absolute inset-x-0 bottom-0', compact ? 'p-1.5' : 'p-3')}>
         <motion.span
           aria-hidden="true"
           layout

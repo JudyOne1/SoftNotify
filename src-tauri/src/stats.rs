@@ -1,7 +1,7 @@
 use chrono::{Datelike, Timelike};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -18,6 +18,8 @@ pub struct Checkin {
 #[derive(Default)]
 struct StatsFile {
     checkins: Vec<Checkin>,
+    // 同次广播的多屏点击只计一次。投递编号在进程内有效，无需写入统计文件。
+    recent_deliveries: VecDeque<u64>,
     active_minutes: HashMap<String, u64>,
     celebrated: Vec<String>,
     focus_sessions: HashMap<String, u64>,
@@ -131,10 +133,19 @@ impl Stats {
         self.save();
     }
 
-    pub fn add_checkin(&self, item_id: &str) {
+    pub fn add_checkin(&self, item_id: &str, delivery_id: Option<u64>) -> bool {
         let at = chrono::Local::now().timestamp_millis();
         {
             let mut d = self.data.lock().unwrap();
+            if let Some(id) = delivery_id {
+                if d.recent_deliveries.contains(&id) {
+                    return false;
+                }
+                if d.recent_deliveries.len() >= 256 {
+                    d.recent_deliveries.pop_front();
+                }
+                d.recent_deliveries.push_back(id);
+            }
             d.checkins.push(Checkin {
                 date: today(),
                 item_id: item_id.to_string(),
@@ -146,6 +157,7 @@ impl Stats {
             }
         }
         self.save();
+        true
     }
 
     pub fn today_checkin_count(&self) -> usize {
@@ -157,6 +169,17 @@ impl Stats {
             .iter()
             .filter(|c| c.date == t)
             .count()
+    }
+
+    pub fn today_by_item(&self) -> HashMap<String, usize> {
+        let day = today();
+        let mut counts = HashMap::new();
+        for entry in &self.data.lock().unwrap().checkins {
+            if entry.date == day {
+                *counts.entry(entry.item_id.clone()).or_default() += 1;
+            }
+        }
+        counts
     }
 
     pub fn today_count_for(&self, item_id: &str) -> usize {
@@ -512,4 +535,16 @@ mod tests {
         );
         let _ = std::fs::remove_file(&path);
     }
+}
+
+#[test]
+fn duplicate_overlay_clicks_are_counted_once_but_manual_checkins_are_independent() {
+    let dir = tempfile::tempdir().unwrap();
+    let stats = Stats::load(dir.path().join("stats.json"));
+    assert!(stats.add_checkin("water", Some(42)));
+    assert!(!stats.add_checkin("water", Some(42)));
+    assert!(stats.add_checkin("water", Some(43)));
+    assert!(stats.add_checkin("water", None));
+    assert!(stats.add_checkin("water", None));
+    assert_eq!(stats.today_by_item()["water"], 4);
 }

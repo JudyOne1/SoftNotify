@@ -52,11 +52,11 @@
   --radius: 0.625rem;
   /* ============ 动效令牌：Premium 调性，默认零回弹 ============ */
   --dur-quick: 150ms;
-  --dur-standard: 280ms;
-  --dur-slow: 480ms;
+  --dur-standard: 180ms;
+  --dur-slow: 240ms;
   /* 下面这几条是"JS 要等它播完"的动画：时长只在这里写一次，
      组件那边用 motionMs('--dur-…') 读，不再抄第二遍 */
-  --dur-sheet-out: 320ms;
+  --dur-sheet-out: 160ms;
   --dur-toast-out: 180ms;
   --dur-disclose: 220ms;
   --dur-flash: 1.6s;
@@ -479,17 +479,8 @@ body.native-material .content-ambient {
 
 /* 动画挂在状态上而不是挂在挂载上，面板常驻 DOM 也能每次开合都重播 */
 .sel-panel[data-state='open'] .sel-item {
-  animation: sel-item-in 270ms var(--ease-signature) both;
-  animation-delay: 50ms;
+  animation: sel-item-in 150ms var(--ease-signature) both;
 }
-
-.sel-panel[data-state='open'] .sel-item:nth-child(2) { animation-delay: 85ms; }
-.sel-panel[data-state='open'] .sel-item:nth-child(3) { animation-delay: 120ms; }
-.sel-panel[data-state='open'] .sel-item:nth-child(4) { animation-delay: 155ms; }
-.sel-panel[data-state='open'] .sel-item:nth-child(5) { animation-delay: 190ms; }
-.sel-panel[data-state='open'] .sel-item:nth-child(6) { animation-delay: 225ms; }
-.sel-panel[data-state='open'] .sel-item:nth-child(7) { animation-delay: 260ms; }
-.sel-panel[data-state='open'] .sel-item:nth-child(n + 8) { animation-delay: 295ms; }
 
 /* 收起：内容先化掉，壳子再折回去。少了这一段，折的就是硬裁的文字，
    看着像整块突然消失 */
@@ -667,6 +658,14 @@ body {
   transition: background 0.25s ease, color 0.25s ease;
 }
 
+/* 窗口组件按需加载，浮层从首帧起就应透明。 */
+html.overlay-document,
+html.overlay-document body,
+html.overlay-document #root {
+  background: transparent;
+  transition: none;
+}
+
 /* Win11 Mica / macOS vibrancy：背景转半透明 */
 body.native-material {
   background: color-mix(in srgb, var(--background) 78%, transparent);
@@ -834,7 +833,7 @@ body.native-material {
     transform: translate(0, -50%);
   }
   to {
-    transform: translate(calc(-100% - 376px), -50%);
+    transform: translate(calc(-100% - 100cqw), -50%);
   }
 }
 
@@ -1158,13 +1157,7 @@ body.native-material {
    （role=checkbox / aria-checked / Space / 表单集成都在），只把动效搬过来。
    两处不是原样，理由都是这个应用自己的语言：
    - 颜色：原组件把紫 #4f29f0 写死在 --check 上，这里换成 --primary；
-   - @keyframes move 砍掉：它勾选时改 label 的 padding，整行会在手底下抖一下。
-
-   横杠在**勾选框里**，不在描述前面 —— 原组件是靠 label::before 的 left:-27px
-   落进那 30px 的勾选列，视觉位置就是打勾的位置。两笔各 4px 拼成一道 8px 的杠，
-   未做时它是唯一的记号；点下去先塌回 0（check-01/02 的前半），再各自转出去成 ✓。
-   原组件静态 width 是 0（它的框是白的、看不见），我们要让横杠平时就在，
-   所以静态宽度给到 4px，动画只在 checked 时挂上。 */
+   - @keyframes move 砍掉：它勾选时改 label 的 padding，整行会在手底下抖一下。 */
 .ck-mark {
   position: relative;
   display: grid;
@@ -1184,18 +1177,16 @@ body.native-material {
 
 /* 两笔从同一个交点出发：短笔往右上立起来，长笔往右下撇出去。
    交点放在 39% 而不是正中 —— 长笔比短笔长出 5px，包围盒天然偏右，
-   交点让一让，勾才落在框的正中（实测水平差从 1.6px 收到 0 附近）。
-   交点偏左之后 8px 的杠要居中就得左右不等长（左 2.5 / 右 5.5）—— 它是一段
-   连续横杠，看不出分界；关键帧的 0% 也跟上同一个宽度，否则动画第一帧会跳。 */
+   交点让一让，勾才落在框的正中（实测水平差从 1.6px 收到 0 附近）。 */
 .ck-short {
   right: 61%;
-  width: 2.5px;
+  width: 0;
   transform-origin: right bottom;
 }
 
 .ck-long {
   left: 39%;
-  width: 5.5px;
+  width: 0;
   transform-origin: left bottom;
 }
 
@@ -1211,11 +1202,11 @@ body.native-material {
 }
 
 [role='checkbox'][data-state='checked'] .ck-short {
-  animation: ck-short 400ms ease forwards;
+  animation: ck-short 180ms ease forwards;
 }
 
 [role='checkbox'][data-state='checked'] .ck-long {
-  animation: ck-long 400ms ease forwards;
+  animation: ck-long 180ms ease forwards;
 }
 
 [role='checkbox'][data-state='checked'] .ck-spark {
@@ -1226,16 +1217,12 @@ body.native-material {
    （实测勾高 8.5px，上留 0.5px、下留 7px）。源码靠 keyframes 里的
    top: auto → 8px 把它压下去，这里同理：转出去的那一刻基线落到 70%。 */
 @keyframes ck-long {
-  0% { width: 5.5px; transform: rotate(0); }
-  50% { width: 0; transform: rotate(0); }
-  51% { width: 0; top: 70%; transform: rotate(-45deg); }
+  0% { width: 0; top: 70%; transform: rotate(-45deg); }
   100% { width: 10px; top: 70%; transform: rotate(-45deg); }
 }
 
 @keyframes ck-short {
-  0% { width: 2.5px; transform: rotate(0); }
-  50% { width: 0; transform: rotate(0); }
-  51% { width: 0; top: 70%; transform: rotate(45deg); }
+  0% { width: 0; top: 70%; transform: rotate(45deg); }
   100% { width: 5px; top: 70%; transform: rotate(45deg); }
 }
 

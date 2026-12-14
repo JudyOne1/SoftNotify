@@ -33,16 +33,14 @@ export interface NextReminderBlock {
 }
 
 /** 当前状态是否压住了下一条提醒；压住时不要把原定时间说成还会按时响 */
-export function nextReminderBlock(kind: StatusKind | undefined): NextReminderBlock {
+export function nextReminderBlock(kind: StatusKind | undefined, ignoreQuiet = false): NextReminderBlock {
   switch (kind) {
     case 'paused':
       return { blocked: true, label: '暂停中' }
     case 'quiet':
-      return { blocked: true, label: '安静时段' }
+      return { blocked: !ignoreQuiet, label: '安静时段' }
     case 'focus':
       return { blocked: true, label: '专注中' }
-    case 'break':
-      return { blocked: true, label: '休息中' }
     case 'meeting':
       return { blocked: true, label: '会议免打扰' }
     case 'fullscreen':

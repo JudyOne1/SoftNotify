@@ -266,6 +266,8 @@ export interface AppLimits {
 }
 
 export interface ReminderPayload {
+  preview?: boolean
+  deliveryId?: number
   text: string
   sound: boolean
   volume: number
@@ -393,9 +395,11 @@ export interface TrayPanelSnapshot {
     id: string
     name: string
     at: number
-    kind: 'interval' | 'schedule'
+    kind: 'interval' | 'schedule' | 'todo'
+    ignoreQuiet?: boolean
   } | null
   today: {
+    byItem: Record<string, number>
     checkins: number
     goalItems: number
     goalsCompleted: number

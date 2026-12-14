@@ -2,22 +2,30 @@
   --dm-outline: rgba(8, 10, 14, 0.85);
 }
 
-html.overlay-document,
-html.overlay-document body,
-html.overlay-document #root {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: transparent;
-}
-
 .overlay-root {
   position: relative;
   width: 100%;
   height: 100%;
   user-select: none;
+}
+
+.dm-sample {
+  background: linear-gradient(125deg, #475d7c, #7f93ab 65%, #a7bbca);
+  color: #f9fafb;
+}
+
+:root[data-theme='light'] .dm-sample.dm-follow-theme {
+  color: #111827;
+}
+
+.dm-sample-motion {
+  animation: sample-arrive ease-out both;
+  white-space: nowrap;
+}
+
+@keyframes sample-arrive {
+  from { transform: translateX(80%); }
+  to { transform: translateX(0); }
 }
 
 /* 右下角常驻强提醒栈：普通提醒仍按自己的形态走，这里只收严格模式/追到点。
@@ -30,6 +38,13 @@ html.overlay-document #root {
   width: min(360px, calc(100vw - 40px));
   pointer-events: auto;
   filter: drop-shadow(0 18px 48px var(--stack-shadow));
+}
+
+/* 与右下角普通卡片同列时，强提醒展开也为上方的卡片预留位置。 */
+.corner-bottom-right .strong-stack {
+  position: relative;
+  inset: auto;
+  flex: none;
 }
 
 .strong-stack .strong-actions {
@@ -148,7 +163,9 @@ html.overlay-document #root {
   position: relative;
   left: auto;
   top: auto;
+  flex: none;
   width: min(320px, 62%);
+  translate: none;
   white-space: normal;
   flex-direction: column;
   align-items: stretch;
@@ -160,7 +177,7 @@ html.overlay-document #root {
 
 /* 卡片本体：矩形圆角 + 左侧强调条，与飘行的药丸形态区分开 */
 .dm-card {
-  animation: card-in 260ms var(--ease-grow) both;
+  animation: card-in 200ms var(--ease-grow) both;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -173,7 +190,6 @@ html.overlay-document #root {
   backdrop-filter: blur(14px) saturate(1.4);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
   color: #e6e9f0;
-  text-shadow: none;
   transition: border-color 0.15s var(--ease-signature), box-shadow 0.15s var(--ease-signature);
 }
 .dm-form-card .danmaku-wrap:hover .dm-card,
@@ -244,12 +260,13 @@ html.overlay-document #root {
   background: rgba(18, 22, 30, 0.97);
 }
 
-/* 卡片形态下操作条压在正文那一行上，整条与卡片同宽：两侧不露半截字，正文也不淡出，卡片尺寸同样不变 */
+/* 操作条向屏幕内侧展开，命中区的留白覆盖卡片与按钮之间的间隙。 */
 .dm-form-card .dm-actions {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 9px;
+  right: calc(100% + 4px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: max-content;
   justify-content: center;
   gap: 6px;
   padding: 2px 6px;
@@ -258,6 +275,21 @@ html.overlay-document #root {
   background: rgba(9, 12, 18, 0.94);
   backdrop-filter: blur(6px);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.corner-top-left .dm-actions,
+.corner-bottom-left .dm-actions {
+  right: auto;
+  left: calc(100% + 4px);
+}
+
+@media (max-width: 580px) {
+  .dm-form-card .dm-actions {
+    position: static;
+    transform: none;
+    width: 100%;
+    flex-wrap: wrap;
+  }
 }
 
 .dm-form-card .dm-card-close {
@@ -290,7 +322,7 @@ html.overlay-document #root {
 }
 
 /* 卡片不移动，驻留后淡出；时长即用户设置的悬浮秒数。
-   入场交给 .dm-card 自己的 card-in（固定 260ms）——原来入场也按百分比算，
+   入场交给 .dm-card 自己的 card-in（固定 200ms）——原来入场也按百分比算，
    悬浮时长设成 30 秒时，一张卡要花 2.4 秒才淡进来。 */
 @keyframes card-hold {
   0%,
@@ -318,6 +350,7 @@ html.overlay-document #root {
 .danmaku-wrap {
   position: absolute;
   left: 100%;
+  translate: 0 -50%;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -346,6 +379,10 @@ html.overlay-document #root {
     -2px 0 0 var(--dm-outline), 2px 0 0 var(--dm-outline),
     -2px 2px 0 var(--dm-outline), 0 2px 0 var(--dm-outline), 2px 2px 0 var(--dm-outline),
     0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.danmaku.dm-card {
+  text-shadow: none;
 }
 
 .danmaku-clickable {
@@ -585,9 +622,25 @@ html.overlay-document #root {
 
 /* 降低动效：去掉缩放与位移，只保留淡入淡出 */
 @media (prefers-reduced-motion: reduce) {
+  .dm-sample-motion,
+  .danmaku.dm-card {
+    animation: none;
+  }
+
+  .overlay-root:not(.dm-form-card) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    padding: max(12px, var(--zone-start)) 20px 0;
+  }
+
   .danmaku-wrap {
+    position: relative;
+    top: auto !important;
     left: auto;
-    right: 20px;
+    translate: none;
+    will-change: auto;
     animation-name: danmaku-hold;
     animation-duration: var(--dm-hold, 12s) !important;
     animation-timing-function: ease;
@@ -620,11 +673,11 @@ html.overlay-document #root {
    关闭时胶囊与角落卡片固定深底白字：弹幕飘在任意桌面内容上，深底才保证可读。
    开启后改用主题令牌；裸文字弹幕在亮色下换成深色字 + 浅色描边，
    否则白字压在浅色壁纸上会直接消失。 */
-.dm-follow-theme .danmaku {
+:root[data-theme='light'] .dm-follow-theme .danmaku {
   --dm-outline: rgba(255, 255, 255, 0.92);
 }
 
-.dm-follow-theme .danmaku-nostroke {
+:root[data-theme='light'] .dm-follow-theme .danmaku-nostroke {
   text-shadow: 0 1px 3px rgba(255, 255, 255, 0.7), 0 0 10px rgba(255, 255, 255, 0.5);
 }
 
@@ -658,19 +711,27 @@ html.overlay-document #root {
   background: color-mix(in srgb, var(--popover) 98%, transparent);
 }
 
-.dm-follow-theme .dm-form-card .dm-actions {
+.dm-follow-theme.dm-form-card .dm-actions {
   border-color: var(--border);
   background: color-mix(in srgb, var(--popover) 94%, transparent);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
 }
 
-.dm-follow-theme .dm-form-card .dm-card-close {
+.dm-follow-theme.dm-form-card .dm-btn:not(.dm-done) {
+  color: var(--foreground);
+}
+
+.dm-follow-theme.dm-form-card .dm-done {
+  color: var(--success);
+}
+
+.dm-follow-theme.dm-form-card .dm-card-close {
   border-color: var(--border);
   background: var(--card);
   color: var(--foreground);
 }
 
-.dm-follow-theme .dm-form-card .dm-card-close:hover {
+.dm-follow-theme.dm-form-card .dm-card-close:hover {
   background: var(--accent);
 }
 

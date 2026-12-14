@@ -17,7 +17,7 @@ export interface SettingEntry {
 }
 
 export const SETTING_INDEX: SettingEntry[] = [
-  { label: '大盘', leaf: 'overview', page: true, keywords: '今天 概览 状态 下个提醒' },
+  { label: '今天', leaf: 'overview', page: true, keywords: '大盘 概览 状态 下个提醒' },
   { label: '统计', leaf: 'stats', page: true, keywords: '打卡 活跃 年' },
   { label: '历史', leaf: 'history', page: true, keywords: '记录 日志' },
   { label: '间隔提醒', leaf: 'reminders', page: true, keywords: '周期 每几分钟' },
@@ -68,7 +68,7 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '输出屏幕', leaf: 'danmaku', keywords: '多屏 显示器 副屏' },
   { label: '显示区域', leaf: 'danmaku', keywords: '区域 上半屏 位置' },
   { label: '悬停操作', leaf: 'danmaku', keywords: '悬停 鼠标' },
-  { label: '悬停操作形式', leaf: 'danmaku', keywords: '' },
+  { label: '悬停操作形式', leaf: 'danmaku', keywords: '按钮位置 操作条 胶囊条 原地展开' },
   { label: '逐级升级', leaf: 'danmaku', keywords: '升级 贪睡' },
   { label: '节日祝福', leaf: 'danmaku', keywords: '节日 春节' },
   { label: '明暗主题', leaf: 'app', keywords: '外观 主题 深色 浅色 夜间模式' },
@@ -80,12 +80,13 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '主界面引导', leaf: 'app', keywords: '新手 教程 教学 聚光灯 高亮 带我认识 怎么用' },
   { label: '使用数据', leaf: 'app', keywords: '统计 历史 导出' },
   { label: '配置备份', leaf: 'app', keywords: '导出 导入 备份 恢复 迁移' },
-  { label: '提醒历史', leaf: 'app', keywords: '' },
-  { label: '统计数据', leaf: 'app', keywords: '' },
-  { label: '当前版本', leaf: 'app', keywords: '' },
-  { label: '检查更新', leaf: 'app', keywords: '' },
-  { label: '更新记录', leaf: 'app', keywords: '' },
-  { label: '源码与反馈', leaf: 'app', keywords: '' },
+  { label: '提醒历史', leaf: 'app', keywords: '清空历史 记录' },
+  { label: '统计数据', leaf: 'app', keywords: '重置统计 清空打卡' },
+  { label: '当前版本', leaf: 'app', keywords: '关于 版本号' },
+  { label: '检查更新', leaf: 'app', keywords: '升级 下载 新版本' },
+  { label: '更新记录', leaf: 'app', keywords: '版本日志 更新日志' },
+  { label: '源码与反馈', leaf: 'app', keywords: 'GitHub 反馈问题 仓库' },
+  { label: '允许 Agent 配置提醒', leaf: 'app', keywords: 'MCP 客户端配置 stdio AI 智能体 复制配置 接口 协议' },
   { label: '启用提醒', leaf: 'reminders', inEditor: true, keywords: '开关 停用' },
   { label: '提醒间隔', leaf: 'reminders', inEditor: true, keywords: '间隔 多久' },
   { label: '每日目标', leaf: 'reminders', inEditor: true, keywords: '目标 打卡次数' },
@@ -97,7 +98,7 @@ export const SETTING_INDEX: SettingEntry[] = [
   { label: '每组次数', leaf: 'reminders', inEditor: true, keywords: '节奏卡 提肛 凯格尔 一组 次数' },
   { label: '文案', leaf: 'reminders', inEditor: true, keywords: '节奏卡 提肛 凯格尔 低调 静力练习 直白' },
   { label: '严格模式', leaf: 'reminders', inEditor: true, keywords: '不可忽略 强制' },
-  { label: '常驻不消失', leaf: 'reminders', inEditor: true, keywords: '' },
+  { label: '常驻不消失', leaf: 'reminders', inEditor: true, keywords: '一直显示 反复出现' },
   { label: '系统通知', leaf: 'reminders', inEditor: true, keywords: '系统通知 弹窗 权限' },
   { label: '启用日程', leaf: 'schedules', inEditor: true, keywords: '开关 停用' },
   { label: '触发时间', leaf: 'schedules', inEditor: true, keywords: '时间 几点' },
@@ -121,7 +122,7 @@ export const SETTING_INDEX: SettingEntry[] = [
 
 /** leaf → 所属页面标题，搜索结果里标出「在哪个页面」 */
 export const LEAF_PAGE: Record<string, string> = {
-  overview: '大盘',
+  overview: '今天',
   stats: '统计',
   history: '历史',
   reminders: '间隔提醒',

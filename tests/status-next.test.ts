@@ -5,11 +5,13 @@ describe('nextReminderBlock', () => {
   it('running / empty 不压住下一条提醒', () => {
     expect(nextReminderBlock('running').blocked).toBe(false)
     expect(nextReminderBlock('empty').blocked).toBe(false)
+    expect(nextReminderBlock('break').blocked).toBe(false)
+    expect(nextReminderBlock('quiet', true).blocked).toBe(false)
     expect(nextReminderBlock(undefined).blocked).toBe(false)
   })
 
-  it('暂停、安静、专注、休息、会议、全屏都压住提醒', () => {
-    const kinds = ['paused', 'quiet', 'focus', 'break', 'meeting', 'fullscreen'] as const
+  it('暂停、安静、专注、会议、全屏都压住提醒', () => {
+    const kinds = ['paused', 'quiet', 'focus', 'meeting', 'fullscreen'] as const
     for (const kind of kinds) expect(nextReminderBlock(kind).blocked).toBe(true)
   })
 

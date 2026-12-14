@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -56,6 +56,7 @@ fn spawn_overlay(app: &AppHandle, i: usize, m: &tauri::Monitor) {
             w.on_window_event(move |ev| {
                 if matches!(ev, WindowEvent::Destroyed) {
                     ready().lock().unwrap().remove(&label2);
+                    rects().lock().unwrap().remove(&label2);
                     schedule_recreate(app2.clone(), i);
                 }
             });
@@ -88,18 +89,16 @@ fn convert_to_danmaku_panel(w: &tauri::WebviewWindow) {
         return;
     };
     let panel = handle.as_panel();
-    unsafe {
-        panel.setStyleMask(panel.styleMask() | NSWindowStyleMask::NonactivatingPanel);
-        panel.setBecomesKeyOnlyIfNeeded(true);
-        panel.setHidesOnDeactivate(false);
-        panel.setCollectionBehavior(
-            CollectionBehavior::new()
-                .can_join_all_spaces()
-                .full_screen_auxiliary()
-                .value(),
-        );
-        panel.setLevel(PanelLevel::MainMenu.value() as isize);
-    }
+    panel.setStyleMask(panel.styleMask() | NSWindowStyleMask::NonactivatingPanel);
+    panel.setBecomesKeyOnlyIfNeeded(true);
+    panel.setHidesOnDeactivate(false);
+    panel.setCollectionBehavior(
+        CollectionBehavior::new()
+            .can_join_all_spaces()
+            .full_screen_auxiliary()
+            .value(),
+    );
+    panel.setLevel(PanelLevel::MainMenu.value() as isize);
 }
 
 fn schedule_recreate(app: AppHandle, i: usize) {
@@ -157,6 +156,7 @@ struct UiRect {
 }
 
 /** 各 overlay 窗口的可交互区域（窗口内容坐标），由渲染层上报 */
+static HAS_RECTS: Condvar = Condvar::new();
 static UI_RECTS: OnceLock<Mutex<HashMap<String, Vec<UiRect>>>> = OnceLock::new();
 static READY: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 
@@ -223,6 +223,7 @@ pub fn register_ui_rects_listener(app: &AppHandle) {
             map.remove(&p.label);
         } else {
             map.insert(p.label, p.rects);
+            HAS_RECTS.notify_one();
         }
     });
 }
@@ -271,7 +272,22 @@ pub fn start_hover_polling(app: &AppHandle) {
         let mut last_ignore: HashMap<String, bool> = HashMap::new();
         let mut last_hover: HashMap<String, Option<i64>> = HashMap::new();
         loop {
-            std::thread::sleep(std::time::Duration::from_millis(80));
+            // 空屏时先恢复穿透，再休眠至下一条交互区上报。
+            if rects().lock().unwrap().is_empty() {
+                for (label, ignored) in last_ignore.drain() {
+                    if !ignored {
+                        if let Some(win) = app.get_webview_window(&label) {
+                            let _ = win.set_ignore_cursor_events(true);
+                            let _ = app.emit_to(label.as_str(), "overlay:hover", HoverInfo { id: None, x: 0, y: 0 });
+                        }
+                    }
+                }
+                last_hover.clear();
+                let guard = rects().lock().unwrap();
+                drop(HAS_RECTS.wait_while(guard, |map| map.is_empty()).unwrap());
+            } else {
+                std::thread::sleep(Duration::from_millis(80));
+            }
             #[cfg(target_os = "windows")]
             let cursor = win::cursor();
             #[cfg(target_os = "macos")]
@@ -408,6 +424,9 @@ pub fn broadcast(app: &AppHandle, cfg: &Config, payload: ReminderPayload) -> usi
         // 强提醒只在发声的那块浮层里挂常驻栈，别让多屏各出一份、点掉一份还剩另一份
         if p.strong == Some(true) {
             p.strong_host = Some(i == sound_idx);
+        }
+        if p.strong == Some(true) && i != sound_idx {
+            continue;
         }
         if app.emit_to(label, "notify:reminder", &p).is_ok() {
             delivered += 1;

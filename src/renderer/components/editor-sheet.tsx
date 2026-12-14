@@ -9,6 +9,8 @@ import { SectionCard, SectionField, SectionRow } from '@/components/section'
 import { motionMs } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
+export const EditorSaveError = React.createContext<{ field: string; retry: () => void } | null>(null)
+
 interface Deletion {
   label: string
   confirmText: React.ReactNode
@@ -28,22 +30,20 @@ interface EditorSheetProps {
 }
 
 function EditorSheet({ open, title, description, onClose, deletion, children }: EditorSheetProps): React.JSX.Element | null {
+  const saveError = React.useContext(EditorSaveError)
   const titleId = React.useId()
   const panelRef = React.useRef<HTMLElement>(null)
   const onCloseRef = React.useRef(onClose)
   onCloseRef.current = onClose
   const [closing, setClosing] = React.useState(false)
-  /* 退场动画（.anim-sheet-out）播完才真正卸载，时长读 CSS 的同一个令牌 */
-  const sheetExitMs = (): number => motionMs('--dur-sheet-out', 320)
+  const requestClose = React.useCallback(() => setClosing(true), [])
 
-  /** 先播完退场动画再真正卸载 */
-  const requestClose = React.useCallback(() => {
-    setClosing((already) => {
-      if (already) return already
-      window.setTimeout(() => onCloseRef.current(), sheetExitMs())
-      return true
-    })
-  }, [])
+  React.useEffect(() => {
+    if (!open) setClosing(false)
+    if (!open || !closing) return
+    const timer = window.setTimeout(() => onCloseRef.current(), motionMs('--dur-sheet-out', 160))
+    return () => window.clearTimeout(timer)
+  }, [open, closing])
 
   React.useEffect(() => {
     if (!open) return
@@ -134,7 +134,14 @@ function EditorSheet({ open, title, description, onClose, deletion, children }: 
         </Disclosure>
         <footer className="flex min-h-14 shrink-0 items-center gap-3 border-t border-border px-5 py-2.5">
           {deletion && <DeleteButton label={deletion.label} onClick={() => deletion.onArm(true)} />}
-          <span className="text-xs text-muted-foreground">修改会自动保存</span>
+          {saveError ? (
+            <div role="alert" className="flex items-center gap-2 text-xs text-destructive">
+              {saveError.field}保存失败
+              <Button variant="secondary" size="sm" onClick={saveError.retry}>重试</Button>
+            </div>
+          ) : (
+            <span className="text-xs text-muted-foreground">修改会自动保存</span>
+          )}
           <Button variant="default" size="sm" className="ml-auto" onClick={requestClose}>完成</Button>
         </footer>
       </section>

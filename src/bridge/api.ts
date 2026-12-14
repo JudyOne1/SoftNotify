@@ -27,6 +27,7 @@ function listenEvent<T>(event: string, callback: (payload: T) => void, onReady?:
 }
 
 export const api = {
+  agentSettings: (enabled?: boolean): Promise<{ enabled: boolean; config: object }> => invoke('agent_settings', { enabled }),
   getConfig: (): Promise<Config> => invoke('config_get'),
   setConfig: (patch: Partial<Config>): Promise<Config> => invoke('config_set', { patch }),
   testReminder: (itemId?: string): Promise<{ overlayDelivered: boolean }> => invoke('notify_test', { itemId }),
@@ -59,7 +60,7 @@ export const api = {
     listenEvent<UpdateEvent>('update:status', callback),
   onUiNavigate: (callback: (section: string) => void): (() => void) =>
     listenEvent<string>('ui:navigate', callback),
-  getHistory: (): Promise<Array<{ text: string; name?: string; itemId?: string; at: number; result?: 'overlay' | 'system' | 'overlay+system' | 'direct' }>> => invoke('history_get'),
+  getHistory: (): Promise<Array<{ text: string; name?: string; itemId?: string; at: number; result?: 'overlay' | 'system' | 'overlay+system' | 'direct' | 'failed' | 'focus' | 'paused' | 'meeting' | 'quiet' | 'fullscreen' }>> => invoke('history_get'),
   getUiEnv: (): Promise<{ nativeMaterial: boolean }> => invoke('ui_env'),
   getHeadphoneStatus: (): Promise<HeadphoneStatus> => invoke('headphone_status'),
   startFocus: (minutes: number): Promise<void> => invoke('pomodoro_start', { minutes }),
@@ -74,7 +75,7 @@ export const api = {
   overlayReady: (): void => {
     void emit('overlay:ready', getCurrentWindow().label)
   },
-  checkin: (itemId: string): Promise<void> => invoke('checkin', { itemId }),
+  checkin: (itemId: string, deliveryId?: number): Promise<void> => invoke('checkin', { itemId, deliveryId }),
   /** 勾掉 / 取消勾掉一条待办 */
   todoDone: (id: string, done: boolean): Promise<void> => invoke('todo_done', { id, done }),
   /** 弹幕上点「忽略」也要告诉主进程，否则「追到点」停不下来 */

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Database, Download, GitFork, HelpCircle, History, Info, RefreshCw, Settings2, Trash2 } from 'lucide-react'
+import { Bot, Database, Download, GitFork, HelpCircle, History, Info, RefreshCw, Settings2, Trash2 } from 'lucide-react'
 import type { Config, UpdateEvent, UpdateStatus } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -104,11 +104,13 @@ export default function AppSection({
         </SettingsRow>
       </SettingsGroup>
 
+      <AgentSettings />
+
       <SettingsGroup icon={<HelpCircle />} title="帮助" hint="随时可以回看，不会改动现有条目">
         <SettingsRow label="托盘面板" hint="左键托盘图标打开状态、暂停、补打卡、专注和最近记录；右键是系统菜单">
           <span className="text-note text-muted-foreground">左键打开</span>
         </SettingsRow>
-        <SettingsRow label="新手引导" hint="重新看一遍弹幕、权限和托盘的说明">
+        <SettingsRow label="新手引导" hint="体验提醒偏好、显示样式和提示音">
           <Button variant="secondary" size="sm" onClick={() => void window.notifyAPI.openWelcomeTour()}>
             重新查看
           </Button>
@@ -244,5 +246,59 @@ export default function AppSection({
       </div>
 
     </>
+  )
+}
+
+function AgentSettings(): React.JSX.Element {
+  const [settings, setSettings] = useState<Awaited<ReturnType<typeof window.notifyAPI.agentSettings>> | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [feedback, setFeedback] = useState('')
+  const configText = JSON.stringify(settings?.config, null, 2)
+
+  async function load(enabled?: boolean): Promise<void> {
+    setBusy(true)
+    setFeedback('')
+    try {
+      setSettings(await window.notifyAPI.agentSettings(enabled))
+      setFailed(false)
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  useEffect(() => { void load() }, [])
+
+  return (
+    <SettingsGroup icon={<Bot />} title="Agent 配置" hint="通过本机 MCP 连接 Agent。开启后，它可以读取提醒和日程，创建、修改或停用由 Agent 添加的项目。">
+      <SettingsRow label="允许 Agent 配置提醒" hint="仅在这台设备生效，关闭后立即停止接收新请求。">
+        <SettingsSwitch checked={settings?.enabled ?? false} disabled={!settings || busy} onCheckedChange={(on) => void load(on)} />
+      </SettingsRow>
+      {failed && (
+        <div role="alert" className="flex items-center justify-between py-3 text-ui text-destructive">
+          无法读写连接设置
+          <Button size="sm" variant="secondary" onClick={() => void load()}>重新读取</Button>
+        </div>
+      )}
+      {settings?.enabled && <>
+        <div className="flex items-center justify-between gap-3 py-3">
+          <p className="text-ui">复制到客户端的 MCP 服务器设置中，选择 stdio 方式。</p>
+          <Button size="sm" variant="secondary" onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(configText)
+              setFeedback('已复制')
+            } catch {
+              setFeedback('请在下方手动复制')
+            }
+          }}>复制配置</Button>
+        </div>
+        <div className="py-3">
+          <textarea aria-label="MCP 配置 JSON" readOnly onFocus={(e) => e.target.select()} value={configText}
+            className="h-32 w-full resize-y rounded-lg bg-muted p-3 font-mono text-xs" />
+          <p role="status" className="text-xs text-muted-foreground">{feedback}</p>
+        </div>
+      </>}
+    </SettingsGroup>
   )
 }

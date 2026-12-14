@@ -8,7 +8,7 @@ pub const NAG_INTERVAL_MS: u64 = 2 * 60_000;
 pub const NAG_MAX: u32 = 3;
 
 /// item_id → (代际, 已经追了几次)
-type Pending = (u32, u32);
+type Pending = (u64, u32);
 
 fn reg() -> &'static Mutex<HashMap<String, Pending>> {
     static REG: OnceLock<Mutex<HashMap<String, Pending>>> = OnceLock::new();
@@ -19,7 +19,7 @@ fn reg() -> &'static Mutex<HashMap<String, Pending>> {
  * 到点时该不该再追一次：代际对得上、而且没超上限才算数。
  * 抽成纯函数是为了不真睡两分钟也能测到「点掉就停」和「追满三次就停」。
  */
-fn should_nag(entry: Option<&Pending>, gen: u32) -> Option<u32> {
+fn should_nag(entry: Option<&Pending>, gen: u64) -> Option<u32> {
     match entry {
         Some((g, n)) if *g == gen && *n + 1 <= NAG_MAX => Some(*n + 1),
         _ => None,
@@ -33,7 +33,8 @@ fn should_nag(entry: Option<&Pending>, gen: u32) -> Option<u32> {
 pub fn arm(item_id: &str, fire: impl Fn(String, u32) + Send + 'static) {
     let gen = {
         let mut m = reg().lock().unwrap();
-        let next = m.get(item_id).map(|p| p.0 + 1).unwrap_or(1);
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let next = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         m.insert(item_id.to_string(), (next, 0));
         next
     };
@@ -49,7 +50,9 @@ pub fn arm(item_id: &str, fire: impl Fn(String, u32) + Send + 'static) {
                 }
                 // 被点掉了、或已经追满：这条就到此为止
                 None => {
-                    m.remove(&id);
+                    if m.get(&id).is_some_and(|(g, _)| *g == gen) {
+                        m.remove(&id);
+                    }
                     return;
                 }
             }

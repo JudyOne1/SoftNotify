@@ -2,7 +2,6 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::remind;
-use crate::scheduler::Source;
 use crate::state::AppState;
 
 fn current_config_value(state: &State<AppState>) -> Value {
@@ -16,32 +15,47 @@ pub fn config_get(state: State<AppState>) -> Value {
 }
 
 #[tauri::command]
-pub fn config_set(app: AppHandle, state: State<AppState>, mut patch: Value) -> Value {
+pub fn config_set(app: AppHandle, state: State<AppState>, mut patch: Value) -> Result<Value, String> {
     if patch.get("autostart").and_then(Value::as_bool).is_some() {
         if let Some(values) = patch.as_object_mut() {
             values.insert("autostartConfirmed".into(), Value::Bool(true));
         }
     }
-    state.store.lock().unwrap().apply_patch(patch);
-    drop(state);
-    crate::apply_config_change(&app);
-    let state: State<AppState> = app.state();
-    current_config_value(&state)
+    let autostart = patch.get("autostart").is_some();
+    let refresh = [
+        "reminders", "schedules", "todos", "profiles", "activeProfile", "profileAuto",
+        "missedPolicy", "paused", "pausedUntil", "quietStart", "quietEnd", "quietEnabled",
+        "meetingDetect", "fullscreenDetect", "pomodoroAutoLoop", "todoKeepHistory",
+    ].iter().any(|key| patch.get(*key).is_some());
+    state.store.lock().unwrap().apply_patch(patch)?;
+    if autostart {
+        crate::sync_autostart(&app)?;
+    }
+    if refresh {
+        crate::apply_config_change(&app);
+    } else {
+        let _ = app.emit("config:changed", current_config_value(&state));
+    }
+    Ok(current_config_value(&state))
 }
 
 #[tauri::command]
-pub fn notify_test(app: AppHandle, state: State<AppState>, item_id: Option<String>) -> Value {
+pub fn notify_test(app: AppHandle, state: State<AppState>, item_id: Option<String>) -> Result<Value, String> {
     let id = item_id.unwrap_or_else(|| {
         let cfg = &state.store.lock().unwrap().config;
         cfg.reminders
-            .first()
+            .iter()
+            .find(|r| !r.kegel)
             .map(|r| r.id.clone())
             .or_else(|| cfg.schedules.first().map(|s| s.id.clone()))
             .unwrap_or_default()
     });
     drop(state);
-    let delivered = remind::remind_by_id(&app, &id, true);
-    json!({ "overlayDelivered": delivered > 0 })
+    let delivered = remind::remind(&app, &id, true, 0, false);
+    if delivered == remind::Delivery::Failed {
+        return Err("测试提醒发送失败".into());
+    }
+    Ok(json!({ "overlayDelivered": delivered == remind::Delivery::Overlay }))
 }
 
 /// 无条件发一条系统通知：macOS 第一次调用会触发授权框，也是用户验证权限的唯一办法。
@@ -49,21 +63,18 @@ pub fn notify_test(app: AppHandle, state: State<AppState>, item_id: Option<Strin
 /// 记下这次点击，供设置里的「系统权限」显示「上次验证：……」；不广播 config:changed，
 /// 否则主窗口会把它当成别的窗口改过配置而弹提示。
 #[tauri::command]
-pub fn notify_system_test(app: AppHandle, state: State<AppState>) -> Value {
+pub fn notify_system_test(app: AppHandle, state: State<AppState>) -> Result<Value, String> {
     use tauri_plugin_notification::NotificationExt;
-    let verified_at = chrono::Local::now().timestamp_millis();
-    {
-        let mut store = state.store.lock().unwrap();
-        store.config.notification_verified_at = Some(verified_at);
-        store.save();
-    }
-    let _ = app
+    app
         .notification()
         .builder()
         .title("SoftNotify · 测试系统通知")
         .body("看到这条说明系统通知可用；没看到请检查系统设置里的通知权限")
-        .show();
-    json!({ "verifiedAt": verified_at })
+        .show()
+        .map_err(|error| error.to_string())?;
+    let verified_at = chrono::Local::now().timestamp_millis();
+    state.store.lock().unwrap().apply_patch(json!({ "notificationVerifiedAt": verified_at }))?;
+    Ok(json!({ "verifiedAt": verified_at }))
 }
 
 /// 开机自启的真实状态：enable() 在权限被拒或企业管控下不报错也不生效，只能回读系统。
@@ -98,20 +109,31 @@ pub fn remind_next(state: State<AppState>, item_id: String) -> Option<i64> {
 /// 勾掉 / 取消勾掉一条待办。走配置变更那条统一收尾：调度器会把它摘下来，
 /// 托盘与「下一个」也会一起重算。
 #[tauri::command]
-pub fn todo_done(app: AppHandle, state: State<AppState>, id: String, done: bool) {
+pub fn todo_done(app: AppHandle, state: State<AppState>, id: String, done: bool) -> Result<(), String> {
     {
         let mut store = state.store.lock().unwrap();
-        if let Some(t) = store.config.todos.iter_mut().find(|t| t.id == id) {
+        let mut next = store.config.clone();
+        if let Some(t) = next.todos.iter_mut().find(|t| t.id == id) {
+            if t.done_at.is_some() == done {
+                return Ok(());
+            }
             t.done_at = if done {
                 Some(chrono::Local::now().timestamp_millis())
             } else {
                 None
             };
-            store.save();
+            store.replace(next)?;
+            if done {
+                crate::snooze::reset(&id);
+                let _ = app.emit("notify:handled", &id);
+            }
+        } else {
+            return Err("待办不存在".into());
         }
     }
     drop(state);
     crate::apply_config_change(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -251,8 +273,10 @@ pub fn history_get(state: State<AppState>) -> Value {
 }
 
 #[tauri::command]
-pub fn checkin(app: AppHandle, state: State<AppState>, item_id: String) {
-    state.stats.add_checkin(&item_id);
+pub fn checkin(app: AppHandle, state: State<AppState>, item_id: String, delivery_id: Option<u64>) {
+    if !state.stats.add_checkin(&item_id, delivery_id) {
+        return;
+    }
     state.strong.remove(&item_id);
     crate::snooze::reset(&item_id);
     crate::nag::clear(&item_id);
@@ -291,6 +315,7 @@ pub fn checkin(app: AppHandle, state: State<AppState>, item_id: String) {
 pub fn nag_dismiss(app: AppHandle, state: State<AppState>, item_id: String) {
     state.strong.remove(&item_id);
     drop(state);
+    crate::snooze::reset(&item_id);
     crate::nag::clear(&item_id);
     let _ = app.emit("notify:handled", &item_id);
 }
@@ -303,7 +328,7 @@ pub fn snooze(app: AppHandle, state: State<AppState>, item_id: String) {
     // 贪睡后旧的追到点链必须停，否则「最多 3 次」和 L2 次数都不可预测
     crate::nag::clear(&item_id);
     crate::snooze::snooze_item(&item_id, move |id, level| {
-        crate::remind::remind(&app, Source::Reminder, &id, false, level, false);
+        crate::remind::remind(&app, &id, false, level, false);
     });
 }
 
@@ -331,11 +356,8 @@ pub fn open_main_window(app: AppHandle, section: String) {
 
 /// 欢迎页结束/跳过：先把当前配置落盘（跳过也算看过），稍后关掉欢迎窗，再打开唯一的主设置窗。
 #[tauri::command]
-pub fn finish_welcome(app: AppHandle, state: State<AppState>) {
-    {
-        let store = state.store.lock().unwrap();
-        store.save();
-    }
+pub fn finish_welcome(app: AppHandle, state: State<AppState>) -> Result<(), String> {
+    state.store.lock().unwrap().save()?;
     drop(state);
     // 先让 IPC 响应回到前端，再关窗；关窗与创建下一个 WebView 也要拉开间隔，避免 Windows 空白窗壳
     std::thread::spawn(move || {
@@ -347,6 +369,7 @@ pub fn finish_welcome(app: AppHandle, state: State<AppState>) {
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || crate::settings::open_settings_to(&handle, "today"));
     });
+    Ok(())
 }
 
 #[tauri::command]
@@ -355,8 +378,9 @@ pub fn open_welcome_tour(app: AppHandle) {
 }
 
 #[tauri::command]
-pub fn history_clear(state: State<AppState>) -> Value {
+pub fn history_clear(app: AppHandle, state: State<AppState>) -> Value {
     state.history.clear();
+    let _ = app.emit("tray:refresh", ());
     json!({ "ok": true })
 }
 
@@ -454,12 +478,10 @@ pub fn config_import(app: AppHandle, state: State<AppState>) -> Value {
         Picked::Invalid => return json!({ "canceled": false, "ok": false, "reason": "invalid" }),
         Picked::Value(v) => v,
     };
-    let config_value = value.get("config").cloned().unwrap_or(value);
-    let imported: crate::config::Config = match serde_json::from_value(config_value) {
-        Ok(c) => c,
-        Err(_) => return json!({ "canceled": false, "ok": false, "reason": "invalid" }),
-    };
-    state.store.lock().unwrap().replace(imported);
+    if let Err(reason) = state.store.lock().unwrap().import_backup(value) {
+        return json!({ "canceled": false, "ok": false, "reason": reason });
+    }
+    let _ = crate::sync_autostart(&app);
     drop(state);
     crate::apply_config_change(&app);
     json!({ "canceled": false, "ok": true })
@@ -522,69 +544,53 @@ pub fn pomodoro_state(state: State<AppState>) -> Value {
 
 /// 应用模式 = 只切换「当前哪个模式参与」，不再改写每条提醒自己的开关
 #[tauri::command]
-pub fn profile_apply(app: AppHandle, state: State<AppState>, id: String) -> Value {
-    let exists = state
-        .store
-        .lock()
-        .unwrap()
-        .config
-        .profiles
-        .iter()
-        .any(|p| p.id == id);
-    if exists {
-        state.store.lock().unwrap().apply_patch(json!({ "activeProfile": id }));
+pub fn profile_apply(app: AppHandle, state: State<AppState>, id: String) -> Result<Value, String> {
+    {
+        let mut store = state.store.lock().unwrap();
+        if !store.config.profiles.iter().any(|p| p.id == id) {
+            return Err("模式不存在".into());
+        }
+        store.apply_patch(json!({ "activeProfile": id }))?;
     }
     drop(state);
     crate::apply_config_change(&app);
     let state: State<AppState> = app.state();
-    current_config_value(&state)
+    Ok(current_config_value(&state))
 }
 
 /** 不限制模式：只解除模式绑定，保留每条提醒各自的开关 */
 #[tauri::command]
-pub fn profile_clear(app: AppHandle, state: State<AppState>) -> Value {
-    state.store.lock().unwrap().apply_patch(json!({ "activeProfile": null }));
+pub fn profile_clear(app: AppHandle, state: State<AppState>) -> Result<Value, String> {
+    state.store.lock().unwrap().apply_patch(json!({ "activeProfile": null }))?;
     drop(state);
     crate::apply_config_change(&app);
     let state: State<AppState> = app.state();
-    current_config_value(&state)
+    Ok(current_config_value(&state))
 }
 
 /** 全部启用：所有提醒与日程置为启用，同时解除模式绑定 */
 #[tauri::command]
-pub fn profile_enable_all(app: AppHandle, state: State<AppState>) -> Value {
-    let cfg = state.store.lock().unwrap().config.clone();
-    let reminders: Vec<Value> = cfg
-        .reminders
-        .iter()
-        .map(|r| {
-            let mut v = serde_json::to_value(r).unwrap();
-            v["enabled"] = json!(true);
-            v
-        })
-        .collect();
-    let schedules: Vec<Value> = cfg
-        .schedules
-        .iter()
-        .map(|s| {
-            let mut v = serde_json::to_value(s).unwrap();
-            v["enabled"] = json!(true);
-            v
-        })
-        .collect();
-    state
-        .store
-        .lock()
-        .unwrap()
-        .apply_patch(json!({ "reminders": reminders, "schedules": schedules, "activeProfile": null }));
+pub fn profile_enable_all(app: AppHandle, state: State<AppState>) -> Result<Value, String> {
+    {
+        let mut store = state.store.lock().unwrap();
+        let mut next = store.config.clone();
+        for reminder in &mut next.reminders {
+            reminder.enabled = true;
+        }
+        for schedule in &mut next.schedules {
+            schedule.enabled = true;
+        }
+        next.active_profile = None;
+        store.replace(next)?;
+    }
     drop(state);
     crate::apply_config_change(&app);
     let state: State<AppState> = app.state();
-    current_config_value(&state)
+    Ok(current_config_value(&state))
 }
 
 #[tauri::command]
-pub fn profile_save(app: AppHandle, state: State<AppState>, name: String) -> Value {
+pub fn profile_save(app: AppHandle, state: State<AppState>, name: String) -> Result<Value, String> {
     {
         let mut store = state.store.lock().unwrap();
         let cfg = &store.config;
@@ -609,18 +615,18 @@ pub fn profile_save(app: AppHandle, state: State<AppState>, name: String) -> Val
             })))
             .collect();
         let patch = json!({ "profiles": profiles, "activeProfile": id });
-        store.apply_patch(patch);
+        store.apply_patch(patch)?;
     }
     drop(state);
     crate::apply_config_change(&app);
     let state: State<AppState> = app.state();
-    current_config_value(&state)
+    Ok(current_config_value(&state))
 }
 
 #[tauri::command]
-pub fn profile_update_items(app: AppHandle, state: State<AppState>, id: String, item_ids: Vec<String>) -> Value {
+pub fn profile_update_items(app: AppHandle, state: State<AppState>, id: String, item_ids: Vec<String>) -> Result<Value, String> {
     {
-        let store = state.store.lock().unwrap();
+        let mut store = state.store.lock().unwrap();
         let profiles: Vec<Value> = store
             .config
             .profiles
@@ -633,26 +639,23 @@ pub fn profile_update_items(app: AppHandle, state: State<AppState>, id: String, 
                 v
             })
             .collect();
-        drop(store);
-        state.store.lock().unwrap().apply_patch(json!({ "profiles": profiles }));
+        store.apply_patch(json!({ "profiles": profiles }))?;
     }
     drop(state);
     crate::apply_config_change(&app);
     let state: State<AppState> = app.state();
-    current_config_value(&state)
+    Ok(current_config_value(&state))
 }
 
 #[tauri::command]
-pub fn profile_rename(app: AppHandle, state: State<AppState>, id: String, name: String) -> Value {
+pub fn profile_rename(app: AppHandle, state: State<AppState>, id: String, name: String) -> Result<Value, String> {
     let clean: String = name.trim().chars().take(20).collect();
     if clean.is_empty() {
-        return current_config_value(&state);
+        return Ok(current_config_value(&state));
     }
     {
-        let profiles: Vec<Value> = state
-            .store
-            .lock()
-            .unwrap()
+        let mut store = state.store.lock().unwrap();
+        let profiles: Vec<Value> = store
             .config
             .profiles
             .iter()
@@ -664,12 +667,12 @@ pub fn profile_rename(app: AppHandle, state: State<AppState>, id: String, name: 
                 v
             })
             .collect();
-        state.store.lock().unwrap().apply_patch(json!({ "profiles": profiles }));
+        store.apply_patch(json!({ "profiles": profiles }))?;
     }
     drop(state);
     crate::apply_config_change(&app);
     let state: State<AppState> = app.state();
-    current_config_value(&state)
+    Ok(current_config_value(&state))
 }
 
 #[cfg(test)]

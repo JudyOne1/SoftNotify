@@ -11,6 +11,7 @@ interface Props {
   disabled?: boolean
   /** 拖动结束才落盘与提示，避免逐帧写配置 */
   onCommit: (value: number) => void
+  onDraft?: (value: number | null) => void
   /** 传入时在滑块右侧显示数值，保证同一页的读数反馈一致 */
   format?: (value: number) => string
   /** 轨道左侧的语义图标（音量类控件用） */
@@ -26,6 +27,7 @@ export function DebouncedSlider({
   step,
   disabled,
   onCommit,
+  onDraft,
   format,
   icon,
   className,
@@ -46,9 +48,13 @@ export function DebouncedSlider({
           max={max}
           step={step}
           disabled={disabled}
-          onValueChange={([next]) => setDraft(next)}
+          onValueChange={([next]) => {
+            setDraft(next)
+            onDraft?.(next)
+          }}
           onValueCommit={([next]) => {
             setDraft(null)
+            onDraft?.(null)
             onCommit(next)
           }}
         />

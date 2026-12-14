@@ -3522,7 +3522,7 @@ dependencies = [
 
 [[package]]
 name = "softnotify"
-version = "0.8.2"
+version = "0.8.3"
 dependencies = [
  "chrono",
  "core-foundation",
@@ -3540,6 +3540,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
+ "tempfile",
  "ureq",
  "windows",
 ]

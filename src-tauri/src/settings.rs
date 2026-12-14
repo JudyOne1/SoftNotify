@@ -57,7 +57,7 @@ fn remember_settings_size(app: &AppHandle, win: &tauri::WebviewWindow) {
             let state = app.state::<AppState>();
             let mut store = state.store.lock().unwrap();
             store.config.settings_window = Some(crate::config::SettingsWindow { width, height });
-            store.save();
+            store.save_runtime_state();
         }
     });
 }
@@ -101,13 +101,12 @@ pub fn open_settings_to(app: &AppHandle, section: &str) {
     );
 }
 
-/// 欢迎窗 580×720：第三页（预设 + 语音 + 托盘）在 640 高度下要滚动 73px，
-/// 最小高度跟着抬到 720，用户把窗口缩回去也仍然放得下。
+/// 欢迎窗内容可滚动，较小屏幕也能看到固定在底部的操作按钮。
 pub fn open_welcome(app: &AppHandle) {
-    open_hash_window(app, "welcome", "/welcome", 580.0, 720.0, 580.0, 720.0);
+    open_hash_window(app, "welcome", "/welcome", 580.0, 720.0, 580.0, 600.0);
 }
 
 /// 从设置里重看引导：独立窗口、只读，不写配置，也不覆盖现有条目
 pub fn open_welcome_tour(app: &AppHandle) {
-    open_hash_window(app, "welcome-tour", "/welcome?tour=1", 580.0, 720.0, 580.0, 720.0);
+    open_hash_window(app, "welcome-tour", "/welcome?tour=1", 580.0, 720.0, 580.0, 600.0);
 }

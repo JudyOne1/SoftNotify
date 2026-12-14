@@ -14,7 +14,7 @@ pub struct HistoryEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item_id: Option<String>,
     pub at: i64,
-    /// 处理结果：overlay / system / overlay+system / direct。
+    /// 投递渠道、静默原因（暂停、专注、会议、全屏或安静时段）或 failed。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub result: Option<String>,
 }

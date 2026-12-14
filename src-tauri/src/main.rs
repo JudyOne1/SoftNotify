@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod agent;
 mod audio;
 mod commands;
 mod config;
@@ -32,55 +33,44 @@ use state::AppState;
 /// 因为定时切换是软件自己按表做的，广播出去会让主窗口以为别的窗口改过设置。
 pub fn resync_reminders(app: &tauri::AppHandle) {
     let state: State<AppState> = app.state();
-    let (cfg, reminders, schedules, todos) = {
-        let st = state.store.lock().unwrap();
-        (
-            st.config.clone(),
-            st.config.reminders.clone(),
-            st.config.schedules.clone(),
-            st.config.todos.clone(),
-        )
-    };
+    let cfg = state.store.lock().unwrap().config.clone();
     let now = chrono::Local::now();
     if let Some(s) = state.scheduler.lock().unwrap().as_ref() {
         // 调度器只看 enabled，所以模式在这里以「不参与就不交给它」的方式生效
-        let reminders: Vec<_> = reminders
-            .into_iter()
+        let reminders = cfg.reminders.iter()
             .filter(|r| cfg.item_in_effect(&format!("r:{}", r.id), r.enabled, now))
-            .collect();
-        let schedules: Vec<_> = schedules
-            .into_iter()
+            .cloned().collect();
+        let schedules = cfg.schedules.iter()
             .filter(|s| cfg.item_in_effect(&format!("s:{}", s.id), s.enabled, now))
-            .collect();
-        s.sync(scheduler::SyncData { reminders, schedules, todos });
-        s.set_missed_policy(&cfg.missed_policy);
-    }
-    drop(state);
-    tray::refresh_tray(app);
+            .cloned().collect();
+        s.sync(scheduler::SyncData {
+            reminders,
+            schedules,
+            todos: cfg.todos,
+            missed_policy: cfg.missed_policy,
+        });
+    };
 }
 
 /// 配置变更后的统一收尾：同步调度器 + 广播前端 + 刷新托盘
 pub fn apply_config_change(app: &tauri::AppHandle) {
     let state: State<AppState> = app.state();
-    let mut cfg = {
-        let st = state.store.lock().unwrap();
-        st.config.clone()
-    };
-    drop(state);
-    resync_reminders(app);
-    let state: State<AppState> = app.state();
+    let cfg = state.store.lock().unwrap().config.clone();
     state.pomodoro.set_auto_loop(cfg.pomodoro_auto_loop);
-    let actual_autostart = apply_autostart(app, cfg.autostart);
-    if actual_autostart != cfg.autostart {
-        // 系统没接受就别把「已开启」广播出去，否则界面和现实长期不一致
-        cfg.autostart = actual_autostart;
-        let mut st = state.store.lock().unwrap();
-        st.config.autostart = actual_autostart;
-        st.save();
-    }
-    drop(state);
+    resync_reminders(app);
     let _ = app.emit("config:changed", cfg);
-    tray::refresh_tray(app);
+}
+
+// 只在启动、导入、用户切换自启时访问系统登录项。
+pub fn sync_autostart(app: &tauri::AppHandle) -> Result<(), String> {
+    let state: State<AppState> = app.state();
+    let requested = state.store.lock().unwrap().config.autostart;
+    let actual = apply_autostart(app, requested);
+    if actual != requested {
+        let mut store = state.store.lock().unwrap();
+        store.apply_patch(serde_json::json!({ "autostart": actual }))?;
+    }
+    Ok(())
 }
 
 /// 定时切换模式的表：跨过边界时重新问一次调度器要这份清单，不写配置
@@ -135,7 +125,7 @@ fn start_temporary_pause_watcher(app: tauri::AppHandle) {
                 .is_some_and(|until| until <= chrono::Local::now().timestamp_millis());
             if expired {
                 store.config.paused_until = None;
-                store.save();
+                store.save_runtime_state();
             }
             expired
         };
@@ -170,7 +160,7 @@ fn expire_once_schedules(app: &tauri::AppHandle) {
             }
         }
         if changed {
-            store.save();
+            store.save_runtime_state();
         }
         changed
     };
@@ -181,20 +171,32 @@ fn expire_once_schedules(app: &tauri::AppHandle) {
 }
 
 fn main() {
+    let mut args = std::env::args_os().skip(1);
+    if args.next().as_deref() == Some(std::ffi::OsStr::new("--mcp")) {
+        if let Some(dir) = args.next() {
+            agent::serve(dir.into());
+        } else {
+            eprintln!("请使用「应用与数据」提供的 MCP 启动参数");
+        }
+        return;
+    }
     let builder = tauri::Builder::default();
     // 弹幕窗口要转成 NSPanel 才能浮在别 App 的原生全屏 Space 上，面板登记表由这个 plugin 持有
     #[cfg(target_os = "macos")]
     let builder = builder.plugin(tauri_nspanel::init());
     builder
         // 第二个进程只聚焦已有设置窗，避免两套托盘/overlay 同时跑
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            crate::settings::open_settings(app);
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            if !agent::handle_call(app, &argv) {
+                crate::settings::open_settings(app);
+            }
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .invoke_handler(tauri::generate_handler![
+            agent::agent_settings,
             commands::config_get,
             commands::config_set,
             commands::notify_test,
@@ -311,36 +313,33 @@ fn main() {
                 handle.clone(),
                 state.next_mirror.clone(),
                 move |source, id| {
-                    remind::remind_by_id(&fire_app, id, false);
-                    // 待办响过一次就记账：重启时不该对着过期的事再响一遍
+                    crate::snooze::reset(id);
+                    let delivery = remind::remind(&fire_app, id, false, 0, false);
                     if source == Source::Todo {
                         let st: State<AppState> = fire_app.state();
-                        {
+                        if matches!(delivery, remind::Delivery::Overlay | remind::Delivery::System) {
                             let mut store = st.store.lock().unwrap();
                             if let Some(t) = store.config.todos.iter_mut().find(|t| t.id == id) {
                                 t.notified = true;
+                                store.save_runtime_state();
                             }
-                            store.save();
+                            drop(store);
+                            crate::apply_config_change(&fire_app);
+                        } else {
+                            // 提前提醒被静默时重排，不广播配置改动。
+                            crate::resync_reminders(&fire_app);
                         }
-                        drop(st);
-                        crate::apply_config_change(&fire_app);
                     }
                     // 一次性日程触发后自动停用
                     if source == Source::Schedule {
                         let st: State<AppState> = fire_app.state();
-                        let should_disable = {
-                            let store = st.store.lock().unwrap();
-                            store.config.schedules.iter().any(|s| s.id == id && s.date.is_some() && s.enabled)
-                        };
-                        if should_disable {
-                            {
-                                let mut store = st.store.lock().unwrap();
-                                if let Some(s) = store.config.schedules.iter_mut().find(|s| s.id == id) {
-                                    s.enabled = false;
-                                }
-                                store.save();
-                            }
-                            drop(st);
+                        let mut store = st.store.lock().unwrap();
+                        if let Some(schedule) = store.config.schedules.iter_mut()
+                            .find(|s| s.id == id && s.date.is_some() && s.enabled)
+                        {
+                            schedule.enabled = false;
+                            store.save_runtime_state();
+                            drop(store);
                             crate::apply_config_change(&fire_app);
                         }
                     }
@@ -360,7 +359,11 @@ fn main() {
             start_temporary_pause_watcher(handle.clone());
             start_profile_auto_watcher(handle.clone());
 
+            let _ = sync_autostart(&handle);
             apply_config_change(&handle);
+
+            // Agent 也可以在桌面端未运行时唤起应用，等调度器就绪后再提交。
+            agent::handle_call(&handle, &std::env::args().collect::<Vec<_>>());
 
             if corrupted {
                 let msg_app = handle.clone();

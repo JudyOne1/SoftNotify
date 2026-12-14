@@ -20,27 +20,16 @@ pub struct SyncData {
     pub reminders: Vec<ReminderItem>,
     pub schedules: Vec<ScheduleItem>,
     pub todos: Vec<TodoItem>,
-}
-
-pub enum Cmd {
-    Sync(SyncData),
-    ResetItem(String),
-    SetMissedPolicy(String),
+    pub missed_policy: String,
 }
 
 pub struct SchedulerHandle {
-    tx: Sender<Cmd>,
+    tx: Sender<SyncData>,
 }
 
 impl SchedulerHandle {
     pub fn sync(&self, data: SyncData) {
-        let _ = self.tx.send(Cmd::Sync(data));
-    }
-    pub fn reset_item(&self, item_id: &str) {
-        let _ = self.tx.send(Cmd::ResetItem(item_id.to_string()));
-    }
-    pub fn set_missed_policy(&self, policy: &str) {
-        let _ = self.tx.send(Cmd::SetMissedPolicy(policy.to_string()));
+        let _ = self.tx.send(data);
     }
 }
 
@@ -55,7 +44,7 @@ pub fn spawn(
     mirror: Arc<Mutex<HashMap<String, i64>>>,
     on_fire: impl Fn(Source, &str) + Send + 'static,
 ) -> SchedulerHandle {
-    let (tx, rx) = channel::<Cmd>();
+    let (tx, rx) = channel::<SyncData>();
     std::thread::spawn(move || run_loop(app, rx, mirror, on_fire));
     SchedulerHandle { tx }
 }
@@ -93,6 +82,7 @@ impl State {
     }
 
     fn sync(&mut self, data: SyncData) {
+        self.missed_policy = data.missed_policy;
         let mut desired: HashMap<String, String> = HashMap::new();
         for r in &data.reminders {
             if r.enabled {
@@ -140,7 +130,8 @@ impl State {
 
         self.next_at
             .retain(|k, _| desired.get(k) == self.sigs.get(k));
-        self.sigs = desired.clone();
+        self.sigs = desired;
+        self.intervals_ms.retain(|key, _| self.next_at.contains_key(key));
         self.schedule_items.clear();
         self.anchors.clear();
 
@@ -193,8 +184,9 @@ impl State {
             if self.next_at.contains_key(&key) {
                 continue;
             }
-            let at = t.due_at - t.lead_minutes as i64 * 60_000;
-            // 已经过去的待办不再补响：那是界面该标「已过期」，不是该吵一次
+            // 提前时间已过、事情还没开始时，保留到点提醒的机会。
+            let early = t.due_at - t.lead_minutes as i64 * 60_000;
+            let at = if early > now { early } else { t.due_at };
             if at > now {
                 self.next_at.insert(key, at);
             }
@@ -220,7 +212,7 @@ impl State {
             let anchor = self.anchors.get(key).copied().unwrap_or(0);
             let prev_planned = self.next_at.get(key).copied().unwrap_or(fired_at);
             let next = if anchor > 0 {
-                compute_anchored_next(anchor, ms, prev_planned.min(fired_at))
+                compute_anchored_next(anchor, ms, fired_at)
             } else {
                 self.next_interval_at(ms, 0, fired_at)
             };
@@ -249,85 +241,84 @@ impl State {
             None
         }
     }
-
-    fn reset_item(&mut self, item_id: &str) {
-        let key = format!("r:{item_id}");
-        if let (Some(ms), true) = (
-            self.intervals_ms.get(&key).copied(),
-            self.next_at.contains_key(&key),
-        ) {
-            let anchor = self.anchors.get(&key).copied().unwrap_or(0);
-            self.next_at
-                .insert(key, self.next_interval_at(ms, anchor, now_ms()));
-        }
-    }
 }
 
 fn run_loop(
-    _app: AppHandle,
-    rx: Receiver<Cmd>,
+    app: AppHandle,
+    rx: Receiver<SyncData>,
     mirror: Arc<Mutex<HashMap<String, i64>>>,
     on_fire: impl Fn(Source, &str) + Send,
 ) {
     let mut st = State::new();
-    let apply_cmd = |st: &mut State, cmd: Cmd| match cmd {
-        Cmd::Sync(data) => st.sync(data),
-        Cmd::ResetItem(id) => st.reset_item(&id),
-        Cmd::SetMissedPolicy(p) => st.missed_policy = p,
-    };
-    let push_mirror = |st: &State| {
-        *mirror.lock().unwrap() = st.next_at.clone();
-    };
-    // skip 策略：休眠等导致迟到超过 90s 的触发丢弃（仍照常重排）
-    let should_fire = |st: &State, overdue: i64| !(st.missed_policy == "skip" && overdue > 90_000);
     loop {
-        let mut changed = false;
-        while let Ok(cmd) = rx.try_recv() {
-            apply_cmd(&mut st, cmd);
-            changed = true;
-        }
-        if changed {
-            push_mirror(&st);
-        }
-        let now = now_ms();
-        match st.earliest() {
-            None => match rx.recv() {
-                Ok(cmd) => {
-                    apply_cmd(&mut st, cmd);
-                    push_mirror(&st);
-                }
-                Err(_) => break,
-            },
-            Some(at) if at <= now => {
-                if let Some(key) = st.earliest_key() {
-                    if let Some((source, id, overdue)) = st.fire(&key) {
-                        push_mirror(&st);
-                        if should_fire(&st, overdue) {
-                            on_fire(source, &id);
-                        }
-                    }
-                }
-            }
+        let update = match st.earliest() {
             Some(at) => {
-                let wait = Duration::from_millis((at - now) as u64);
+                // 周期性复核系统时钟，避免休眠或校时后仍按旧的相对时间等待。
+                let wait = Duration::from_millis((at - now_ms()).clamp(0, 60_000) as u64);
                 match rx.recv_timeout(wait) {
-                    Ok(cmd) => {
-                        apply_cmd(&mut st, cmd);
-                        push_mirror(&st);
-                    }
-                    Err(RecvTimeoutError::Timeout) => {
-                        if let Some(key) = st.earliest_key() {
-                            if let Some((source, id, overdue)) = st.fire(&key) {
-                                push_mirror(&st);
-                                if should_fire(&st, overdue) {
-                                    on_fire(source, &id);
-                                }
-                            }
-                        }
-                    }
+                    Ok(data) => Some(data),
+                    Err(RecvTimeoutError::Timeout) => None,
                     Err(RecvTimeoutError::Disconnected) => break,
                 }
             }
+            None => match rx.recv() {
+                Ok(data) => Some(data),
+                Err(_) => break,
+            },
+        };
+        if let Some(data) = update {
+            // 每条消息都是完整快照。先更新镜像，再通知窗口读取「下一个」。
+            st.sync(rx.try_iter().last().unwrap_or(data));
+            mirror.lock().unwrap().clone_from(&st.next_at);
+            crate::tray::refresh_tray(&app);
+            continue;
         }
+        let Some(key) = st.earliest_key() else { continue };
+        if st.next_at[&key] > now_ms() {
+            continue;
+        }
+        if let Some((source, id, overdue)) = st.fire(&key) {
+            mirror.lock().unwrap().clone_from(&st.next_at);
+            if st.missed_policy != "skip" || overdue <= 90_000 {
+                on_fire(source, &id);
+            } else if source == Source::Todo {
+                // 被跳过的是提前提醒时，仍可在事情开始时提醒。
+                crate::resync_reminders(&app);
+            } else {
+                crate::tray::refresh_tray(&app);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn anchored_replay_skips_to_next_future_slot() {
+        let mut st = State::new();
+        let anchor = now_ms() - 30 * 60_000;
+        st.anchors.insert("r:test".into(), anchor);
+        st.intervals_ms.insert("r:test".into(), 60_000);
+        st.next_at.insert("r:test".into(), anchor + 60_000);
+        st.fire("r:test").unwrap();
+        assert_eq!(st.earliest(), Some(anchor + 31 * 60_000));
+    }
+
+    #[test]
+    fn missed_advance_notice_falls_back_to_due_time() {
+        let due = now_ms() + 600_000;
+        let todo = serde_json::from_value(serde_json::json!({
+            "id":"t1", "dueAt":due, "leadMinutes":15
+        })).unwrap();
+        let mut st = State::new();
+        st.sync(SyncData {
+            reminders: vec![],
+            schedules: vec![],
+            todos: vec![todo],
+            missed_policy: "fire".into(),
+        });
+        assert_eq!(st.earliest(), Some(due));
     }
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { FilterX, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ErrorBlock } from '@/components/error-block'
@@ -8,16 +8,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DateRangePicker } from '@/components/date-picker'
 import type { DateRange } from '@/components/calendar'
 import { formatListTime } from '@/lib/format'
+import { useReviewData } from './useReviewData'
 
-interface Entry {
-  text: string
-  name?: string
-  itemId?: string
-  at: number
-  result?: 'overlay' | 'system' | 'overlay+system' | 'direct'
-}
-
-type ResultFilter = 'all' | 'overlay' | 'system' | 'direct'
+type Entry = Awaited<ReturnType<typeof window.notifyAPI.getHistory>>[number]
+type ResultFilter = 'all' | 'overlay' | 'system' | 'direct' | 'silent' | 'failed'
+const SILENT = new Set(['focus', 'paused', 'meeting', 'quiet', 'fullscreen'])
 
 const EMPTY_RANGE: DateRange = { from: null, to: null }
 
@@ -26,24 +21,22 @@ export default function HistorySection({ onOpenSource }: {
   /** 点记录回到产生它的提醒/日程/待办；来源已删除时由调用方提示 */
   onOpenSource?: (itemId: string) => void
 } = {}): React.JSX.Element {
-  const [items, setItems] = useState<Entry[] | null>(null)
-  const [failed, setFailed] = useState(false)
+  const { data: items, failed, refresh } = useReviewData(window.notifyAPI.getHistory)
   const [query, setQuery] = useState('')
   const [range, setRange] = useState<DateRange>(EMPTY_RANGE)
   const [resultFilter, setResultFilter] = useState<ResultFilter>('all')
 
-  const load = useCallback((): void => {
-    setFailed(false)
-    setItems(null)
-    void window.notifyAPI.getHistory().then(
-      (next) => setItems(next),
-      () => setFailed(true)
-    )
-  }, [])
-
   useEffect(() => {
-    load()
-  }, [load])
+    const refreshVisible = (): void => {
+      if (!document.hidden) refresh()
+    }
+    const off = window.notifyAPI.onTrayRefresh(refreshVisible)
+    document.addEventListener('visibilitychange', refreshVisible)
+    return () => {
+      off()
+      document.removeEventListener('visibilitychange', refreshVisible)
+    }
+  }, [refresh])
 
   const filtered = useMemo(() => {
     if (!items) return null
@@ -60,6 +53,7 @@ export default function HistorySection({ onOpenSource }: {
       if (
         resultFilter !== 'all'
         && item.result !== resultFilter
+        && !(resultFilter === 'silent' && item.result && SILENT.has(item.result))
         && !((resultFilter === 'overlay' || resultFilter === 'system') && item.result === 'overlay+system')
       ) return false
       if (!normalizedQuery) return true
@@ -70,7 +64,13 @@ export default function HistorySection({ onOpenSource }: {
   function resultLabel(result?: Entry['result']): string {
     switch (result) {
       case 'overlay': return '弹幕已显示'
-      case 'system': return '系统通知'
+      case 'system': return '已请求系统通知'
+      case 'failed': return '发送失败'
+      case 'focus': return '专注中 · 静默'
+      case 'paused': return '已暂停'
+      case 'meeting': return '会议中 · 静默'
+      case 'quiet': return '安静时段'
+      case 'fullscreen': return '全屏中 · 静默'
       case 'overlay+system': return '弹幕 + 系统通知'
       case 'direct': return '直接提醒'
       default: return '已记录'
@@ -80,7 +80,7 @@ export default function HistorySection({ onOpenSource }: {
   return (
     <div className="flex flex-col gap-2">
       <Disclosure open={failed}>
-        <ErrorBlock text="提醒记录读取失败，重试即可恢复" onRetry={load} />
+        <ErrorBlock text={items ? '刷新失败，正在显示上次读取的提醒记录' : '提醒记录读取失败'} onRetry={refresh} />
       </Disclosure>
       {!failed && items === null && (
         <div className="rounded-lg p-4 text-center text-sm text-muted-foreground shadow-[var(--neu-inset-sm)]">加载中…</div>
@@ -109,6 +109,8 @@ export default function HistorySection({ onOpenSource }: {
                 <SelectItem value="all">全部结果</SelectItem>
                 <SelectItem value="overlay">弹幕已显示</SelectItem>
                 <SelectItem value="system">系统通知</SelectItem>
+                <SelectItem value="silent">已静默</SelectItem>
+                <SelectItem value="failed">发送失败</SelectItem>
                 <SelectItem value="direct">直接提醒</SelectItem>
               </SelectContent>
             </Select>

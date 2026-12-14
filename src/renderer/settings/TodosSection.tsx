@@ -20,7 +20,7 @@ import { useArrivedIds } from '@/lib/arrived'
 import { motionMs } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { newId } from './util'
-import { nextTodo } from '@shared/todo-core'
+import { nextTodo, todoReminderAt } from '@shared/todo-core'
 import SummaryStrip from '@/components/summary-strip'
 
 const DAY_MS = 86_400_000
@@ -96,7 +96,7 @@ interface Props {
   /** 后端上限；到顶时禁用新增，避免新行被静默截掉 */
   limit: number
   keepHistory: boolean
-  onChange: (next: TodoItem[]) => void
+  onChange: (next: TodoItem[]) => Promise<void>
   onKeepHistoryChange: (next: boolean) => void
 }
 
@@ -192,8 +192,19 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
   }, [completed.length])
   const selected = todos.find((todo) => todo.id === selectedId)
 
+  // 后端整表保存。失焦、切换优先级和关闭可能连续发生，后一次编辑要接着尚未落盘的列表改。
+  const pending = useRef<TodoItem[] | null>(null)
+  const writes = useRef(Promise.resolve())
+  function save(next: TodoItem[]): void {
+    pending.current = next
+    writes.current = writes.current.then(() => onChange(next)).finally(() => {
+      if (pending.current === next) pending.current = null
+    })
+  }
+
   function update(id: string, patch: Partial<TodoItem>): void {
-    onChange(todos.map((todo) => (todo.id === id ? { ...todo, ...patch } : todo)))
+    const current = pending.current ?? todos
+    save(current.map((todo) => (todo.id === id ? { ...todo, ...patch } : todo)))
   }
 
   function findRow(id: string): HTMLElement | null {
@@ -309,12 +320,21 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
     dueAt: todo.dueAt,
     leadMinutes: todo.leadMinutes,
     priority: todo.priority,
+    voiceClip: todo.voiceClip,
     doneAt: todo.doneAt
   })
 
-  function closeEditor(): void {
-    if (selected && draft?.id === selected.id && draft.signature === draftSignature(selected)) {
-      onChange(todos.filter((todo) => todo.id !== selected.id))
+  function closeEditor(name: string): void {
+    const current = pending.current ?? todos
+    const latest = current.find((todo) => todo.id === selectedId)
+    if (latest) {
+      // Esc 不一定触发失焦，判断空草稿时必须包含输入框里的最后一次修改。
+      const finalItem = { ...latest, name }
+      if (draft?.id === latest.id && draft.signature === draftSignature(finalItem)) {
+        save(current.filter((todo) => todo.id !== latest.id))
+      } else if (name !== latest.name) {
+        update(latest.id, { name })
+      }
     }
     setDraft(null)
     setSelectedId(null)
@@ -323,7 +343,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
   function deleteSelected(): void {
     if (!selected) return
     cancelCompleting(selected.id)
-    onChange(todos.filter((todo) => todo.id !== selected.id))
+    save((pending.current ?? todos).filter((todo) => todo.id !== selected.id))
     setDraft(null)
     setSelectedId(null)
   }
@@ -347,7 +367,8 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
   }
 
   function add(preset: TodoCreate): void {
-    if (todos.length >= limit) return
+    const current = pending.current ?? todos
+    if (current.length >= limit) return
     let dueAt: number
     if (preset === 'hour') {
       dueAt = Date.now() + 60 * 60_000
@@ -372,7 +393,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
       createdAt: Date.now(),
       notified: false
     }
-    onChange([todo, ...todos])
+    save([todo, ...current])
     setDraft({ id: todo.id, signature: draftSignature(todo) })
     setSelectedId(todo.id)
   }
@@ -386,7 +407,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
           items={[
             { label: '未完成', value: `${active.length} 条`, icon: <ListChecks /> },
             { label: '已完成', value: `${completed.length} 条`, icon: <CheckCircle2 /> },
-            { label: '最近到期', value: upcoming ? describeDue(upcoming.todo.dueAt, now) : '暂无', tone: upcoming ? 'primary' : 'default', icon: <Clock3 /> }
+            { label: '下次提醒', value: upcoming ? describeDue(upcoming.at, now) : '暂无', tone: upcoming ? 'primary' : 'default', icon: <Clock3 /> }
           ]}
         />
       )}
@@ -504,6 +525,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
         <TodoEditor
           key={selected.id}
           item={selected}
+          isDraft={draft?.id === selected.id}
           onChange={(patch) => update(selected.id, patch)}
           onClose={closeEditor}
           onDelete={deleteSelected}
@@ -649,25 +671,20 @@ function LeadMinutesInput({ value, onChange }: {
   )
 }
 
-function TodoEditor({ item, onChange, onClose, onDelete }: {
+function TodoEditor({ item, isDraft, onChange, onClose, onDelete }: {
   item: TodoItem
+  isDraft: boolean
   onChange: (patch: Partial<TodoItem>) => void
-  onClose: () => void
+  onClose: (name: string) => void
   onDelete: () => void
 }): React.JSX.Element {
   const [name, setName] = useState(item.name)
   const [customLead, setCustomLead] = useState(!LEADS.some((lead) => Number(lead.value) === item.leadMinutes))
   const [armed, setArmed] = useState(false)
 
+  const finalName = name.trim() || (isDraft ? '新待办' : '待办')
   const commitName = (): void => {
-    const next = name.trim() || '待办'
-    if (next !== item.name) onChange({ name: next })
-  }
-
-  // 其他编辑面板都是「关闭即保存」；这里也把名称草稿收一下，Escape 才不会白改
-  const close = (): void => {
-    commitName()
-    onClose()
+    if (finalName !== item.name) onChange({ name: finalName })
   }
 
   // 时刻一改就回写（与轮盘「滚动即保存」同一节奏），不留在草稿里等失焦
@@ -681,7 +698,7 @@ function TodoEditor({ item, onChange, onClose, onDelete }: {
       open
       title={item.name || '待办'}
       description="一件事、它几点发生、提前多久提醒"
-      onClose={close}
+      onClose={() => onClose(finalName)}
       deletion={{
         label: '删除这条待办',
         confirmText: '删除后不再提醒，这条记录也会消失。',
@@ -709,7 +726,12 @@ function TodoEditor({ item, onChange, onClose, onDelete }: {
       </EditorSection>
 
       <EditorSection icon={<Bell />} title="提醒" hint="弹幕文案按这两项自动算，例如「接孩子」还有 15 分钟">
-        <EditorRow label="提前提醒">
+        <EditorRow
+          label="提前提醒"
+          hint={!item.notified && !item.doneAt && item.dueAt > Date.now() && todoReminderAt(item) <= Date.now()
+            ? '提前时间已过，将在事情开始时提醒'
+            : undefined}
+        >
           <SegmentedControl
             label="提前提醒"
             wrap

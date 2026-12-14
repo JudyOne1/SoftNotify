@@ -20,6 +20,7 @@ import { usePomodoroState } from './usePomodoroState'
 import GoalsSection from './GoalsSection'
 import { useSettingsActions } from './useSettingsActions'
 import { Toast, useToast } from '@/components/toast'
+import { EditorSaveError } from '@/components/editor-sheet'
 import { Disclosure } from '@/components/disclosure'
 import { SettingsSearch } from '@/components/settings-search'
 import { ProductTour, type TourCloseReason } from '@/components/product-tour'
@@ -65,9 +66,9 @@ interface NavGroup {
 const NAV: NavGroup[] = [
   {
     icon: House,
-    label: '大盘',
+    label: '今天',
     leaves: [
-      { key: 'overview', label: '概览', title: '大盘', hint: '当前状态与今天要做的事' }
+      { key: 'overview', label: '今天', title: '今天', hint: '' }
     ]
   },
   {
@@ -155,7 +156,7 @@ export default function SettingsApp(): React.JSX.Element {
   /** 后端上限；先给同值默认，读到后覆盖，避免首帧允许越界新增 */
   const [limits, setLimits] = useState<AppLimits>({ reminders: 20, schedules: 20, todos: 60, profiles: 10 })
   /** 今日各项打卡数，供提醒列表显示进度 */
-  const [todayByItem, setTodayByItem] = useState<Record<string, number>>({})
+  const todayByItem = statusSnapshot?.today.byItem ?? {}
   /** 从目标页点进来时要展开编辑的那条提醒；用完即清 */
   const [focusReminder, setFocusReminder] = useState<string | null>(null)
   /** 生效主题（themeMode=system 时随系统切换），传给需要配色适配的分区 */
@@ -165,7 +166,7 @@ export default function SettingsApp(): React.JSX.Element {
   /** 从历史记录跳回来源条目时，需要定位并高亮的列表行 */
   const [pendingItem, setPendingItem] = useState<string | null>(null)
   const { toast, show, dismiss } = useToast()
-  const pomodoro = usePomodoroState()
+  const [statusFailed, setStatusFailed] = useState(false)
   const mainRef = useRef<HTMLElement>(null)
   const [externalChange, setExternalChange] = useState(false)
   /** 内容还有一截在下面时，给内容区底部一道渐隐，避免卡片像被硬切断 */
@@ -188,7 +189,7 @@ export default function SettingsApp(): React.JSX.Element {
   const inflight = useRef(0)
   /** 上一次轮询拿到的快照指纹：内容没变就不触发重渲染 */
   const statusSig = useRef('')
-  const todaySig = useRef('')
+  const requestId = useRef(0)
 
   useEffect(() => {
     try {
@@ -281,21 +282,19 @@ export default function SettingsApp(): React.JSX.Element {
 
   /** 状态标签与今日进度：托盘快照是权威来源，所以它一变我们就要重读 */
   const refreshStatus = useCallback((): void => {
-    /* 轮询每 3 秒一次：数据没变就不 setState。
-       否则整棵设置树会白渲染一遍——统计页上就是热力图那 445 个单元。 */
+    const id = ++requestId.current
     void window.notifyAPI.getTrayPanelState().then((next) => {
+      if (id !== requestId.current) return
+      setStatusFailed(false)
       const sig = JSON.stringify(next)
       if (sig === statusSig.current) return
       statusSig.current = sig
       setStatusSnapshot(next)
-    }).catch(() => undefined)
-    void window.notifyAPI.getStats().then((next) => {
-      const sig = JSON.stringify(next.todayByItem)
-      if (sig === todaySig.current) return
-      todaySig.current = sig
-      setTodayByItem(next.todayByItem)
-    }).catch(() => undefined)
+    }).catch(() => {
+      if (id === requestId.current) setStatusFailed(true)
+    })
   }, [])
+  const pomodoro = usePomodoroState(statusSnapshot, refreshStatus, () => show('专注操作失败，请重试', 'error'))
 
   useEffect(() => {
     loadConfig()
@@ -306,7 +305,7 @@ export default function SettingsApp(): React.JSX.Element {
       () => setDisplaysFailed(true)
     )
     refreshStatus()
-    const stopStatusPolling = startVisiblePolling(refreshStatus, 3000)
+    const stopStatusPolling = startVisiblePolling(refreshStatus, 15_000)
     const offUpdate = window.notifyAPI.onUpdateStatus(setUpdate)
     const offNavigate = window.notifyAPI.onUiNavigate((section) => {
       const next = resolveSection(section)
@@ -315,10 +314,11 @@ export default function SettingsApp(): React.JSX.Element {
     const offConfig = window.notifyAPI.onConfigChanged((next) => {
       if (inflight.current === 0) setExternalChange(true)
       setConfig(next)
-      refreshStatus()
     })
     /* 专注开始/停止、休息相位这些不改配置的状态变化，只有 tray:refresh 会告诉我们 */
-    const offTrayRefresh = window.notifyAPI.onTrayRefresh(refreshStatus)
+    const offTrayRefresh = window.notifyAPI.onTrayRefresh(() => {
+      if (!document.hidden) refreshStatus()
+    })
     const query = window.location.hash.split('?')[1]
     const initial = query ? resolveSection(new URLSearchParams(query).get('section') ?? '') : null
     if (initial) setLeaf(initial)
@@ -522,6 +522,15 @@ export default function SettingsApp(): React.JSX.Element {
     }
   }
 
+  async function checkin(id: string): Promise<void> {
+    try {
+      await window.notifyAPI.checkin(id)
+      show('已打卡')
+    } catch {
+      show('打卡失败，请重试', 'error')
+    }
+  }
+
   function renderLeaf(): React.JSX.Element {
     switch (leaf) {
       case 'goals':
@@ -533,11 +542,7 @@ export default function SettingsApp(): React.JSX.Element {
               if (source === 'reminder') setFocusReminder(id)
               setLeaf(source === 'reminder' ? 'reminders' : 'schedules')
             }}
-            onCheckin={(source, id) => {
-              // 手动记一笔：和弹幕上点「完成」走的是同一条打卡接口
-              void window.notifyAPI.checkin(id)
-              void source
-            }}
+            onCheckin={(_, id) => void checkin(id)}
             onChangeGoal={(source, id, goal) => {
               if (source === 'reminder') {
                 void actions.patch({
@@ -560,27 +565,31 @@ export default function SettingsApp(): React.JSX.Element {
             state={pomodoro.state}
             status={statusSnapshot?.status ?? null}
             today={statusSnapshot?.today ?? null}
+            nextItem={statusSnapshot?.next ?? null}
+            onCheckin={(id) => void checkin(id)}
             view={leaf}
             testingReminder={actions.testingReminder}
             onViewChange={setLeaf}
             onPatch={(next) => void actions.patch(next)}
             onStartFocus={(minutes) => void pomodoro.start(minutes)}
             onStopFocus={() => void pomodoro.stop()}
-            focusUnreachable={pomodoro.unreachable}
-            onRetryFocusRead={pomodoro.refresh}
+            statusFailed={statusFailed}
+            onRetryStatus={refreshStatus}
             onManageReminders={() => setLeaf('reminders')}
             onManageTodos={() => setLeaf('todos')}
             onTodoDone={(id, done) => void actions.todoDone(id, done)}
             onApplyProfile={(id) => {
               const profile = cfg.profiles.find((item) => item.id === id)
-              if (profile) {
-                show(`已切到「${profile.name}」· ${describeProfile(toRefs(cfg.reminders, cfg.schedules), profile)}`, 'info')
-              }
-              void write(() => window.notifyAPI.applyProfile(id)).then(setConfig)
+              void write(() => window.notifyAPI.applyProfile(id)).then((next) => {
+                setConfig(next)
+                if (profile) show(`已切到「${profile.name}」· ${describeProfile(toRefs(cfg.reminders, cfg.schedules), profile)}`, 'info')
+              }).catch(() => show('切换模式失败，请重试', 'error'))
             }}
             onClearProfile={() => {
-              show('已解除模式 · 每条提醒按自己的开关走', 'info')
-              void write(() => window.notifyAPI.clearProfile()).then(setConfig)
+              void write(() => window.notifyAPI.clearProfile()).then((next) => {
+                setConfig(next)
+                show('已解除模式 · 每条提醒按自己的开关走', 'info')
+              }).catch(() => show('解除模式失败，请重试', 'error'))
             }}
             onTestReminder={() => void actions.testReminder()}
             onOpenSource={locateItem}
@@ -614,7 +623,7 @@ export default function SettingsApp(): React.JSX.Element {
             todos={cfg.todos}
             limit={limits.todos}
             keepHistory={cfg.todoKeepHistory}
-            onChange={(todos) => void actions.patch({ todos })}
+            onChange={(todos) => actions.patch({ todos })}
             onKeepHistoryChange={(todoKeepHistory) => void actions.patch({ todoKeepHistory })}
           />
         )
@@ -750,8 +759,13 @@ export default function SettingsApp(): React.JSX.Element {
                     icon={<Icon className="size-3.5" />}
                     label={item.label}
                     active={holdsActive}
+                    single={item.leaves.length === 1}
                     expanded={expanded}
                     onSelect={() => {
+                      if (item.leaves.length === 1) {
+                        setLeaf(item.leaves[0].key)
+                        return
+                      }
                       if (!sidebarOpen) {
                         setSidebarOpen(true)
                         setOpenGroups((prev) => new Set(prev).add(item.label))
@@ -784,7 +798,7 @@ export default function SettingsApp(): React.JSX.Element {
             <>
               <div className="flex items-center gap-1.5">
                 <span className={cn('size-1.5 flex-none rounded-full', statusTone(sidebarStatus?.kind).dot)} />
-                {sidebarStatus?.label ?? (paused ? '提醒已暂停' : '提醒运行中')}
+                {statusFailed ? '状态更新失败' : sidebarStatus?.label ?? '正在读取状态'}
               </div>
               <div className="mt-1 flex items-center justify-between gap-1">
                 <button
@@ -840,7 +854,7 @@ export default function SettingsApp(): React.JSX.Element {
             <>
               <span
                 className="flex size-6 items-center justify-center"
-                title={sidebarStatus?.label ?? (paused ? '提醒已暂停' : '提醒运行中')}
+                title={statusFailed ? '状态更新失败' : sidebarStatus?.label ?? '正在读取状态'}
               >
                 <span className={cn('size-1.5 rounded-full', statusTone(sidebarStatus?.kind).dot)} />
               </span>
@@ -886,7 +900,7 @@ export default function SettingsApp(): React.JSX.Element {
       </AnimatedSidebar>
 
       <div className="content-ambient relative flex min-w-0 flex-1 flex-col">
-        <Disclosure open={!!pomodoro.state?.active} className="shrink-0">
+        <Disclosure open={leaf !== 'overview' && !!pomodoro.state?.active} className="shrink-0">
           {pomodoro.state && <FocusStatusBar state={pomodoro.state} onStop={() => void pomodoro.stop()} />}
         </Disclosure>
         <Disclosure open={externalChange} className="shrink-0">
@@ -908,7 +922,7 @@ export default function SettingsApp(): React.JSX.Element {
             className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-destructive/10 px-6 py-2 text-note text-destructive-strong"
           >
             <span className="min-w-0 flex-1">
-              「{actions.saveError?.field ?? '设置'}」没有保存成功。改动还留在界面上，可以直接重试；反复失败时检查磁盘空间或文件权限。
+              「{actions.saveError?.field ?? '设置'}」保存失败，请重试或检查磁盘空间与文件权限。
             </span>
             <Button variant="ghost" size="sm" onClick={() => actions.saveError?.retry()}>
               重试
@@ -922,7 +936,9 @@ export default function SettingsApp(): React.JSX.Element {
           <div data-testid="settings-content" className="mx-auto w-full max-w-[760px] px-6 pt-5 pb-6 lg:px-8">
             <div key={leaf} className="settings-section-enter">
               <SectionTitle title={current.title} hint={current.hint} />
-              {renderLeaf()}
+              <EditorSaveError.Provider value={actions.saveError}>
+                {renderLeaf()}
+              </EditorSaveError.Provider>
             </div>
           </div>
         </main>

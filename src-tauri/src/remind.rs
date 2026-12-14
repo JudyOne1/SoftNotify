@@ -3,7 +3,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_notification::NotificationExt;
 
 use crate::schedule::{in_quiet_hours, pick_escalation, pick_template, pick_text};
-use crate::scheduler::Source;
+
 use crate::state::AppState;
 
 #[derive(Serialize, Clone)]
@@ -11,6 +11,9 @@ use crate::state::AppState;
 pub struct ReminderPayload {
     pub text: String,
     pub sound: bool,
+    pub preview: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub delivery_id: Option<u64>,
     pub volume: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub audio_url: Option<String>,
@@ -151,16 +154,22 @@ fn is_strong(strict: bool, high: bool, important_repeat: bool, manual: bool, is_
     !manual && !is_todo && (strict || (high && important_repeat))
 }
 
-/// 提醒触发统一入口（移植自 Electron 版 remind()）
-/// manual=true 绕过安静时段（手动「立即提醒」/测试）；会议/全屏/番茄专注优先级最高
+#[derive(PartialEq, Eq)]
+pub enum Delivery {
+    Overlay,
+    System,
+    Suppressed,
+    Failed,
+}
+
+/// 测试使用实际样式，但不参与调度、节日计数、历史与强提醒存储。
 pub fn remind(
     app: &AppHandle,
-    _source: Source,
     item_id: &str,
     manual: bool,
     escalate_level: u32,
     from_nag: bool,
-) -> usize {
+) -> Delivery {
     let state: State<AppState> = app.state();
     let cfg = state.store.lock().unwrap().config.clone();
 
@@ -168,11 +177,20 @@ pub fn remind(
     let temporary_pause = cfg
         .paused_until
         .is_some_and(|until| until > now.timestamp_millis());
-    if (cfg.paused || temporary_pause) && !manual {
-        return 0;
+    if !manual {
+        let Some(item) = cfg.find_item(item_id) else { return Delivery::Failed };
+        // 一次性日程首次触发后会自动停用，仍应允许这次提醒的延后或追提醒。
+        let retry_once = escalate_level > 0
+            && matches!(item, crate::config::ItemRef::Schedule(s) if s.date.is_some());
+        if !item.enabled() && !retry_once {
+            return Delivery::Failed;
+        }
     }
+    static NEXT_DELIVERY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
     let mut payload = ReminderPayload {
         text: String::new(),
+        preview: manual,
+        delivery_id: (!manual).then(|| NEXT_DELIVERY.fetch_add(1, std::sync::atomic::Ordering::Relaxed)),
         sound: cfg.sound_enabled,
         volume: cfg.volume,
         audio_url: audio_url(app, &cfg),
@@ -226,7 +244,7 @@ pub fn remind(
     if strict {
         payload.strict = Some(true);
     }
-    if cfg.find_item(item_id).is_some_and(|item| item.persist()) {
+    if !manual && cfg.find_item(item_id).is_some_and(|item| item.persist()) {
         payload.persist = Some(true);
     }
     // 提肛提醒走节奏卡：不飘弹幕，直接像严格模式那样进强提醒栈（并被持久化），
@@ -238,15 +256,31 @@ pub fn remind(
         payload.strong = Some(true);
     }
 
-    let suppressed = !manual
-        && (crate::meeting::is_meeting()
-            || (cfg.fullscreen_detect && crate::fullscreen::is_fullscreen_app())
-            || state.pomodoro.is_suppressing()
-            || (!ignore_quiet
-                && in_quiet_hours(cfg.quiet_enabled, &cfg.quiet_start, &cfg.quiet_end, now)));
-    if suppressed {
-        crate::tray::refresh_tray(app);
-        return 0;
+    if !manual {
+        let reason = if cfg.paused || temporary_pause {
+            Some("paused")
+        } else if state.pomodoro.is_suppressing() {
+            Some("focus")
+        } else if crate::meeting::is_meeting() {
+            Some("meeting")
+        } else if cfg.fullscreen_detect && crate::fullscreen::is_fullscreen_app() {
+            Some("fullscreen")
+        } else if !ignore_quiet && in_quiet_hours(cfg.quiet_enabled, &cfg.quiet_start, &cfg.quiet_end, now) {
+            Some("quiet")
+        } else {
+            None
+        };
+        if let Some(reason) = reason {
+            state.history.add(crate::history::HistoryEntry {
+                text: payload.text,
+                name: payload.name,
+                item_id: payload.item_id,
+                at: now.timestamp_millis(),
+                result: Some(reason.into()),
+            });
+            crate::tray::refresh_tray(app);
+            return Delivery::Suppressed;
+        }
     }
 
     let escalate = cfg.escalate_enabled && escalate_level >= 2;
@@ -269,7 +303,7 @@ pub fn remind(
     }
 
     // 节日祝福只附加在当天第一条弹幕上
-    if cfg.festival_enabled {
+    if !manual && cfg.festival_enabled {
         let today = crate::stats::today_str(now.date_naive());
         let mut shown = state.festival_shown_on.lock().unwrap();
         if *shown != today {
@@ -284,7 +318,7 @@ pub fn remind(
     let delivered = crate::overlay::broadcast(app, &cfg, payload.clone());
     // 强提醒要「处理完才消失」：先落到后端，浮层重建或应用重启时还能重放。
     // 只在真的投递到浮层时记，避免浮层不可用时留下一张永远点不掉的卡片。
-    if payload.strong == Some(true) && delivered > 0 {
+    if !manual && payload.strong == Some(true) && delivered > 0 {
         state.strong.upsert(crate::strong::PendingStrong {
             id: item_id.to_string(),
             name: payload.name.clone(),
@@ -299,13 +333,13 @@ pub fn remind(
         let nag_app = app.clone();
         let nag_id = item_id.to_string();
         crate::nag::arm(&nag_id, move |id, level| {
-            remind(&nag_app, Source::Reminder, &id, false, level, true);
+            remind(&nag_app, &id, false, level, true);
         });
     }
     // 弹幕没送达时系统通知是兜底；此外「这条提醒勾了」或「重要提醒 + 全局开关」都会额外发一条
-    let system_notified = delivered == 0 || per_item_notify || (high && cfg.high_priority_notify);
+    let request_system = delivered == 0 || (!manual && (per_item_notify || (high && cfg.high_priority_notify)));
 
-    if system_notified {
+    let system_notified = if request_system {
         let title = cfg
             .find_item(item_id)
             .map(|i| format!("SoftNotify · {}", i.name()))
@@ -316,19 +350,31 @@ pub fn remind(
             .title(title)
             .body(payload.text.clone());
         // 追到点会重复触发；固定 id + group 让同一条提醒替换旧通知而不是堆在通知中心
-        let builder = if item_id.is_empty() {
+        let builder = if manual || item_id.is_empty() {
             builder
         } else {
             builder.id(notification_id(item_id)).group("softnotify")
         };
-        let _ = builder.show();
+        builder.show().is_ok()
+    } else {
+        false
+    };
+    let delivery = if delivered > 0 {
+        Delivery::Overlay
+    } else if system_notified {
+        Delivery::System
+    } else {
+        Delivery::Failed
+    };
+    if manual {
+        return delivery;
     }
 
     let result = match (delivered > 0, system_notified) {
         (true, true) => "overlay+system",
         (true, false) => "overlay",
         (false, true) => "system",
-        (false, false) => "direct",
+        (false, false) => "failed",
     };
     state.history.add(crate::history::HistoryEntry {
         text: payload.text.clone(),
@@ -338,14 +384,9 @@ pub fn remind(
         result: Some(result.into()),
     });
 
-    if manual && _source == Source::Reminder {
-        if let Some(sched) = state.scheduler.lock().unwrap().as_ref() {
-            sched.reset_item(item_id);
-        }
-    }
     drop(state);
     crate::tray::refresh_tray(app);
-    delivered
+    delivery
 }
 
 /// 直接广播弹幕（番茄钟结束/补打卡确认等，豁免静默规则）。
@@ -354,6 +395,8 @@ pub fn send_direct(app: &AppHandle, text: &str, sound: bool, volume: f64, voice_
     let cfg = app.state::<AppState>().store.lock().unwrap().config.clone();
     let payload = ReminderPayload {
         text: text.to_string(),
+        preview: false,
+        delivery_id: None,
         sound,
         volume,
         audio_url: audio_url(app, &cfg),
@@ -413,6 +456,8 @@ pub fn send_health(app: &AppHandle, text: &str) {
     let (voice_clip_id, voice_level, voice_volume, voice_gap_ms) = health_voice(&cfg);
     let payload = ReminderPayload {
         text: text.to_string(),
+        preview: false,
+        delivery_id: None,
         sound: false,
         volume: 0.0,
         audio_url: None,
@@ -565,25 +610,4 @@ mod tests {
             )
         );
     }
-}
-
-/// 按 id 提醒（托盘「立即提醒」），自动识别来源
-pub fn remind_by_id(app: &AppHandle, item_id: &str, manual: bool) -> usize {
-    let state: State<AppState> = app.state();
-    // 只锁一次：match 的临时代（MutexGuard）会活到 match 结束，
-    // 在分支里再 lock 同一把 std::sync::Mutex 会自死锁（主线程卡住 = 整个 App 卡死）。
-    let source = {
-        let store = state.store.lock().unwrap();
-        match store.config.find_item(item_id) {
-            Some(item) if item.is_todo() => Source::Todo,
-            _ => {
-                if store.config.reminders.iter().any(|r| r.id == item_id) {
-                    Source::Reminder
-                } else {
-                    Source::Schedule
-                }
-            }
-        }
-    };
-    remind(app, source, item_id, manual, 0, false)
 }

@@ -28,6 +28,7 @@ interface DanmakuItem {
   fontSize: number
   color: string
   itemId?: string
+  deliveryId?: number
   source?: 'reminder' | 'schedule' | 'todo'
   priority?: 'high'
   strict?: boolean
@@ -59,6 +60,7 @@ const TIPS_HIT_ID = -1_000_001
 
 interface StrongItem {
   id: string
+  previewFor?: string
   name?: string
   text: string
   strict?: boolean
@@ -94,8 +96,10 @@ function resolveZone(config: Config | null): { start: number; end: number; laneC
     start = config?.zoneStart ?? 0
     end = config?.zoneEnd ?? 30
   }
-  const band = end - start
-  const laneCount = band < 25 ? 3 : band < 45 ? 4 : MAX_LANES
+  const height = (end - start) * window.innerHeight / 100
+  const scale = config?.danmaku?.fontScale ?? 1
+  const row = config?.danmaku?.capsule === false ? 84 * scale : 18 * scale + 22
+  const laneCount = Math.max(1, Math.min(MAX_LANES, Math.floor(height / row)))
   return { start, end, laneCount }
 }
 
@@ -149,7 +153,7 @@ function randomItem(
   // 在显示区域内按车道分布，车道内随机小偏移
   const { start, end, laneCount } = resolveZone(config)
   const laneHeight = (end - start) / laneCount
-  const top = start + lane * laneHeight + laneHeight * (0.2 + Math.random() * 0.6)
+  const top = start + lane * laneHeight + laneHeight * (0.45 + Math.random() * 0.1)
   return {
     id: nextId++,
     text,
@@ -193,11 +197,19 @@ export default function OverlayApp(): React.JSX.Element {
   const [hoverPos, setHoverPos] = useState<{ x: number; y: number } | null>(null)
   /** 各弹幕交互区元素引用，用于向主进程上报可点击区域 */
   const wrapperRefs = useRef(new Map<number, HTMLElement>())
-  /** 各车道当前占用数（固定 MAX_LANES 长度，实际使用前 zone.laneCount 个） */
-  const lanes = useRef<number[]>(new Array(MAX_LANES).fill(0))
-  /** 当前同屏胶囊数与合并胶囊 id：超出上限后新提醒并入计数，不再堆叠 */
-  const visible = useRef(0)
+  // 事件可能在同一次渲染前连续到达。同步登记和移除，避免处理回执和动画结束重复释放车道。
+  const active = useRef(new Map<number, DanmakuItem>())
   const mergedId = useRef<number | null>(null)
+
+  const add = (item: DanmakuItem): void => {
+    active.current.set(item.id, item)
+    setItems((prev) => [...prev, item])
+  }
+  const remove = (id: number): void => {
+    if (!active.current.delete(id)) return
+    if (mergedId.current === id) mergedId.current = null
+    setItems((prev) => prev.filter((item) => item.id !== id))
+  }
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: light)')
@@ -260,12 +272,13 @@ export default function OverlayApp(): React.JSX.Element {
       // 强提醒不进普通弹幕流：只在一块宿主浮层里挂常驻栈，处理完才移除
       if (payload.strong === true) {
         if (payload.strongHost && payload.itemId) {
-          const id = payload.itemId
+          const id = payload.preview ? `preview:${payload.itemId}` : payload.itemId
           setStrongItems((prev) => [
             {
               id,
+              previewFor: payload.preview ? payload.itemId : undefined,
               name: payload.name,
-              text: payload.text,
+              text: payload.preview ? `预览 · ${payload.text}` : payload.text,
               strict: payload.strict,
               at: Date.now()
             },
@@ -275,18 +288,15 @@ export default function OverlayApp(): React.JSX.Element {
       } else if (!kegel) {
         // 选最空的车道；全满则随机（车道数随显示区域收窄而减少）
         const laneCount = resolveZone(configRef.current).laneCount
-        let lane = 0
-        let min = Number.MAX_SAFE_INTEGER
-        for (let i = 0; i < laneCount; i++) {
-          if (lanes.current[i] < min) {
-            min = lanes.current[i]
-            lane = i
-          }
+        const loads = new Array<number>(laneCount).fill(0)
+        for (const item of active.current.values()) {
+          if (item.lane < laneCount) loads[item.lane]++
         }
-        if (lanes.current[lane] > 2) lane = Math.floor(Math.random() * laneCount)
+        const lane = loads.indexOf(Math.min(...loads))
         const isCard = configRef.current?.danmaku.form === 'card'
-        const cap = isCard ? MAX_CARDS : laneCount * 2
-        if (visible.current >= cap) {
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        const cap = isCard ? MAX_CARDS : still ? laneCount : laneCount * 2
+        if (active.current.size >= cap) {
           // 同屏已经挤满：不再堆叠，多出来的提醒并进一条计数胶囊
           if (mergedId.current !== null) {
             const id = mergedId.current
@@ -300,31 +310,22 @@ export default function OverlayApp(): React.JSX.Element {
               text: '另有 1 条提醒'
             }
             mergedId.current = badge.id
-            lanes.current[lane]++
-            visible.current++
-            setItems((prev) => [...prev, badge])
+            add(badge)
           }
         } else {
-          lanes.current[lane]++
-          visible.current++
-          setItems((prev) => [
-            ...prev,
-            {
-              ...randomItem(
-                payload.text,
-                payload.itemId,
-                payload.priority,
-                configRef.current,
-                lane,
-                payload.strict,
-                payload.escalate,
-                payload.name,
-                payload.todayCount === undefined ? undefined : { count: payload.todayCount, goal: payload.dailyGoal },
-                payload.source
-              ),
-              persist: payload.persist === true
-            }
-          ])
+          const item = randomItem(
+            payload.preview ? `预览 · ${payload.text}` : payload.text,
+            payload.preview ? undefined : payload.itemId,
+            payload.priority,
+            configRef.current,
+            lane,
+            payload.strict,
+            payload.escalate,
+            payload.name,
+            payload.todayCount === undefined ? undefined : { count: payload.todayCount, goal: payload.dailyGoal },
+            payload.source
+          )
+          add({ ...item, deliveryId: payload.deliveryId, persist: !payload.preview && payload.persist === true })
         }
       }
       if (payload.sound || payload.voiceClipId) {
@@ -350,6 +351,9 @@ export default function OverlayApp(): React.JSX.Element {
     // 在托盘/主窗/另一块浮层点掉后，常驻栈要同步移除
     const offHandled = window.notifyAPI.onReminderHandled((itemId) => {
       setStrongItems((prev) => prev.filter((item) => item.id !== itemId))
+      for (const item of active.current.values()) {
+        if (item.itemId === itemId && !item.completing) remove(item.id)
+      }
     })
     // 浏览器自动播放策略下 AudioContext 可能处于 suspended；用户任意点击/按键即解锁
     const unlock = (): void => unlockAudio()
@@ -366,40 +370,30 @@ export default function OverlayApp(): React.JSX.Element {
     }
   }, [])
 
+  const hasInteractiveItems = strongItems.length > 0 || (hoverEnabled && items.length > 0)
   /**
    * 持续上报交互区实时位置：弹幕靠 CSS 动画移动，静态矩形会立刻失效。
    * 每 120ms 读取一次实际位置，有变化才发 IPC。
    */
   useEffect(() => {
+    if (!hasInteractiveItems) {
+      window.notifyAPI.setOverlayUiRects([])
+      return
+    }
     let last = ''
-    const timer = setInterval(() => {
+    const report = (): void => {
       const rects: Array<{ id: number; x: number; y: number; w: number; h: number }> = []
       // 强提醒栈排在最前：它展开时会盖住上面的普通卡片，命中要优先给它
       const strong = strongRef.current
       if (strong) {
-        // 展开后的卡片从容器里向上溢出，容器本身仍是折叠高度；
-        // 取整棵子树（含绝对层与隐藏占位）的包围盒，指针在展开区里才不会丢命中
-        let left = Infinity
-        let top = Infinity
-        let right = -Infinity
-        let bottom = -Infinity
-        for (const el of [strong, ...strong.querySelectorAll<HTMLElement>('*')]) {
-          const r = el.getBoundingClientRect()
-          if (r.width <= 0 || r.height <= 0) continue
-          left = Math.min(left, r.left)
-          top = Math.min(top, r.top)
-          right = Math.max(right, r.right)
-          bottom = Math.max(bottom, r.bottom)
-        }
-        if (Number.isFinite(left)) {
-          rects.push({
-            id: STRONG_HIT_ID,
-            x: Math.round(left) - 6,
-            y: Math.round(top) - 6,
-            w: Math.round(right - left) + 12,
-            h: Math.round(bottom - top) + 12
-          })
-        }
+        const rect = strong.getBoundingClientRect()
+        rects.push({
+          id: STRONG_HIT_ID,
+          x: Math.round(rect.left) - 6,
+          y: Math.round(rect.top) - 6,
+          w: Math.round(rect.width) + 12,
+          h: Math.round(rect.height) + 12
+        })
       }
       // 节奏卡的「?」浮层是 portal 到 body 的，不在常驻栈子树里，得单独上报，
       // 否则那块区域仍是穿透的，两条参考文献点不开
@@ -442,9 +436,11 @@ export default function OverlayApp(): React.JSX.Element {
         last = key
         window.notifyAPI.setOverlayUiRects(rects)
       }
-    }, 120)
+    }
+    report()
+    const timer = setInterval(report, 120)
     return () => clearInterval(timer)
-  }, [hoverEnabled])
+  }, [hoverEnabled, hasInteractiveItems, hoveredId])
 
   useEffect(() => {
     // 普通弹幕关闭悬停交互时，命中区只剩强提醒栈；这里依然要收它的事件
@@ -454,22 +450,22 @@ export default function OverlayApp(): React.JSX.Element {
     })
   }, [])
 
-  const remove = (id: number): void => {
-    if (mergedId.current === id) mergedId.current = null
-    visible.current = Math.max(0, visible.current - 1)
-    setItems((prev) => {
-      const item = prev.find((i) => i.id === id)
-      if (item) lanes.current[item.lane] = Math.max(0, lanes.current[item.lane] - 1)
-      return prev.filter((i) => i.id !== id)
-    })
-  }
-
-  const done = (item: DanmakuItem): void => {
-    if (!item.itemId || item.completing) return
-    setItems((prev) => prev.map((current) => (current.id === item.id ? { ...current, completing: true } : current)))
-    // 待办的「完成了」要真的勾掉；打卡记录保留，让今日统计仍然有落点。
-    if (item.source === 'todo') void window.notifyAPI.todoDone(item.itemId, true)
-    void window.notifyAPI.checkin(item.itemId)
+  const done = async (item: DanmakuItem): Promise<void> => {
+    const current = active.current.get(item.id)
+    if (!item.itemId || !current || current.completing) return
+    active.current.set(item.id, { ...current, completing: true })
+    try {
+      if (item.source === 'todo') await window.notifyAPI.todoDone(item.itemId, true)
+      await window.notifyAPI.checkin(item.itemId, item.deliveryId)
+    } catch {
+      if (!active.current.has(item.id)) return
+      active.current.set(item.id, current)
+      setItems((prev) => prev.map((row) => row.id === item.id
+        ? { ...row, text: `保存失败，点击重试 · ${current.text}`, persist: true }
+        : row))
+      return
+    }
+    setItems((prev) => prev.map((row) => row.id === item.id ? { ...row, completing: true } : row))
     window.setTimeout(() => remove(item.id), motionMs('--dur-complete', 280))
   }
 
@@ -478,27 +474,31 @@ export default function OverlayApp(): React.JSX.Element {
   }
   const strongDone = (item: StrongItem): void => {
     finishStrong(item)
-    void window.notifyAPI.checkin(item.id)
+    if (!item.previewFor) void window.notifyAPI.checkin(item.id)
   }
   const strongSnooze = (item: StrongItem): void => {
     finishStrong(item)
-    void window.notifyAPI.snoozeReminder(item.id)
+    if (!item.previewFor) void window.notifyAPI.snoozeReminder(item.id)
   }
   const strongDismiss = (item: StrongItem): void => {
     finishStrong(item)
-    void window.notifyAPI.dismissReminder(item.id)
+    if (!item.previewFor) void window.notifyAPI.dismissReminder(item.id)
   }
   /** 积压多条时的批量出口；严格项同样可以「完成」或「稍后」，只是不提供忽略；
       节奏卡不参与批量（「全部完成」不该替用户练完一组） */
   const strongDoneAll = (list: StrongItem[]): void => {
     const ids = list.map((item) => item.id)
     setStrongItems((prev) => prev.filter((item) => !ids.includes(item.id)))
-    for (const id of ids) void window.notifyAPI.checkin(id)
+    for (const item of list) {
+      if (!item.previewFor) void window.notifyAPI.checkin(item.id)
+    }
   }
   const strongSnoozeAll = (list: StrongItem[]): void => {
     const ids = list.map((item) => item.id)
     setStrongItems((prev) => prev.filter((item) => !ids.includes(item.id)))
-    for (const id of ids) void window.notifyAPI.snoozeReminder(id)
+    for (const item of list) {
+      if (!item.previewFor) void window.notifyAPI.snoozeReminder(item.id)
+    }
   }
 
   const cardForm = style.form === 'card'
@@ -506,14 +506,15 @@ export default function OverlayApp(): React.JSX.Element {
   const hoverActionStyle = configRef.current?.hoverActionStyle ?? 'inline'
   /** 常驻栈里按当前配置分成两档：提肛提醒用节奏卡，其余仍是原来的普通行 */
   const kegelIds = new Set(reminders.filter((item) => item.kegel === true).map((item) => item.id))
-  const kegelStrong = strongItems.filter((item) => kegelIds.has(item.id))
-  const plainStrong = strongItems.filter((item) => !kegelIds.has(item.id))
+  const kegelStrong = strongItems.filter((item) => kegelIds.has(item.previewFor ?? item.id))
+  const plainStrong = strongItems.filter((item) => !kegelIds.has(item.previewFor ?? item.id))
 
   return (
     // 弹幕窗口是非激活窗口（NonactivatingPanel），永远拿不到键盘焦点，
     // 所以这里只提供指针交互；键盘打卡走主窗口与托盘面板。
     <div
       className={`overlay-root${cardForm ? ` dm-form-card corner-${style.cardCorner}` : ''}${followTheme ? ' dm-follow-theme' : ''}`}
+      style={{ '--zone-start': `${resolveZone(configRef.current).start}vh` } as React.CSSProperties}
       role="main"
       aria-label="SoftNotify 提醒浮层"
     >
@@ -663,7 +664,7 @@ export default function OverlayApp(): React.JSX.Element {
                   remove(item.id)
                 }}
               >
-                +5 分钟
+                5 分钟后
               </button>
               {!item.strict && (
                 <button type="button" className="dm-btn" onClick={(event) => {
@@ -733,7 +734,7 @@ export default function OverlayApp(): React.JSX.Element {
           {kegelStrong.length > 0 && (
             <div className="kegel-stack">
               {kegelStrong.map((item) => {
-                const reminder = reminders.find((current) => current.id === item.id)
+                const reminder = reminders.find((current) => current.id === (item.previewFor ?? item.id))
                 return (
                   <KegelCard
                     key={item.id}
@@ -764,6 +765,7 @@ export default function OverlayApp(): React.JSX.Element {
               }))}
               expanded={hoveredId === STRONG_HIT_ID}
               hoverExpand={false}
+              inFlow
               compact
               maxVisible={3}
               collapsedLabel="强提醒"
@@ -781,7 +783,7 @@ export default function OverlayApp(): React.JSX.Element {
                       ✓ 完成
                     </button>
                     <button type="button" onClick={() => strongSnooze(item)}>
-                      +5 分钟
+                      5 分钟后
                     </button>
                     {!item.strict && (
                       <button type="button" onClick={() => strongDismiss(item)}>
@@ -800,7 +802,7 @@ export default function OverlayApp(): React.JSX.Element {
                 全部完成
               </button>
               <button type="button" onClick={() => strongSnoozeAll(plainStrong)}>
-                全部 +5 分钟
+                全部稍后提醒
               </button>
             </div>
           )}

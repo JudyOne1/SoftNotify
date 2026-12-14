@@ -31,12 +31,13 @@ export function overdueTodos(todos: TodoItem[], now: Date = new Date()): TodoIte
   return todos.filter((todo) => todo.doneAt === undefined && todo.dueAt < start)
 }
 
-/** 下一次待办提醒；已过期未发的提醒不补响，和 Rust 调度器保持同一口径 */
+/** 下一次待办提醒；提前时刻已过时，仍可在事情开始时提醒 */
 export function nextTodo(todos: TodoItem[], now: number = Date.now()): { todo: TodoItem; at: number } | null {
   let best: { todo: TodoItem; at: number } | null = null
   for (const todo of todos) {
     if (!isTodoPending(todo)) continue
-    const at = todoReminderAt(todo)
+    const early = todoReminderAt(todo)
+    const at = early > now ? early : todo.dueAt
     if (at <= now) continue
     if (!best || at < best.at) best = { todo, at }
   }

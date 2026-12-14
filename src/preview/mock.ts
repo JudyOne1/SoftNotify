@@ -1,8 +1,10 @@
 /* 临时 UI 预览壳：在纯浏览器里渲染真实前端组件，用于设计走查。不参与打包与发布。 */
 import type { Config, HeadphoneStatus, PendingStrong, ReminderPayload, StatsSummary, TrayPanelSnapshot } from '@shared/types'
+import { todosDueToday } from '@shared/todo-core'
 import { itemInEffect, reminderKey, scheduleKey } from '@shared/profile-core'
 
 const now = Date.now()
+const todayAt = (hour: number, minute: number): number => new Date(now).setHours(hour, minute, 0, 0)
 
 const baseConfig: Config = {
   reminders: [
@@ -16,8 +18,8 @@ const baseConfig: Config = {
     { id: 's2', name: '该睡觉啦', enabled: true, time: '23:00', weekdays: [], texts: ['放下手机，早点休息'], ignoreQuiet: true, priority: 'high' }
   ],
   todos: [
-    { id: 't1', name: '接孩子', dueAt: 1790735069775, leadMinutes: 15, priority: 'P0', createdAt: 1790725469775, notified: false },
-    { id: 't2', name: '交周报', dueAt: 1790743469775, leadMinutes: 60, createdAt: 1790725529775, notified: false },
+    { id: 't1', name: '接孩子', dueAt: todayAt(17, 30), leadMinutes: 15, priority: 'P0', createdAt: todayAt(8, 0), notified: false },
+    { id: 't2', name: '交周报', dueAt: todayAt(23, 45), leadMinutes: 60, createdAt: todayAt(8, 0), notified: false },
     { id: 't3', name: '回消息', dueAt: 1790725469775, leadMinutes: 0, createdAt: 1790718269775, doneAt: 1790725469775, notified: true }
   ],
   todoKeepHistory: false,
@@ -100,6 +102,8 @@ function pomodoro(): TrayPanelSnapshot['pomodoro'] {
     remainingMs: pomodoroRun.phase ? Math.max(0, pomodoroRun.endsAt - Date.now()) : 0
   }
 }
+const handledListeners = new Set<(itemId: string) => void>()
+const emitHandled = (id: string): void => handledListeners.forEach((cb) => cb(id))
 const reminderListeners = new Set<(payload: ReminderPayload) => void>()
 const strongPendingListeners = new Set<(items: PendingStrong[]) => void>()
 /* 预览专用：手动投递一条提醒，用来测强提醒栈的合并与宿主逻辑 */
@@ -142,10 +146,8 @@ function stats(): StatsSummary {
     checkinsPerDay: perDay,
     checkinsByHour,
     activeMinutes: {},
-    todayByItem: q.get('edge') === '1'
-      ? { r1: 1234, r2: 999, r3: 7, s1: 0, s2: 3, 'r:r1': 1234, 'r:r2': 999, 'r:r3': 7, 's:s1': 0 }
-      : { r1: 4, r2: 5, r3: 1, s1: 0, s2: 0 },
-    todayTotal: q.get('edge') === '1' ? 2240 : 10,
+    todayByItem: { ...counts },
+    todayTotal: Object.values(counts).reduce((total, n) => total + n, 0),
     itemDaily: {},
     todayFocus: 2,
     hearingDaily
@@ -154,21 +156,34 @@ function stats(): StatsSummary {
 
 function snapshot(): TrayPanelSnapshot {
   const focus = pomodoro()
+  const todos = todosDueToday(config.todos)
+  const goals = [...config.reminders, ...config.schedules].filter((item) => item.enabled && item.dailyGoal)
   return {
     status: focus.active
-      ? { kind: focus.phase === 'break' ? 'break' : 'focus', label: focus.phase === 'break' ? '休息中' : '专注中', detail: '其他提醒暂时静默', resumeAt: null }
+      ? { kind: focus.phase === 'break' ? 'break' : 'focus', label: focus.phase === 'break' ? '休息中' : '专注中', detail: focus.phase === 'break' ? '其他提醒按计划出现' : '其他提醒暂时静默', resumeAt: null }
       : config.paused || (config.pausedUntil ?? 0) > Date.now()
         ? { kind: 'paused', label: '已暂停', detail: '所有自动提醒暂时停止', resumeAt: config.pausedUntil ?? null }
         : { kind: 'running', label: '正常运行', detail: '提醒会按计划出现', resumeAt: null },
-    next: { id: 'r1', name: '喝水', at: now + 18 * 60_000, kind: 'interval' },
-    today: q.get('edge') === '1'
-    ? { checkins: 2240, goalItems: 99, goalsCompleted: 99, focusSessions: 88, todosToday: 40, todosDoneToday: 40 }
-    : { checkins: 10, goalItems: 3, goalsCompleted: 2, focusSessions: 2, todosToday: 3, todosDoneToday: 1 },
+    next: config.reminders.length ? { id: 'r1', name: config.reminders[0].name, at: now + 18 * 60_000, kind: 'interval' } : null,
+    today: {
+      byItem: { ...counts },
+      checkins: Object.values(counts).reduce((total, n) => total + n, 0),
+      goalItems: goals.length,
+      goalsCompleted: goals.filter((item) => (counts[item.id] ?? 0) >= item.dailyGoal!).length,
+      focusSessions: 2,
+      todosToday: todos.length,
+      todosDoneToday: todos.filter((item) => item.doneAt).length
+    },
     pomodoro: focus
   }
 }
 
+let agentEnabled = false
 const mock = {
+  agentSettings: async (enabled?: boolean) => {
+    if (enabled !== undefined) agentEnabled = enabled
+    return { enabled: agentEnabled, config: { mcpServers: { softnotify: { command: 'softnotify', args: ['--mcp', 'preview'] } } } }
+  },
   getConfig: async (): Promise<Config> => config,
   setConfig: async (patch: Partial<Config>): Promise<Config> => {
     if (q.get('fail') === 'config') return Promise.reject(new Error('io'))
@@ -235,7 +250,7 @@ const mock = {
     configListeners.forEach((cb) => cb(config))
     return config
   },
-  getAppVersion: async (): Promise<string> => '0.8.2',
+  getAppVersion: async (): Promise<string> => '0.8.3',
   getLimits: async () => ({ reminders: 20, schedules: 20, todos: 60, profiles: 10 }),
   openExternal: async (): Promise<void> => undefined,
   checkUpdate: async () => (q.get('fail') === 'update'
@@ -346,16 +361,21 @@ const mock = {
       }, 4500)
     }
   },
-  checkin: async (): Promise<void> => undefined,
-  dismissReminder: async (): Promise<void> => undefined,
+  checkin: async (id: string): Promise<void> => {
+    counts[id] = (counts[id] ?? 0) + 1
+    emitHandled(id)
+    emitTrayRefresh()
+  },
+  dismissReminder: async (id: string): Promise<void> => emitHandled(id),
   todoDone: async (id: string, done: boolean): Promise<void> => {
     const todo = config.todos.find((item) => item.id === id)
     if (!todo) return
     todo.doneAt = done ? Date.now() : undefined
+    if (done) emitHandled(id)
     configListeners.forEach((cb) => cb(config))
     emitTrayRefresh()
   },
-  snoozeReminder: async (): Promise<void> => undefined,
+  snoozeReminder: async (id: string): Promise<void> => emitHandled(id),
   getStats: async (): Promise<StatsSummary> => (q.get('fail') === 'stats' ? Promise.reject(new Error('io')) : stats()),
   getHeadphoneStatus: async (): Promise<HeadphoneStatus> => ({
     supported: q.get('fail') !== 'headphone',
@@ -404,7 +424,10 @@ const mock = {
     configListeners.add(cb)
     return () => configListeners.delete(cb)
   },
-  onReminderHandled: (_cb: (itemId: string) => void) => () => undefined,
+  onReminderHandled: (cb: (itemId: string) => void) => {
+    handledListeners.add(cb)
+    return () => handledListeners.delete(cb)
+  },
   /** 预览里没有 Rust 命中轮询，用 window 事件模拟：dispatchEvent(new CustomEvent('preview:overlay-hover', { detail: -1000000 })) */
   onOverlayHover: (cb: (info: { id: number | null; x: number; y: number }) => void) => {
     const handler = (event: Event): void => {
@@ -449,6 +472,9 @@ function applyEdge(): void {
 
 /** 预览开关：?capsule=0 裸文字，?mode=light|dark|system 明暗主题，?theme= 强调色，?edge=1 极端数据 */
 const q = new URLSearchParams(location.search)
+const counts: Record<string, number> = q.get('edge') === '1'
+  ? { r1: 1234, r2: 999, r3: 7, s1: 0, s2: 3 }
+  : { r1: 4, r2: 5, r3: 1, s1: 0, s2: 0 }
 if (q.get('edge') === '1') applyEdge()
 if (q.get('edge') === 'empty') {
   config = { ...config, reminders: [], schedules: [], profiles: [], activeProfile: null }

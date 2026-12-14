@@ -106,6 +106,7 @@ export function AnimatedSidebarGroup({
   label,
   active = false,
   expanded = false,
+  single = false,
   tourId,
   onSelect,
   children
@@ -114,6 +115,7 @@ export function AnimatedSidebarGroup({
   label: string
   active?: boolean
   expanded?: boolean
+  single?: boolean
   /** 新手引导要指的位置；写进 data-tour */
   tourId?: string
   onSelect: () => void
@@ -127,11 +129,12 @@ export function AnimatedSidebarGroup({
         type="button"
         data-tour={tourId}
         onClick={onSelect}
-        aria-expanded={collapsed ? undefined : expanded}
+        aria-expanded={collapsed || single ? undefined : expanded}
+        aria-current={single && active ? 'page' : undefined}
         aria-label={collapsed ? label : undefined}
         title={collapsed ? label : undefined}
         className={cn(
-          'group/menu flex h-9 w-full min-w-0 cursor-pointer items-center overflow-hidden rounded-lg text-left text-ui outline-none transition-colors',
+          'group/menu flex h-8 w-full min-w-0 cursor-pointer items-center overflow-hidden rounded-lg text-left text-ui outline-none transition-colors',
           'focus-visible:bg-accent/70 focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
           collapsed ? 'justify-center gap-0 px-0' : 'gap-2.5 px-2.5',
           active ? 'text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
@@ -155,7 +158,7 @@ export function AnimatedSidebarGroup({
         >
           {label}
         </motion.span>
-        {!collapsed && (
+        {!collapsed && !single && (
           <motion.span
             aria-hidden="true"
             initial={false}
@@ -167,7 +170,7 @@ export function AnimatedSidebarGroup({
           </motion.span>
         )}
       </button>
-      <AnimatedSidebarMenuSub open={expanded}>{children}</AnimatedSidebarMenuSub>
+      {!single && <AnimatedSidebarMenuSub open={expanded}>{children}</AnimatedSidebarMenuSub>}
     </li>
   )
 }
@@ -184,14 +187,14 @@ function AnimatedSidebarMenuSub({ open, children }: { open: boolean; children: R
           // 退场期间还留在 DOM 里，别让它挡住下面刚露出来的分组按钮
           exit={reduce ? { opacity: 0, pointerEvents: 'none' } : { height: 0, opacity: 0, pointerEvents: 'none' }}
           transition={reduce ? { duration: 0.12 } : { duration: 0.2, ease: EASE_OUT }}
-          className="m-0 mt-0.5 ml-4 flex list-none flex-col gap-0.5 overflow-hidden border-l border-border p-0 pl-2"
+          className="m-0 mt-0.5 ml-4 flex list-none flex-col gap-px overflow-hidden border-l border-border p-0 pl-2"
         >
           {items.map((child, index) => (
             <motion.li
               key={(child as React.ReactElement).key ?? index}
-              initial={reduce ? false : { opacity: 0, y: -6, filter: 'blur(3px)' }}
-              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-              transition={reduce ? { duration: 0 } : { duration: 0.18, delay: index * 0.035, ease: EASE_OUT }}
+              initial={reduce ? false : { opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={reduce ? { duration: 0 } : { duration: 0.18, delay: index * 0.012, ease: EASE_OUT }}
               className="min-w-0 list-none"
             >
               {child}
@@ -219,7 +222,7 @@ export function AnimatedSidebarMenuSubButton({
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'relative flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2.5 text-left text-xs outline-none transition-colors',
+        'relative flex h-[29px] [@media(max-height:665px)]:h-[26px] w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2.5 text-left text-xs outline-none transition-colors',
         'focus-visible:bg-accent/70 focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
         active ? 'font-medium text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
       )}

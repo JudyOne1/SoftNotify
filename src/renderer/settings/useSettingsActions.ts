@@ -67,7 +67,7 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
   const [testingSystemNotification, setTestingSystemNotification] = useState(false)
   const [lastTestedAt, setLastTestedAt] = useState<number | null>(null)
   /** 持久到保存成功或手动关闭：自动消失的 toast 不足以说明「哪一项没存上」 */
-  const [saveError, setSaveError] = useState<{ field: string; retry: () => void } | null>(null)
+  const [saveError, setSaveError] = useState<{ keys: Array<keyof Config>; field: string; retry: () => void } | null>(null)
 
   useEffect(() => {
     setLastTestedAt(config?.notificationVerifiedAt ?? null)
@@ -80,7 +80,7 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
     try {
       const next = await write(() => window.notifyAPI.setConfig(p))
       setConfig(next)
-      setSaveError(null)
+      setSaveError((error) => error?.keys.some((key) => keys.includes(key)) ? null : error)
       if (p.autostart !== undefined && next.autostart !== p.autostart) {
         show('系统没有接受自启设置，请在「系统设置 ▸ 通用 ▸ 登录项」里手动开启', 'error')
         return
@@ -93,7 +93,7 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
       if (structural || keys.length > 1) show('已保存')
     } catch {
       // 持久错误条会写明哪一项没保存成功；再弹一条会重复
-      setSaveError({ field: label, retry: () => void patch(p, field) })
+      setSaveError({ keys, field: label, retry: () => void patch(p, field) })
     }
   }
 

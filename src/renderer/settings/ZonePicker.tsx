@@ -14,7 +14,10 @@ type Handle = 'start' | 'end'
  * 值对齐到 5%，start ∈ [0,80]、end ∈ [20,100]、最小带宽 10%。
  * 手柄支持拖拽，也支持方向键/PageUp/PageDown/Home/End，键盘用户不必依赖鼠标。
  */
-export default function ZonePicker({ start, end, onChange }: Props): React.JSX.Element {
+export default function ZonePicker({ start: savedStart, end: savedEnd, onChange }: Props): React.JSX.Element {
+  const [draft, setDraft] = useState<{ start: number; end: number } | null>(null)
+  const start = draft?.start ?? savedStart
+  const end = draft?.end ?? savedEnd
   const trackRef = useRef<HTMLDivElement>(null)
   const dragging = useRef<Handle | null>(null)
   const [draggingNow, setDraggingNow] = useState<Handle | null>(null)
@@ -29,8 +32,12 @@ export default function ZonePicker({ start, end, onChange }: Props): React.JSX.E
   /** 单个手柄的数值变化统一从这里走，拖拽和键盘共用同一套边界规则 */
   function setHandle(handle: Handle, value: number): void {
     const v = Math.round(Math.min(100, Math.max(0, value)) / 5) * 5
-    if (handle === 'start') onChange(Math.max(0, Math.min(v, end - 10)), end)
-    else onChange(start, Math.min(100, Math.max(v, start + 10)))
+    const next = handle === 'start'
+      ? { start: Math.min(v, end - 10, 80), end }
+      : { start, end: Math.max(v, start + 10, 20) }
+    if (start === next.start && end === next.end) return
+    if (dragging.current) setDraft(next)
+    else onChange(next.start, next.end)
   }
 
   function beginDrag(handle: Handle, e: React.PointerEvent<HTMLDivElement>): void {
@@ -45,7 +52,11 @@ export default function ZonePicker({ start, end, onChange }: Props): React.JSX.E
     setHandle(handle, posPct(e.clientY))
   }
 
-  function endDrag(): void {
+  function endDrag(commit: boolean): void {
+    if (commit && dragging.current && (start !== savedStart || end !== savedEnd)) {
+      onChange(start, end)
+    }
+    setDraft(null)
     dragging.current = null
     setDraggingNow(null)
   }
@@ -93,15 +104,16 @@ export default function ZonePicker({ start, end, onChange }: Props): React.JSX.E
             role="slider"
             aria-label={handle === 'start' ? '区域开始' : '区域结束'}
             aria-orientation="vertical"
-            aria-valuemin={0}
-            aria-valuemax={100}
+            aria-valuemin={handle === 'start' ? 0 : Math.max(start + 10, 20)}
+            aria-valuemax={handle === 'start' ? Math.min(end - 10, 80) : 100}
             aria-valuenow={value}
             aria-valuetext={`${value}%`}
             tabIndex={0}
             onPointerDown={(e) => beginDrag(handle, e)}
             onPointerMove={onMove}
-            onPointerUp={endDrag}
-            onPointerCancel={endDrag}
+            onPointerUp={() => endDrag(true)}
+            onPointerCancel={() => endDrag(false)}
+            onLostPointerCapture={() => endDrag(false)}
             onKeyDown={(e) => onHandleKeyDown(handle, e)}
             className={cn(
               'absolute inset-x-0 flex h-4 cursor-ns-resize items-center justify-center rounded touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-inset',

@@ -57,10 +57,10 @@ describe('overdueTodos', () => {
 })
 
 describe('nextTodo', () => {
-  it('在所有待发提醒里取最早，跳过已完成/已提醒/已过发送时刻的', () => {
+  it('在所有待发提醒里取最早，跳过已完成/已提醒/已过期的', () => {
     const now = at(20, 10)
     const list = [
-      todo({ id: 'past', dueAt: at(20, 10, 30), leadMinutes: 60 }),
+      todo({ id: 'past', dueAt: at(20, 9, 30), leadMinutes: 60 }),
       todo({ id: 'later', dueAt: at(20, 13), leadMinutes: 15 }),
       todo({ id: 'earlier', dueAt: at(20, 12), leadMinutes: 30 }),
       todo({ id: 'done', dueAt: at(20, 11), leadMinutes: 0, doneAt: at(20, 9) }),
@@ -68,6 +68,12 @@ describe('nextTodo', () => {
     ]
     expect(nextTodo(list, now)?.todo.id).toBe('earlier')
     expect(nextTodo(list, now)?.at).toBe(at(20, 11, 30))
+  })
+
+  it('错过提前提醒后，到点仍可提醒一次', () => {
+    const item = todo({ id: 'lead', dueAt: at(20, 10, 30), leadMinutes: 60 })
+    expect(nextTodo([item], at(20, 10))?.at).toBe(item.dueAt)
+    expect(nextTodo([item], item.dueAt)).toBeNull()
   })
 
   it('没有可排的待办时返回 null', () => {

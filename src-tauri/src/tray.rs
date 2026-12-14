@@ -57,17 +57,14 @@ fn status_text(cfg: &Config, state: &State<AppState>) -> String {
             .unwrap_or_else(|| "稍后".into());
         return format!("SoftNotify：暂时暂停 · 至 {time}");
     }
-    if state.pomodoro.is_active() {
+    if state.pomodoro.is_suppressing() {
         let min = (state.pomodoro.remaining_ms() as f64 / 60_000.0)
             .ceil()
             .max(1.0) as i64;
-        return match state.pomodoro.phase() {
-            Some(Phase::Focus) => format!("SoftNotify：专注中 · 剩余 {min} 分钟"),
-            _ => format!("SoftNotify：休息中 · 剩余 {min} 分钟"),
-        };
+        return format!("SoftNotify：专注中 · 剩余 {min} 分钟");
     }
-    if crate::meeting::is_manual_meeting() {
-        return "SoftNotify：会议模式（手动）".into();
+    if crate::meeting::is_meeting() {
+        return "SoftNotify：会议免打扰".into();
     }
     if cfg.fullscreen_detect && crate::fullscreen::is_fullscreen_app() {
         return "SoftNotify：全屏应用中（免打扰）".into();
@@ -79,6 +76,9 @@ fn status_text(cfg: &Config, state: &State<AppState>) -> String {
         chrono::Local::now(),
     ) {
         return format!("SoftNotify：安静时段（至 {}）", cfg.quiet_end);
+    }
+    if state.pomodoro.phase() == Some(Phase::Break) {
+        return "SoftNotify：休息中".into();
     }
     let base = {
         let mirror = state.next_mirror.lock().unwrap();
@@ -378,9 +378,10 @@ fn handle_menu_event(app: &AppHandle, id: &str) {
                         .config
                         .paused_until
                         .is_some_and(|until| until > chrono::Local::now().timestamp_millis());
-                store.config.paused = !pause_active;
-                store.config.paused_until = None;
-                store.save();
+                if let Err(error) = store.apply_patch(json!({"paused": !pause_active, "pausedUntil": null})) {
+                    eprintln!("[tray] failed to change pause state: {error}");
+                    return;
+                }
             }
             crate::apply_config_change(app);
         }
@@ -410,7 +411,7 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
         || cfg
             .todos
             .iter()
-            .any(|item| item.done_at.is_none() && !item.notified);
+            .any(|item| item.done_at.is_none() && !item.notified && item.due_at > now.timestamp_millis());
     let (kind, label, detail, resume_at) = if cfg.paused {
         ("paused", "已暂停", "所有自动提醒暂时停止".to_string(), None)
     } else if let Some(until) = cfg
@@ -418,13 +419,15 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
         .filter(|until| *until > now.timestamp_millis())
     {
         ("paused", "暂时暂停", "到时间后自动恢复提醒".to_string(), Some(until))
-    } else if state.pomodoro.is_active() {
-        match state.pomodoro.phase() {
-            Some(Phase::Break) => ("break", "休息中", "休息结束后会提醒你".to_string(), None),
-            _ => ("focus", "专注中", "其他提醒暂时静默".to_string(), None),
-        }
-    } else if crate::meeting::is_manual_meeting() {
-        ("meeting", "会议模式", "手动免打扰已开启".to_string(), None)
+    } else if state.pomodoro.is_suppressing() {
+        ("focus", "专注中", "其他提醒暂时静默".to_string(), None)
+    } else if crate::meeting::is_meeting() {
+        let detail = if crate::meeting::is_manual_meeting() {
+            "手动免打扰已开启"
+        } else {
+            "检测到设备正在使用，提醒暂时静默"
+        };
+        ("meeting", "会议模式", detail.to_string(), None)
     } else if cfg.fullscreen_detect && crate::fullscreen::is_fullscreen_app() {
         (
             "fullscreen",
@@ -439,6 +442,8 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
         now,
     ) {
         ("quiet", "安静时段", format!("{} 自动恢复", cfg.quiet_end), None)
+    } else if state.pomodoro.phase() == Some(Phase::Break) {
+        ("break", "休息中", "其他提醒按计划出现".to_string(), None)
     } else if !has_enabled {
         (
             "empty",
@@ -462,6 +467,7 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
                     "id": id,
                     "name": item.name(),
                     "at": at,
+                    "ignoreQuiet": item.ignore_quiet(),
                     "kind": match prefix {
                         "s" => "schedule",
                         "t" => "todo",
@@ -471,28 +477,15 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
             })
     };
 
-    let mut goal_items = 0usize;
-    let mut goals_completed = 0usize;
-    for item in cfg
-        .reminders
-        .iter()
-        .filter(|item| cfg.item_in_effect(&format!("r:{}", item.id), item.enabled, now))
-    {
-        if let Some(goal) = item.daily_goal.filter(|goal| *goal > 0) {
+    let counts = state.stats.today_by_item();
+    let goals = cfg.reminders.iter().filter(|r| r.enabled).map(|r| (&r.id, r.daily_goal))
+        .chain(cfg.schedules.iter().filter(|s| s.enabled).map(|s| (&s.id, s.daily_goal)));
+    let mut goal_items = 0;
+    let mut goals_completed = 0;
+    for (id, goal) in goals {
+        if let Some(goal) = goal.filter(|goal| *goal > 0) {
             goal_items += 1;
-            if state.stats.today_count_for(&item.id) >= goal as usize {
-                goals_completed += 1;
-            }
-        }
-    }
-    for item in cfg
-        .schedules
-        .iter()
-        .filter(|item| cfg.item_in_effect(&format!("s:{}", item.id), item.enabled, now))
-    {
-        if let Some(goal) = item.daily_goal.filter(|goal| *goal > 0) {
-            goal_items += 1;
-            if state.stats.today_count_for(&item.id) >= goal as usize {
+            if counts.get(id).copied().unwrap_or_default() >= goal as usize {
                 goals_completed += 1;
             }
         }
@@ -519,7 +512,8 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
         "status": { "kind": kind, "label": label, "detail": detail, "resumeAt": resume_at },
         "next": next,
         "today": {
-            "checkins": state.stats.today_checkin_count(),
+            "checkins": counts.values().sum::<usize>(),
+            "byItem": counts,
             "goalItems": goal_items,
             "goalsCompleted": goals_completed,
             "focusSessions": state.stats.today_focus_count(),
@@ -553,7 +547,7 @@ pub fn refresh_tray(app: &AppHandle) {
         let _ = tray.set_menu(Some(menu));
     }
     /* 广播而不是只发给托盘面板：设置窗口里那枚「正常运行 / 专注中」也靠这个事件翻身，
-       否则它只能等自己的 3 秒轮询，点完要过几秒才变。 */
+       否则它只能等下一次轮询，点完要过几秒才变。 */
     let _ = app.emit("tray:refresh", ());
 }
 

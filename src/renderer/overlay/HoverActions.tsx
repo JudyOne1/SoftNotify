@@ -42,7 +42,7 @@ export default function HoverActions({
           onSnooze()
         }}
       >
-        +5 延迟
+        5 分钟后
       </button>
       {canDismiss && (
         <button
