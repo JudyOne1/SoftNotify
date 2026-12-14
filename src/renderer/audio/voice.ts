@@ -1,5 +1,6 @@
 import type { HeadphoneStatus, ReminderPayload, VoiceLevel, VoiceOverlap } from '@shared/types'
 import { playReminderSound } from './player'
+import { sharedAudioContext } from './chime'
 
 const DEFAULT_PACK = 'softnotify-zh-announce'
 const DEFAULT_GAP_MS = 250
@@ -46,26 +47,68 @@ export function shouldPlayForHeadphones(headphonesOnly: boolean, status?: Headph
   return status.headphones
 }
 
+/** 解码后的语音缓存：同一个片段重复播放不用重新 fetch + decode */
+const voiceBuffers = new Map<string, AudioBuffer>()
+
+async function loadVoiceBuffer(ac: AudioContext, url: string): Promise<AudioBuffer> {
+  const cached = voiceBuffers.get(url)
+  if (cached) return cached
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`voice clip ${response.status}`)
+  const buffer = await ac.decodeAudioData(await response.arrayBuffer())
+  voiceBuffers.set(url, buffer)
+  return buffer
+}
+
+/**
+ * 用 Web Audio 播语音，不用 <audio>。
+ *
+ * WebKit 里 <audio> 一出声，这扇窗口就会被系统登记成「正在播放」的应用：macOS 会把
+ * F8（播放/暂停媒体键）路由给它，用户按 F8 想开音乐软件时反而被我们接住。
+ * AudioBufferSourceNode 不参与媒体会话，出声一样，但不会抢媒体键。
+ */
 async function playVoice(url: string, volume: number): Promise<void> {
   if (volume <= 0) return
-  const audio = new Audio(url)
-  audio.volume = Math.min(1, Math.max(0, volume))
+  const ac = sharedAudioContext()
+  if (!ac) throw new Error('audio context unavailable')
+  if (ac.state === 'suspended') {
+    try {
+      await ac.resume()
+    } catch {
+      // 恢复失败就在下面用当前状态继续试一次
+    }
+  }
+  const buffer = await loadVoiceBuffer(ac, url)
   await new Promise<void>((resolve, reject) => {
+    const source = ac.createBufferSource()
+    source.buffer = buffer
+    const gain = ac.createGain()
+    gain.gain.value = Math.min(1, Math.max(0, volume))
+    source.connect(gain)
+    gain.connect(ac.destination)
     let settled = false
     let timer: number | undefined
     const finish = (ok: boolean): void => {
       if (settled) return
       settled = true
       if (timer !== undefined) window.clearTimeout(timer)
-      audio.pause()
-      audio.removeAttribute('src')
+      try {
+        source.stop()
+      } catch {
+        // 已经自然播完
+      }
+      source.disconnect()
+      gain.disconnect()
       if (ok) resolve()
       else reject(new Error('voice clip unavailable'))
     }
     timer = window.setTimeout(() => finish(false), VOICE_WATCHDOG_MS)
-    audio.addEventListener('ended', () => finish(true), { once: true })
-    audio.addEventListener('error', () => finish(false), { once: true })
-    void audio.play().catch(() => finish(false))
+    source.onended = () => finish(true)
+    try {
+      source.start()
+    } catch {
+      finish(false)
+    }
   })
 }
 

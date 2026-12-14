@@ -4,39 +4,39 @@ const { playReminderSoundMock } = vi.hoisted(() => ({ playReminderSoundMock: vi.
 const { headphoneStatusMock } = vi.hoisted(() => ({
   headphoneStatusMock: vi.fn(async () => ({ supported: true, headphones: false }))
 }))
+const { fakeAudioContext } = vi.hoisted(() => ({
+  fakeAudioContext: {
+    state: 'running',
+    destination: {},
+    resume: async () => undefined,
+  } as Record<string, unknown>
+}))
 vi.mock('../src/renderer/audio/player', () => ({ playReminderSound: playReminderSoundMock }))
+vi.mock('../src/renderer/audio/chime', () => ({ sharedAudioContext: () => fakeAudioContext }))
 
 type AudioBehavior = 'ended' | 'error' | 'hang'
 const behaviors: AudioBehavior[] = []
-const instances: FakeAudio[] = []
+const instances: FakeSource[] = []
+let lastUrl = ''
 
-class FakeAudio {
-  volume = 1
-  paused = false
-  removedSrc = false
-  private listeners = new Map<string, Array<() => void>>()
-  constructor(public url: string) {
+/** 语音现在走 Web Audio（AudioBufferSourceNode），不再用 <audio> */
+class FakeSource {
+  url = lastUrl
+  buffer: unknown = null
+  onended: (() => void) | null = null
+  constructor() {
     instances.push(this)
   }
-  addEventListener(type: string, cb: () => void): void {
-    const list = this.listeners.get(type) ?? []
-    list.push(cb)
-    this.listeners.set(type, list)
+  stopped = false
+  connect(): void {}
+  disconnect(): void {}
+  stop(): void {
+    this.stopped = true
   }
-  removeAttribute(name: string): void {
-    if (name === 'src') this.removedSrc = true
-  }
-  pause(): void {
-    this.paused = true
-  }
-  play(): Promise<void> {
+  start(): void {
     const behavior = behaviors.shift() ?? 'ended'
-    if (behavior === 'error') return Promise.reject(new Error('clip missing'))
-    if (behavior === 'ended') setTimeout(() => this.emit('ended'), 100)
-    return Promise.resolve()
-  }
-  private emit(type: string): void {
-    for (const cb of this.listeners.get(type) ?? []) cb()
+    if (behavior === 'error') throw new Error('clip missing')
+    if (behavior === 'ended') setTimeout(() => this.onended?.(), 100)
   }
 }
 
@@ -50,7 +50,13 @@ beforeEach(async () => {
     clearTimeout: globalThis.clearTimeout,
     notifyAPI: { getHeadphoneStatus: headphoneStatusMock }
   })
-  vi.stubGlobal('Audio', FakeAudio)
+  vi.stubGlobal('fetch', async (url: string) => {
+    lastUrl = url
+    return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) }
+  })
+  fakeAudioContext.createBufferSource = () => new FakeSource()
+  fakeAudioContext.createGain = () => ({ gain: { value: 0 }, connect(): void {}, disconnect(): void {} })
+  fakeAudioContext.decodeAudioData = async (data: ArrayBuffer) => data
   voice = await import('../src/renderer/audio/voice')
 })
 
@@ -215,8 +221,7 @@ describe('播放队列', () => {
 
     voice.playReminderSequence(job({ itemId: 'r2', voiceClipId: 'eye' }))
     await vi.advanceTimersByTimeAsync(voice.VOICE_WATCHDOG_MS)
-    expect(instances[0].paused).toBe(true)
-    expect(instances[0].removedSrc).toBe(true)
+    expect(instances[0].stopped).toBe(true)
 
     await vi.advanceTimersByTimeAsync(250)
     await vi.advanceTimersByTimeAsync(100)

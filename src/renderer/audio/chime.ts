@@ -37,6 +37,11 @@ export function unlockAudio(): void {
   audioCtx()
 }
 
+/** 语音也走同一个 AudioContext：不用 <audio>，免得被系统当成媒体会话抢走媒体键 */
+export function sharedAudioContext(): AudioContext | null {
+  return audioCtx()
+}
+
 interface ToneOpts {
   type: OscillatorType
   from: number
