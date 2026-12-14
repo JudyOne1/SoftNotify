@@ -31,7 +31,7 @@
 
 ## 下载
 
-前往 [GitHub Releases](https://github.com/JudyOne1/SoftNotify/releases/latest) 获取最新版本（当前 `0.8.1`）。
+前往 [GitHub Releases](https://github.com/JudyOne1/SoftNotify/releases/latest) 获取最新版本（当前 `0.8.2`）。
 
 | 平台 | 安装包 | 状态 |
 | --- | --- | --- |
@@ -39,6 +39,8 @@
 | macOS Apple Silicon | DMG | 实验性支持，未签名 |
 | macOS Intel | DMG | 实验性支持，未签名 |
 | Linux x64 | AppImage、DEB | 实验性支持 |
+
+应用内「应用与数据 → 关于与更新」也能查版本、看更新记录和检查更新。
 
 macOS 与 Linux 版本由 GitHub Actions 在对应原生系统上构建。会议检测、全屏检测、空闲统计与耳机检测都已覆盖 Windows 与 macOS（macOS 的会议检测读的是麦克风占用状态，系统没有公开的摄像头占用接口）；Linux 上这些系统级检测会自动降级，不影响基础提醒、日程、弹幕、专注模式与托盘功能。
 
@@ -52,6 +54,8 @@ macOS 与 Linux 版本由 GitHub Actions 在对应原生系统上构建。会议
 | 四类提醒 | 间隔循环、每日/每周/指定日期日程、待办事项，外加模式整体切换 |
 | 快捷响应 | 直接完成、稍后提醒或忽略；半透明胶囊样式可自由开关 |
 | 语音播报 | 提醒到达时可念出内容，温柔播报语音包随应用分发，支持设成仅耳机时播放 |
+| 提肛节奏卡 | 跟着做的提醒：右下角卡片按「收紧 3 秒 / 放松 3 秒」打拍子，一组 10 次、可暂停，练习要点与出处就在卡片里 |
+| 提示音色 | 13 个内置音色，分「清亮 / 柔和」两段；柔和组低音区、慢起音、带低通，不容易惊到人 |
 | 待办清单 | 给一件事定时刻并设置提前提醒，完成项滑入已完成区并可撤销删除 |
 | 专注模式 | 内置 25 / 45 / 60 分钟专注计时，专注期间自动静默其他提醒 |
 | 场景模式 | 将工作、休息、周末等提醒组合保存为模式，按时间规则自动切换 |
@@ -180,7 +184,7 @@ npm run tauri build
 
 ## 发版
 
-1. 三处版本号同步：`package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json`。
+1. 五处版本号同步：`package.json`、`package-lock.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock`、`src-tauri/tauri.conf.json`。
 2. 在 [CHANGELOG.md](./CHANGELOG.md) 顶部补一节 `## [x.y.z]`。
 3. 打标签并推送：
 
@@ -203,9 +207,9 @@ CHANGELOG 里对应版本的那一节，不需要另外维护一份发版说明�
 
 ## 项目状态
 
-当前版本 `0.8.1`，正在持续完善中。这一版主要在处理 macOS 上的实际可用性：修掉了提醒触发时的主线程死锁、
-补上 macOS 会议检测与听觉健康的设备纠正，并把模式页、待办编辑器与下拉选择的手感重新捋了一遍。
-完整改动见 [CHANGELOG.md](./CHANGELOG.md)。
+当前版本 `0.8.2`，正在持续完善中。这一版加了提肛练习的节奏卡（右下角跟着做、可暂停），
+补了六个更柔和的提示音并把音色按「清亮 / 柔和」分段，同时把四个列表页的新建按钮统一收进标题行、
+长选项改成两列网格，下拉与弹层的动效也整体提速。完整改动见 [CHANGELOG.md](./CHANGELOG.md)。
 
 接下来想做的事：
 
