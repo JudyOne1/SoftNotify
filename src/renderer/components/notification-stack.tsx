@@ -188,7 +188,7 @@ export function NotificationStack({
   const visibleItems = items.slice(0, Math.max(1, maxVisible))
   const primaryItem = visibleItems[0]
   const transition: Transition = reduce ? { duration: 0 } : SPRING_LAYOUT
-  const cardTransition: Transition = reduce ? { duration: 0 } : { duration: 0.32, ease: EASE_OUT }
+  const cardTransition: Transition = reduce ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }
   const backgroundTransition: Transition = reduce ? { duration: 0 } : { duration: 0.26, ease: EASE_OUT }
 
   if (!primaryItem) {
@@ -288,9 +288,11 @@ export function NotificationStack({
               <motion.span
                 key={item.id}
                 layout="position"
-                initial={false}
+                /* 新卡片淡入并轻轻上浮 8px（200ms）；已有卡片不会重播，因为只在挂载时跑一次 initial */
+                initial={reduce ? false : { opacity: 0, y: 8 }}
                 animate={{
                   y: isExpanded ? 0 : index * STACK_PEEK,
+                  opacity: 1,
                   clipPath: isExpanded
                     ? 'inset(0px 0px round 16px)'
                     : `inset(0px ${index * STACK_INSET}px round 16px)`
