@@ -440,8 +440,8 @@ pub struct Config {
     pub zone_end: u32,
     #[serde(default = "default_theme_mode")]
     pub theme_mode: String,
-    /// 弹幕胶囊与角落卡片是否跟随明暗主题；默认关（固定深底白字，飘在任意桌面上都清晰）
-    #[serde(default)]
+    /// 弹幕胶囊与角落卡片是否跟随明暗主题；默认跟随（浅色界面下深底白字太突兀）
+    #[serde(default = "default_true")]
     pub danmaku_follow_theme: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settings_window: Option<SettingsWindow>,
