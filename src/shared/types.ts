@@ -1,5 +1,6 @@
 /** 合成提示音音色（chime.ts 引擎渲染） */
 export type SoundPreset =
+  | 'boarding' | 'soft'
   | 'classic' | 'windchime' | 'water' | 'knock' | 'musicbox'
   | 'marimba' | 'kalimba' | 'dingdong' | 'bell' | 'crystal' | 'birds'
   | 'bubble' | 'zen' | 'harp' | 'sparkle' | 'flute'

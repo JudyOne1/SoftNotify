@@ -1,6 +1,8 @@
 import type { SoundPreset } from '@shared/types'
 
 export const SOUND_PRESETS: Array<{ value: SoundPreset; label: string }> = [
+  { value: 'boarding', label: '登机' },
+  { value: 'soft', label: '轻响' },
   { value: 'classic', label: '经典双音' },
   { value: 'windchime', label: '风铃' },
   { value: 'water', label: '水滴' },
@@ -38,7 +40,7 @@ export function unlockAudio(): void {
 function tone(
   ac: AudioContext,
   volume: number,
-  opts: { type: OscillatorType; from: number; to?: number; start: number; dur: number; attack?: number; peak?: number }
+  opts: { type: OscillatorType; from: number; to?: number; start: number; dur: number; attack?: number; peak?: number; lowpass?: number }
 ): void {
   const osc = ac.createOscillator()
   const gain = ac.createGain()
@@ -52,7 +54,17 @@ function tone(
   gain.gain.setValueAtTime(0, t0)
   gain.gain.linearRampToValueAtTime(peak, t0 + (opts.attack ?? 0.02))
   gain.gain.exponentialRampToValueAtTime(0.0001, t0 + opts.dur)
-  osc.connect(gain)
+  /* 低通削掉高频的「亮」：同一条旋律，过了 1kHz 就不再扎耳朵 */
+  if (opts.lowpass) {
+    const lp = ac.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(opts.lowpass, t0)
+    lp.Q.setValueAtTime(0.4, t0)
+    osc.connect(lp)
+    lp.connect(gain)
+  } else {
+    osc.connect(gain)
+  }
   gain.connect(ac.destination)
   osc.start(t0)
   osc.stop(t0 + opts.dur + 0.05)
@@ -73,6 +85,19 @@ export function playPreset(preset: SoundPreset, volume: number, retried = false)
   }
 
   switch (preset) {
+    case 'boarding': {
+      // 低八度的三音：G3 → C4 → E4。起音 90ms，低通 1.2kHz，峰值 0.14
+      tone(ac, volume, { type: 'sine', from: 196.0, start: 0, dur: 2.2, attack: 0.09, peak: 0.14, lowpass: 1200 })
+      tone(ac, volume, { type: 'sine', from: 261.63, start: 0.34, dur: 2.2, attack: 0.09, peak: 0.14, lowpass: 1200 })
+      tone(ac, volume, { type: 'sine', from: 329.63, start: 0.68, dur: 2.4, attack: 0.09, peak: 0.13, lowpass: 1200 })
+      break
+    }
+    case 'soft': {
+      // 只有两次触发：C4 → G4 纯四度。起音 110ms，低通 1kHz，最不容易惊到人
+      tone(ac, volume, { type: 'sine', from: 261.63, start: 0, dur: 2.4, attack: 0.11, peak: 0.13, lowpass: 1000 })
+      tone(ac, volume, { type: 'sine', from: 392.0, start: 0.45, dur: 2.6, attack: 0.11, peak: 0.13, lowpass: 1000 })
+      break
+    }
     case 'classic': {
       // A5 → D6 双音
       tone(ac, volume, { type: 'sine', from: 880, start: 0, dur: 0.9 })
