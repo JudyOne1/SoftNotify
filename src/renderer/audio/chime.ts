@@ -1,19 +1,19 @@
 import type { SoundPreset } from '@shared/types'
 
-export const SOUND_PRESETS: Array<{ value: SoundPreset; label: string; group: '原声' | '新增' }> = [
-  { value: 'classic', label: '经典双音', group: '原声' },
-  { value: 'musicbox', label: '八音盒', group: '原声' },
-  { value: 'dingdong', label: '叮咚', group: '原声' },
-  { value: 'bell', label: '银铃', group: '原声' },
-  { value: 'crystal', label: '水晶', group: '原声' },
-  { value: 'zen', label: '禅钟', group: '原声' },
-  { value: 'flute', label: '短笛', group: '原声' },
-  { value: 'boarding', label: '登机', group: '新增' },
-  { value: 'soft', label: '轻响', group: '新增' },
-  { value: 'fall', label: '落下', group: '新增' },
-  { value: 'fifth', label: '五度', group: '新增' },
-  { value: 'triplet', label: '三连', group: '新增' },
-  { value: 'echo', label: '回声', group: '新增' }
+export const SOUND_PRESETS: Array<{ value: SoundPreset; label: string; group: '清亮' | '柔和' }> = [
+  { value: 'classic', label: '经典双音', group: '清亮' },
+  { value: 'musicbox', label: '八音盒', group: '清亮' },
+  { value: 'dingdong', label: '叮咚', group: '清亮' },
+  { value: 'bell', label: '银铃', group: '清亮' },
+  { value: 'crystal', label: '水晶', group: '清亮' },
+  { value: 'zen', label: '禅钟', group: '清亮' },
+  { value: 'flute', label: '短笛', group: '清亮' },
+  { value: 'boarding', label: '登机', group: '柔和' },
+  { value: 'soft', label: '轻响', group: '柔和' },
+  { value: 'fall', label: '落下', group: '柔和' },
+  { value: 'fifth', label: '五度', group: '柔和' },
+  { value: 'triplet', label: '三连', group: '柔和' },
+  { value: 'echo', label: '回声', group: '柔和' }
 ]
 
 export function isValidPreset(v: unknown): v is SoundPreset {
