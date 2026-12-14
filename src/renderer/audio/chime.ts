@@ -9,7 +9,11 @@ export const SOUND_PRESETS: Array<{ value: SoundPreset; label: string; group: '�
   { value: 'zen', label: '禅钟', group: '原声' },
   { value: 'flute', label: '短笛', group: '原声' },
   { value: 'boarding', label: '登机', group: '新增' },
-  { value: 'soft', label: '轻响', group: '新增' }
+  { value: 'soft', label: '轻响', group: '新增' },
+  { value: 'fall', label: '落下', group: '新增' },
+  { value: 'fifth', label: '五度', group: '新增' },
+  { value: 'triplet', label: '三连', group: '新增' },
+  { value: 'echo', label: '回声', group: '新增' }
 ]
 
 export function isValidPreset(v: unknown): v is SoundPreset {
@@ -99,6 +103,31 @@ export function playPreset(preset: SoundPreset, volume: number, retried = false)
       // 只有两次触发：C4 → G4 纯四度。起音 110ms，低通 1kHz，最不容易惊到人
       tone(ac, volume, { type: 'sine', from: 261.63, start: 0, dur: 2.4, attack: 0.11, peak: 0.13, lowpass: 1000 })
       tone(ac, volume, { type: 'sine', from: 392.0, start: 0.45, dur: 2.6, attack: 0.11, peak: 0.13, lowpass: 1000 })
+      break
+    }
+    case 'fall': {
+      // 落下：E4 → A3 下行，收束感
+      tone(ac, volume, { type: 'sine', from: 329.63, start: 0, dur: 2.2, attack: 0.10, peak: 0.14, lowpass: 1100 })
+      tone(ac, volume, { type: 'sine', from: 220.0, start: 0.40, dur: 2.8, attack: 0.12, peak: 0.13, lowpass: 900 })
+      break
+    }
+    case 'fifth': {
+      // 五度：C4 + G4 同时轻响一记
+      tone(ac, volume, { type: 'sine', from: 261.63, start: 0, dur: 2.8, attack: 0.12, peak: 0.11, lowpass: 1000 })
+      tone(ac, volume, { type: 'sine', from: 392.0, start: 0, dur: 2.8, attack: 0.12, peak: 0.10, lowpass: 1000 })
+      break
+    }
+    case 'triplet': {
+      // 三连：A3 → C4 → E4，快而轻
+      tone(ac, volume, { type: 'sine', from: 220.0, start: 0, dur: 1.8, attack: 0.08, peak: 0.10, lowpass: 1000 })
+      tone(ac, volume, { type: 'sine', from: 261.63, start: 0.28, dur: 1.8, attack: 0.08, peak: 0.10, lowpass: 1000 })
+      tone(ac, volume, { type: 'sine', from: 329.63, start: 0.56, dur: 2.2, attack: 0.08, peak: 0.10, lowpass: 1000 })
+      break
+    }
+    case 'echo': {
+      // 回声：G4 一记，半秒后更轻地重复
+      tone(ac, volume, { type: 'sine', from: 392.0, start: 0, dur: 1.6, attack: 0.10, peak: 0.13, lowpass: 1200 })
+      tone(ac, volume, { type: 'sine', from: 392.0, start: 0.55, dur: 2.2, attack: 0.14, peak: 0.07, lowpass: 900 })
       break
     }
     case 'classic': {

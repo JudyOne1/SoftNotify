@@ -5,6 +5,10 @@ const PRESET_DURATION_MS: Record<SoundPreset, number> = {
   /* 新加的两个尾巴长，但指数衰减到 2 秒时基本听不见了，别让语音等太久 */
   boarding: 2200,
   soft: 2300,
+  fall: 2400,
+  fifth: 2600,
+  triplet: 2200,
+  echo: 2400,
   classic: 1200,
   windchime: 1500,
   water: 500,
