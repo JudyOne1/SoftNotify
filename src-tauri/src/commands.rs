@@ -63,7 +63,11 @@ pub fn notify_test(app: AppHandle, state: State<AppState>, item_id: Option<Strin
 /// 记下这次点击，供设置里的「系统权限」显示「上次验证：……」；不广播 config:changed，
 /// 否则主窗口会把它当成别的窗口改过配置而弹提示。
 #[tauri::command]
-pub fn notify_system_test(app: AppHandle, state: State<AppState>) -> Result<Value, String> {
+pub fn notify_system_test(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    state: State<AppState>,
+) -> Result<Value, String> {
     use tauri_plugin_notification::NotificationExt;
     app
         .notification()
@@ -73,7 +77,9 @@ pub fn notify_system_test(app: AppHandle, state: State<AppState>) -> Result<Valu
         .show()
         .map_err(|error| error.to_string())?;
     let verified_at = chrono::Local::now().timestamp_millis();
-    state.store.lock().unwrap().apply_patch(json!({ "notificationVerifiedAt": verified_at }))?;
+    if window.label() != "welcome-tour" {
+        state.store.lock().unwrap().apply_patch(json!({ "notificationVerifiedAt": verified_at }))?;
+    }
     Ok(json!({ "verifiedAt": verified_at }))
 }
 
@@ -354,17 +360,32 @@ pub fn open_main_window(app: AppHandle, section: String) {
     });
 }
 
-/// 欢迎页结束/跳过：先把当前配置落盘（跳过也算看过），稍后关掉欢迎窗，再打开唯一的主设置窗。
+/// 重看只关闭调用窗口，回到原设置页。首次引导（含跳过）才需要落盘并进入今天页。
 #[tauri::command]
-pub fn finish_welcome(app: AppHandle, state: State<AppState>) -> Result<(), String> {
-    state.store.lock().unwrap().save()?;
+pub fn finish_welcome(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    state: State<AppState>,
+) -> Result<(), String> {
+    match window.label() {
+        "welcome-tour" => {
+            window.close().map_err(|error| error.to_string())?;
+            if let Some(settings) = app.get_webview_window("settings") {
+                let _ = settings.unminimize();
+                let _ = settings.set_focus();
+            } else {
+                open_main_window(app, "app".into());
+            }
+            return Ok(());
+        }
+        "welcome" => state.store.lock().unwrap().save()?,
+        _ => return Err("只能从引导窗口结束引导".into()),
+    }
     drop(state);
     // 先让 IPC 响应回到前端，再关窗；关窗与创建下一个 WebView 也要拉开间隔，避免 Windows 空白窗壳
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(30));
-        if let Some(win) = app.get_webview_window("welcome") {
-            let _ = win.close();
-        }
+        let _ = window.close();
         std::thread::sleep(std::time::Duration::from_millis(120));
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || crate::settings::open_settings_to(&handle, "today"));
@@ -373,7 +394,7 @@ pub fn finish_welcome(app: AppHandle, state: State<AppState>) -> Result<(), Stri
 }
 
 #[tauri::command]
-pub fn open_welcome_tour(app: AppHandle) {
+pub async fn open_welcome_tour(app: AppHandle) {
     crate::settings::open_welcome_tour(&app);
 }
 

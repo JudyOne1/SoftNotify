@@ -10,8 +10,12 @@
 }
 
 .dm-sample {
-  background: linear-gradient(125deg, #475d7c, #7f93ab 65%, #a7bbca);
+  background: linear-gradient(125deg, #243552, #425b7e 65%, #627e98);
   color: #f9fafb;
+}
+
+:root[data-theme='light'] .dm-sample {
+  background: linear-gradient(125deg, #a4c8db, #c9e2e8 65%, #e6eced);
 }
 
 :root[data-theme='light'] .dm-sample.dm-follow-theme {
@@ -692,12 +696,21 @@
   color: var(--muted-foreground);
 }
 
+/* 设置预览与桌面共用强调色，重要提醒保留专属描边。 */
+[data-palette='custom'] .danmaku-capsule:not(.danmaku-important):not(:hover) {
+  border-color: color-mix(in srgb, var(--dm-accent) 65%, transparent);
+}
+[data-palette='custom'] .danmaku-capsule .danmaku-copy {
+  color: color-mix(in srgb, var(--dm-accent) 32%, currentColor);
+}
+
 .dm-follow-theme .danmaku-escalated {
   background: color-mix(in srgb, var(--popover) 96%, transparent);
 }
 
 .dm-follow-theme .dm-card {
   border-color: var(--border);
+  border-left-color: var(--dm-accent);
   background: color-mix(in srgb, var(--popover) 94%, transparent);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
   color: var(--foreground);

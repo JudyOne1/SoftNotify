@@ -73,24 +73,17 @@ export default function HearingSection({ config, actions }: { config: Config; ac
 
   return (
     <>
-      <SettingsGroup
-        icon={<BarChart3 />}
-        title="每天戴耳机听了多久"
-        hint="只统计耳机在播放的秒数，后端每 10 秒采一次；这里看最近 7 天"
-      >
-        <SettingsRow label="最近 7 天" hint="鼠标停在柱子上看当天听了多久" wide>
+      <SettingsGroup icon={<BarChart3 />} title="耳机播放时长">
+        <SettingsRow label="最近 7 天" wide>
           <HearingChart daily={stats ? (stats.hearingDaily ?? {}) : null} />
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup icon={<Headphones />} title="耳机状态" hint="每 3 秒刷新一次；不录音，只读输出设备和播放状态">
-        <SettingsRow label="当前识别" hint="换输出设备时这里会跟着变" wide>
+      <SettingsGroup icon={<Headphones />} title="输出设备" hint="仅读取设备和播放状态，不录音">
+        <SettingsRow label="当前识别" wide>
           <HearingStatusCard status={status} />
         </SettingsRow>
-      </SettingsGroup>
-
-      <SettingsGroup icon={<Headphones />} title="设备列表" hint="自动判断只看设备名和连接方式（蓝牙默认当耳机、内置扬声器按插孔判断），认错就在这里改">
-        <SettingsRow label="设备识别" hint="每台设备单独记，换回来还是自动" wide>
+        <SettingsRow label="设备识别" wide>
           <DeviceList
             devices={config.headphoneDevices}
             current={status?.deviceName ?? null}
@@ -126,6 +119,7 @@ function formatListen(seconds: number): string {
  * 今天那根高亮。全为 0 时说一句话，不画一排看不出高低的柱子。
  */
 function HearingChart({ daily }: { daily: Record<string, number> | null }): React.JSX.Element {
+  const [activeDay, setActiveDay] = useState<string | null>(null)
   const days = useMemo(() => {
     const today = new Date()
     return Array.from({ length: CHART_DAYS }, (_, index) => {
@@ -136,7 +130,6 @@ function HearingChart({ daily }: { daily: Record<string, number> | null }): Reac
       return {
         key,
         seconds: daily?.[key] ?? 0,
-        isToday,
         label: isToday ? '今天' : `${date.getMonth() + 1}/${date.getDate()}`
       }
     })
@@ -153,39 +146,36 @@ function HearingChart({ daily }: { daily: Record<string, number> | null }): Reac
     )
   }
 
-  const todaySeconds = days[days.length - 1].seconds
+  const active = days.find((day) => day.key === activeDay) ?? days[days.length - 1]
   return (
     <div className="w-full rounded-md bg-muted/50 px-3 py-2.5">
-      <div className="mb-2 flex items-baseline gap-1.5">
-        <span className="text-value font-semibold tabular-nums">{formatListen(todaySeconds)}</span>
-        <span className="text-note text-muted-foreground">今天已听</span>
-      </div>
-      <div className="flex h-24 items-end gap-1.5">
+      <output className="mb-2 flex items-baseline gap-2">
+        <span className="text-ui text-muted-foreground">{active.label}</span>
+        <span className="text-value font-semibold tabular-nums">{formatListen(active.seconds)}</span>
+      </output>
+      <div className="flex" onMouseLeave={() => setActiveDay(null)}>
         {days.map((day) => (
-          <div
+          <button
+            type="button"
             key={day.key}
-            className="flex h-full min-w-0 flex-1 items-end"
-            title={`${day.label}：${formatListen(day.seconds)}`}
-          >
-            {/* 有几秒也留一截高度，否则聊胜于无的一天在图上等于不存在 */}
-            <div
-              className={cn('w-full rounded-t-[3px]', day.isToday ? 'bg-primary' : 'bg-primary/40')}
-              style={{ height: `${day.seconds > 0 ? Math.max(4, (day.seconds / peak) * 100) : 0}%` }}
-            />
-          </div>
-        ))}
-      </div>
-      <div className="mt-1.5 flex gap-1.5">
-        {days.map((day) => (
-          <span
-            key={day.key}
+            aria-label={`${day.label}：${formatListen(day.seconds)}`}
+            onMouseEnter={() => setActiveDay(day.key)}
+            onClick={() => setActiveDay(day.key)}
+            onFocus={() => setActiveDay(day.key)}
+            onBlur={() => setActiveDay(null)}
             className={cn(
-              'min-w-0 flex-1 truncate text-center text-micro tabular-nums',
-              day.isToday ? 'font-medium text-foreground' : 'text-muted-foreground'
+              'min-w-0 flex-1 cursor-pointer rounded px-0.5 text-xs tabular-nums focus-visible:outline-primary',
+              day === active ? 'font-medium text-primary' : 'text-muted-foreground'
             )}
           >
+            <span className="mb-1.5 flex h-24 items-end rounded-t bg-primary/5">
+              <span
+                className={cn('w-full rounded-t', day === active ? 'bg-primary' : 'bg-primary/40')}
+                style={{ height: `${day.seconds > 0 ? Math.max(4, (day.seconds / peak) * 100) : 0}%` }}
+              />
+            </span>
             {day.label}
-          </span>
+          </button>
         ))}
       </div>
     </div>

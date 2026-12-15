@@ -363,11 +363,11 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
         )}
       </EditorSection>
 
-      <EditorSection icon={<MessageSquareText />} title="内容" hint="每行一条，触发时随机选取；留空则使用内置文案">
+      <EditorSection icon={<MessageSquareText />} title="内容" hint="每行一条，随机显示。留空使用默认文案">
         <Field label="普通文案">
           <Textarea rows={4} value={texts} placeholder="例如：该准备出发了" onChange={(event) => setTexts(event.target.value)} onBlur={commitDrafts} />
         </Field>
-        <Field label="夜间文案" hint="22:00 至 06:00 优先使用，留空则沿用普通文案">
+        <Field label="夜间文案" hint="22:00 至次日 06:00 优先使用">
           <Textarea rows={3} value={nightTexts} placeholder="例如：今天辛苦了，早点休息" onChange={(event) => setNightTexts(event.target.value)} onBlur={commitDrafts} />
         </Field>
       </EditorSection>
@@ -375,7 +375,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
       <EditorSection icon={<Target />} title="目标与提醒方式">
         <EditorRow
           label="每日目标"
-          hint={item.dailyGoal ? '达到后今天这一项算完成' : '关闭后仍会记录打卡，只是不统计目标'}
+          hint={item.dailyGoal ? undefined : '关闭后仍记录打卡'}
         >
           <SettingsSwitch
             checked={Boolean(item.dailyGoal)}
@@ -383,11 +383,11 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
           />
         </EditorRow>
         {Boolean(item.dailyGoal) && (
-          <EditorRow label="目标次数" hint="每天达到这个次数就算完成">
+          <EditorRow label="目标次数">
             <DragStepper value={item.dailyGoal} min={1} max={99} allowEmpty={false} onChange={(value) => onChange({ dailyGoal: value })} />
           </EditorRow>
         )}
-        <EditorRow label="重要程度" hint="重要提醒显示更醒目，可联动系统通知">
+        <EditorRow label="重要程度">
           <Select value={item.priority ?? 'normal'} onValueChange={(value) => onChange({ priority: value === 'high' ? 'high' : undefined })}>
             <SelectTrigger className="min-w-28"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -405,7 +405,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
             </SelectContent>
           </Select>
         </EditorRow>
-        <EditorRow label="语音内容" hint="自动匹配会根据日程名称和文案选择；可单独关闭这条日程的语音">
+        <EditorRow label="语音内容" hint="按名称和文案自动匹配">
           <Select
             value={item.voiceClip ?? 'auto'}
             onValueChange={(value) => onChange({ voiceClip: value === 'auto' ? undefined : (value as VoiceClipChoice) })}
@@ -422,7 +422,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
         <EditorRow label="忽略安静时段" hint="适合睡觉、服药等必须触发的日程">
           <SettingsSwitch checked={item.ignoreQuiet} onCheckedChange={(value) => onChange({ ignoreQuiet: value })} />
         </EditorRow>
-        <EditorRow label="系统通知" hint="除弹幕外再发一条系统通知，弹幕被拦截时也能收到">
+        <EditorRow label="系统通知" hint="与弹幕同时发送">
           <SettingsSwitch
             checked={item.systemNotify ?? false}
             onCheckedChange={(value) => onChange({ systemNotify: value || undefined })}

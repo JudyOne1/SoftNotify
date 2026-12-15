@@ -394,7 +394,8 @@ const mock = {
     (q.get('fail') === 'tray' ? Promise.reject(new Error('io')) : snapshot()),
   openMain: async (): Promise<void> => undefined,
   finishWelcome: async (): Promise<void> => {
-    window.location.hash = '#/settings?section=overview'
+    const tour = new URLSearchParams(window.location.hash.split('?')[1]).get('tour') === '1'
+    window.location.hash = tour ? '#/settings?section=app' : '#/settings?section=overview'
     window.location.reload()
   },
   openWelcomeTour: async (): Promise<void> => {

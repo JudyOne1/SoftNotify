@@ -435,13 +435,13 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
           />
         </EditorRow>
         <Disclosure open={customInterval}>
-          <Field label="时间精调" hint="预设之外的精确间隔" error={intervalError || undefined}>
+          <Field label="时间精调" error={intervalError || undefined}>
             <IntervalField text={describeSeconds(item.intervalSeconds)} parts={{ d, h, m, s }} onParts={setIntervalParts} />
           </Field>
         </Disclosure>
       </EditorSection>
 
-      <EditorSection icon={<MessageSquareText />} title="内容" hint="每行一条，触发时随机选取；留空则使用内置文案">
+      <EditorSection icon={<MessageSquareText />} title="内容" hint="每行一条，随机显示。留空使用默认文案">
         <div data-setting="普通文案" className="flex flex-col gap-1.5 py-2.5">
           <span className="flex items-center gap-1.5 text-sm">
             普通文案
@@ -456,7 +456,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
             onBlur={commitDrafts}
           />
         </div>
-        <Field label="夜间文案" hint="22:00 至 06:00 优先使用，留空则沿用普通文案">
+        <Field label="夜间文案" hint="22:00 至次日 06:00 优先使用">
           <Textarea rows={3} value={nightTexts} placeholder="例如：时间不早了，注意休息" onChange={(event) => setNightTexts(event.target.value)} onBlur={commitDrafts} />
         </Field>
       </EditorSection>
@@ -464,7 +464,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
       <EditorSection icon={<Target />} title="目标与提醒方式">
         <EditorRow
           label="每日目标"
-          hint={item.dailyGoal ? '达到后今天这一项算完成' : '关闭后仍会记录打卡，只是不统计目标'}
+          hint={item.dailyGoal ? undefined : '关闭后仍记录打卡'}
         >
           <SettingsSwitch
             checked={Boolean(item.dailyGoal)}
@@ -472,11 +472,11 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
           />
         </EditorRow>
         {Boolean(item.dailyGoal) && (
-          <EditorRow label="目标次数" hint="每天达到这个次数就算完成">
+          <EditorRow label="目标次数">
             <DragStepper value={item.dailyGoal} min={1} max={99} allowEmpty={false} onChange={(value) => onChange({ dailyGoal: value })} />
           </EditorRow>
         )}
-        <EditorRow label="重要程度" hint="重要提醒显示更醒目，可联动系统通知">
+        <EditorRow label="重要程度">
           <Select value={item.priority ?? 'normal'} onValueChange={(value) => onChange({ priority: value === 'high' ? 'high' : undefined })}>
             <SelectTrigger className="min-w-28"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -495,7 +495,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
             onValueChange={(value) => onChange({ soundPreset: value === 'global' ? undefined : (value as SoundPreset) })}
           />
         </EditorRow>
-        <EditorRow label="语音内容" hint="自动匹配会根据提醒名称和文案选择；可单独关闭这条提醒的语音">
+        <EditorRow label="语音内容" hint="按名称和文案自动匹配">
           <Select
             value={item.voiceClip ?? 'auto'}
             onValueChange={(value) => onChange({ voiceClip: value === 'auto' ? undefined : (value as VoiceClipChoice) })}
@@ -523,7 +523,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
               </SelectContent>
             </Select>
           </EditorRow>
-          <EditorRow label="每组次数" hint="做完这一组自动结束">
+          <EditorRow label="每组次数">
             <Select
               value={String(item.kegelReps ?? KEGEL_REPS_DEFAULT)}
               onValueChange={(value) => onChange({ kegelReps: Number(value) })}
@@ -551,14 +551,14 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
         </EditorSection>
       )}
 
-      <EditorSection icon={<SlidersHorizontal />} title="高级" hint="少用的排程与送达细节">
-        <EditorRow label="严格模式" hint="强提醒：进右下角常驻栈，只能完成或贪睡">
+      <EditorSection icon={<SlidersHorizontal />} title="高级">
+        <EditorRow label="严格模式" hint="固定在右下角，只能完成或贪睡">
           <SettingsSwitch checked={item.strict ?? false} onCheckedChange={(value) => onChange({ strict: value || undefined })} />
         </EditorRow>
-        <EditorRow label="常驻不消失" hint="弹幕飘完一遍会再飘一遍；角落卡片会一直留着，直到点完成或忽略">
+        <EditorRow label="常驻不消失" hint="重复飘动或保留卡片，直到完成或忽略">
           <SettingsSwitch checked={item.persist ?? false} onCheckedChange={(value) => onChange({ persist: value || undefined })} />
         </EditorRow>
-        <EditorRow label="系统通知" hint="除弹幕外再发一条系统通知，弹幕被拦截时也能收到">
+        <EditorRow label="系统通知" hint="与弹幕同时发送">
           <SettingsSwitch
             checked={item.systemNotify ?? false}
             onCheckedChange={(value) => onChange({ systemNotify: value || undefined })}

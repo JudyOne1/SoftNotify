@@ -517,6 +517,7 @@ export default function OverlayApp(): React.JSX.Element {
       style={{ '--zone-start': `${resolveZone(configRef.current).start}vh` } as React.CSSProperties}
       role="main"
       aria-label="SoftNotify 提醒浮层"
+      data-palette={configRef.current?.theme}
     >
       <h1 className="sr-only">SoftNotify 提醒浮层</h1>
       {items.map((item) => (

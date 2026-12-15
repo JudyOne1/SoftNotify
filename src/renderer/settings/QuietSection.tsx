@@ -23,7 +23,6 @@ export default function QuietSection({
         </SettingsRow>
         <SettingsRow
           label="时段范围"
-          hint={crossesMidnight ? '跨零点：从当天开始到次日结束' : undefined}
           error={sameBounds ? '开始与结束相同不会静默任何时间' : undefined}
         >
           <TimeField label="安静时段开始" disabled={!config.quietEnabled} value={config.quietStart} onChange={(v) => void actions.patch({ quietStart: v })} />
@@ -32,11 +31,11 @@ export default function QuietSection({
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup icon={<BellOff />} title="自动静默" hint="检测到这些使用场景时暂时不打扰你">
-        <SettingsRow label="会议进行中" hint="有应用在占用麦克风时自动静默（不录音，只读设备占用状态）">
+      <SettingsGroup icon={<BellOff />} title="自动静默">
+        <SettingsRow label="会议进行中" hint="仅检测麦克风占用，不录音">
           <SettingsSwitch checked={config.meetingDetect} onCheckedChange={(v) => void actions.patch({ meetingDetect: v })} />
         </SettingsRow>
-        <SettingsRow label="全屏应用" hint="观看视频、玩游戏或开会时自动静默（macOS 自动识别：全屏时正在播放媒体，或全屏的是游戏）">
+        <SettingsRow label="全屏应用" hint="macOS 下识别全屏媒体播放和游戏">
           <SettingsSwitch checked={config.fullscreenDetect} onCheckedChange={(v) => void actions.patch({ fullscreenDetect: v })} />
         </SettingsRow>
       </SettingsGroup>

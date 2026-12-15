@@ -3,7 +3,7 @@ import type { Config, StatsSummary } from '@shared/types'
 import { computeStreak } from '@shared/streak-core'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import { Flame, MoreHorizontal, Target } from 'lucide-react'
-import { SettingsGroup, SettingsRow } from './SettingsGroup'
+import { SettingsGroup } from './SettingsGroup'
 import { cn } from '@/lib/utils'
 
 /** 最近 N 天的 YYYY-MM-DD（含今天），按时间从旧到新 */
@@ -87,10 +87,8 @@ export default function GoalsSection({
   return (
     <>
       {goals.length === 0 ? (
-        <SettingsGroup icon={<Target />} title="还没有目标" hint="在间隔提醒或定时日程里给一条提醒设「每天做几次」，它就会出现在这里">
-          <SettingsRow label="怎么设置目标" hint="打开任意一条提醒的编辑面板，填上「每日目标」次数即可">
-            <span className="text-note text-muted-foreground">去「间隔提醒」里看看</span>
-          </SettingsRow>
+        <SettingsGroup icon={<Target />} title="还没有目标">
+          <p className="py-3 text-ui">在间隔提醒或定时日程中开启「每日目标」，设置目标次数。</p>
         </SettingsGroup>
       ) : (
         <>

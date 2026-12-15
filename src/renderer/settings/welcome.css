@@ -20,6 +20,12 @@
   background: #64dbc1;
 }
 .welcome-scene {
+  --hill-front: #558797;
+  --hill-near: #6198a3;
+  --hill-mid: #83b8bb;
+  --hill-far: #a4d0d5;
+  --sun: #fffce5;
+  --sky: linear-gradient(160deg, #91c9ef, #cbe8f6 58%, #ffe1b9);
   position: relative;
   container-type: inline-size;
   isolation: isolate;
@@ -27,14 +33,31 @@
   border-radius: 16px;
   overflow: hidden;
   background:
-    radial-gradient(ellipse 42% 100% at 3% 152%, #22344f 98%, transparent),
-    radial-gradient(ellipse 55% 148% at 97% 186%, #233e63 99%, transparent),
-    radial-gradient(ellipse 58% 95% at 55% 157%, #426286 99%, transparent),
-    radial-gradient(ellipse 40% 123% at 5% 156%, #557ba2 99%, transparent),
-    radial-gradient(ellipse 40% 95% at 90% 131%, #658bb0 99%, transparent),
-    radial-gradient(circle at 77% 46%, #fffbe6 0 22px, transparent 23px),
-    radial-gradient(ellipse 55% 160% at 76% 110%, #ffd397 0%, #ffdea970 35%, transparent 65%),
-    linear-gradient(160deg, #39598b, #85adcf 58%, #f6c59b);
+    radial-gradient(ellipse 42% 100% at 3% 152%, var(--hill-front) 98%, transparent),
+    radial-gradient(ellipse 55% 148% at 97% 186%, var(--hill-near) 99%, transparent),
+    radial-gradient(ellipse 58% 95% at 55% 157%, var(--hill-mid) 99%, transparent),
+    radial-gradient(ellipse 40% 123% at 5% 156%, var(--hill-far) 99%, transparent),
+    radial-gradient(ellipse 40% 95% at 90% 131%, var(--hill-far) 99%, transparent),
+    radial-gradient(circle at 77% 38%, var(--sun) 0 19px, transparent 20px),
+    radial-gradient(ellipse 42% 140% at 77% 55%, color-mix(in srgb, var(--sun) 60%, transparent), transparent 65%),
+    var(--sky);
+}
+[data-theme='dark'] .welcome-scene {
+  --hill-front: #162540;
+  --hill-near: #21375b;
+  --hill-mid: #314975;
+  --hill-far: #475f8f;
+  --sun: #dae6ff;
+  --sky: linear-gradient(160deg, #101c3d, #35497d 58%, #937f9f);
+}
+.welcome-scene .welcome-demo-capsule,
+.welcome-scene .welcome-card {
+  background: color-mix(in srgb, var(--popover) 94%, transparent);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+}
+.welcome-scene svg {
+  color: var(--primary);
 }
 .welcome-scene .welcome-demo-capsule {
   animation-delay: -3.5s;
@@ -47,8 +70,6 @@
   align-items: center;
   gap: 9px;
   padding: 12px 16px;
-  background: #121d31eb;
-  color: white;
   border-radius: 12px;
   box-shadow: 0 8px 22px #0b1c3b40;
   font-size: 13px;
@@ -60,4 +81,23 @@
 }
 [data-theme='dark'] .welcome {
   color-scheme: dark;
+}
+@media (max-height: 660px) {
+  .welcome {
+    padding-block: 12px;
+  }
+  .welcome > header {
+    padding-bottom: 12px;
+  }
+  .welcome h1 + p {
+    margin-bottom: 10px;
+  }
+  .welcome-scene {
+    height: 72px;
+    margin-bottom: 10px;
+  }
+  .welcome > footer {
+    margin-top: 8px;
+    padding-top: 10px;
+  }
 }

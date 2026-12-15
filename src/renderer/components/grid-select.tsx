@@ -126,7 +126,8 @@ export function GridSelect<T extends string>({
           side="bottom"
           align="end"
           sideOffset={6}
-          className="anim-pop-in z-50 w-[300px] rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-[var(--neu-raised)]"
+          collisionPadding={8}
+          className="anim-pop-in z-50 max-h-[var(--radix-popover-content-available-height)] w-[300px] overflow-y-auto rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-[var(--neu-raised)]"
         >
           <div className="flex flex-col gap-1" role="listbox" aria-label={label}>
             {sections

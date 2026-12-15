@@ -436,7 +436,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
         <PageMenu label="待办设置">
           <SettingsRow
             label="已完成保留 30 天"
-            hint="勾掉的待办保留 30 天可回看，关掉则当天结束就清掉，未完成的始终保留"
+            hint="关闭后，当天结束时清理已完成的待办"
           >
             <SettingsSwitch checked={keepHistory} onCheckedChange={onKeepHistoryChange} />
           </SettingsRow>
@@ -717,7 +717,7 @@ function TodoEditor({ item, isDraft, onChange, onClose, onDelete }: {
             onBlur={commitName}
           />
         </Field>
-        <Field label="发生时刻" hint="事情本身几点开始">
+        <Field label="发生时刻">
           <div className="flex flex-wrap items-center gap-2">
             <DatePicker value={date} onChange={(next) => commitDue({ date: next })} label="发生日期" />
             <TimeField value={time} onChange={(next) => commitDue({ time: next })} />
@@ -725,7 +725,7 @@ function TodoEditor({ item, isDraft, onChange, onClose, onDelete }: {
         </Field>
       </EditorSection>
 
-      <EditorSection icon={<Bell />} title="提醒" hint="弹幕文案按这两项自动算，例如「接孩子」还有 15 分钟">
+      <EditorSection icon={<Bell />} title="提醒">
         <EditorRow
           label="提前提醒"
           hint={!item.notified && !item.doneAt && item.dueAt > Date.now() && todoReminderAt(item) <= Date.now()
@@ -748,7 +748,7 @@ function TodoEditor({ item, isDraft, onChange, onClose, onDelete }: {
           />
         </EditorRow>
         {customLead && (
-          <Field label="提前多少分钟" hint="0 到 1440 分钟，可以直接输入，也可以按 ±5 调">
+          <Field label="提前多少分钟" hint="0 至 1440 分钟">
             <LeadMinutesInput
               value={item.leadMinutes}
               onChange={(value) => onChange({ leadMinutes: value, notified: false })}
@@ -763,7 +763,7 @@ function TodoEditor({ item, isDraft, onChange, onClose, onDelete }: {
             options={GRADES}
           />
         </EditorRow>
-        <EditorRow label="语音内容" hint="待办默认不播语音；开启全局语音后，可为这条待办单独选一句">
+        <EditorRow label="语音内容" hint="需先开启全局语音提醒">
           <Select
             value={item.voiceClip ?? 'off'}
             onValueChange={(value) => onChange({ voiceClip: value === 'off' ? undefined : (value as VoiceClipChoice) })}
@@ -779,7 +779,7 @@ function TodoEditor({ item, isDraft, onChange, onClose, onDelete }: {
       </EditorSection>
 
       <EditorSection icon={<CheckCircle2 />} title="状态">
-        <EditorRow label="已完成" hint="留多久看页角齿轮里的「已完成保留 30 天」">
+        <EditorRow label="已完成">
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">
               {item.doneAt ? `已勾掉 · ${describeDue(item.doneAt, Date.now())}` : '还没完成'}

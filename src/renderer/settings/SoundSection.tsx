@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DebouncedSlider } from '@/components/debounced-slider'
 import { VolumeSlider } from '@/components/volume-slider'
 import SegmentedControl from '@/components/arc/segmented-control/segmented-control'
-import { playPreset, SOUND_PRESETS } from '../audio/chime'
+import { isValidPreset, playPreset, SOUND_PRESETS } from '../audio/chime'
 import { isVoicePackAvailable } from '../audio/voice'
 import { GridSelect } from '@/components/grid-select'
 import { SettingsGroup, SettingsRow } from './SettingsGroup'
@@ -89,7 +89,7 @@ export default function SoundSection({
         className="mb-4"
       />
       {tab === 'sound' && (<>
-      <SettingsGroup icon={<Volume2 />} title="提醒声音" hint="关闭后所有提醒保持静音，弹幕仍会正常显示">
+      <SettingsGroup icon={<Volume2 />} title="提醒声音">
         <SettingsRow label="声音提醒">
           <SettingsSwitch checked={config.soundEnabled} onCheckedChange={(v) => void actions.patch({ soundEnabled: v })} />
         </SettingsRow>
@@ -102,7 +102,7 @@ export default function SoundSection({
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup icon={<Music />} title="音源" hint="选择内置合成音色，或使用本机音频文件">
+      <SettingsGroup icon={<Music />} title="音源">
         <SettingsRow label="提示音来源">
           <Select value={config.audioMode} onValueChange={(v) => void actions.patch({ audioMode: v as Config['audioMode'] })}>
             <SelectTrigger className="min-w-32">
@@ -115,15 +115,14 @@ export default function SoundSection({
           </Select>
         </SettingsRow>
         <SettingsRow label="提示音色" hint={config.audioMode === 'file' ? '自定义音频启用时不生效' : undefined}>
-          {/* 11 个音色排成一行太长：改成两列网格，每一格右边自带试听 */}
           <GridSelect
             label="提示音色"
             /* 旧配置可能还停在已经下掉的音色上：列表里没有就按默认显示，避免空白 */
-            value={SOUND_PRESETS.some((p) => p.value === config.soundPreset) ? config.soundPreset : 'classic'}
+            value={isValidPreset(config.soundPreset) ? config.soundPreset : 'classic'}
             options={SOUND_PRESETS}
             grouped
             disabled={config.audioMode === 'file'}
-            onValueChange={(v) => void actions.patch({ soundPreset: v as Config['soundPreset'] })}
+            onValueChange={(soundPreset) => void actions.patch({ soundPreset })}
             onPreview={(v) => playPreset(v, config.volume)}
           />
           <Button variant="secondary" size="sm" disabled={config.audioMode === 'file'} onClick={actions.previewPresetSound}>
@@ -149,13 +148,13 @@ export default function SoundSection({
           </SettingsRow>
         )}
       </SettingsGroup>
-      <SettingsGroup icon={<Headphones />} title="听觉健康" hint="戴着耳机照常提醒；当前识别与设备表在侧栏「提醒 → 听觉健康」页">
+      <SettingsGroup icon={<Headphones />} title="听觉健康">
         <HearingSettingRows config={config} actions={actions} />
       </SettingsGroup>
 
       </>)}
       {tab === 'voice' && (
-      <SettingsGroup icon={<Mic />} title="语音提醒" hint="提示音播放完成后，再播放预生成的语音片段；语音默认关闭">
+      <SettingsGroup icon={<Mic />} title="语音提醒" hint="提示音后播报提醒">
         <SettingsRow label="启用语音提醒">
           <SettingsSwitch checked={config.voiceEnabled} onCheckedChange={(v) => void actions.patch({ voiceEnabled: v })} />
         </SettingsRow>
@@ -174,7 +173,7 @@ export default function SoundSection({
         </SettingsRow>
         <SettingsRow
           label="多条提醒同时到达"
-          hint="只播第一条时，其他提醒仍有弹幕和提示音；同一条提醒 10 秒内仍不会重复"
+          hint="同一条语音在 10 秒内只播一次"
         >
           <Select
             value={config.voiceOverlap}
@@ -188,7 +187,7 @@ export default function SoundSection({
             </SelectContent>
           </Select>
         </SettingsRow>
-        <SettingsRow label="仅在耳机时播放" hint="检测到扬声器时只播提示音和弹幕；检测不可用时仍会播放">
+        <SettingsRow label="仅在耳机时播放" hint="无法识别设备时仍会播放">
           <SettingsSwitch
             checked={config.voiceHeadphonesOnly}
             disabled={!config.voiceEnabled}
@@ -238,10 +237,10 @@ export default function SoundSection({
 
       )}
       {tab === 'notice' && (<>
-      <SettingsGroup icon={<BellRing />} title="系统通知" hint="弹幕之外的第二通道：重要提醒可同时发；弹幕失败时也会兜底">
+      <SettingsGroup icon={<BellRing />} title="系统通知" hint="弹幕发送失败时自动尝试系统通知">
         <SettingsRow
           label="重要提醒系统通知"
-          hint="标为重要的提醒同时发系统通知；单条开关在编辑面板里，满足其一即发送"
+          hint="也可在单条提醒中开启"
         >
           <SettingsSwitch
             checked={config.highPriorityNotify}
@@ -267,17 +266,17 @@ export default function SoundSection({
             打开系统设置
           </Button>
         </SettingsRow>
-        <SettingsRow label="试听提示音" hint="按现在的设置响一遍，弹幕也会同时飘出">
+        <SettingsRow label="试听提示音" hint="同时显示测试弹幕">
           <Button variant="secondary" size="sm" disabled={actions.testingReminder} onClick={() => void actions.testReminder()}>
             <BellRing />
             {actions.testingReminder ? '发送中…' : '试听一次'}
           </Button>
         </SettingsRow>
       </SettingsGroup>
-      <SettingsGroup icon={<AlarmClock />} title="强提醒" hint="严格模式，或重要提醒开启「追到点」——处理完之前一直留在右下角">
+      <SettingsGroup icon={<AlarmClock />} title="强提醒">
         <SettingsRow
           label="重要提醒追到点"
-          hint="进右下角常驻栈，每 2 分钟追一次，最多 3 次；完成、贪睡或忽略才移除"
+          hint="在右下角保留至处理，每 2 分钟提醒，最多 3 次"
         >
           <SettingsSwitch
             checked={config.importantRepeat}
@@ -298,13 +297,13 @@ function HearingSettingRows({ config, actions }: { config: Config; actions: Sett
 
   return (
     <>
-      <SettingsRow label="戴耳机提醒" hint="累计耳机播放达到间隔后提醒休息；不录音，只读取输出设备和播放状态">
+      <SettingsRow label="戴耳机提醒" hint="按耳机累计播放时长提醒休息">
         <SettingsSwitch
           checked={config.headphoneReminder}
           onCheckedChange={(v) => void actions.patch({ headphoneReminder: v })}
         />
       </SettingsRow>
-      <SettingsRow label="提醒间隔" hint="达到后提醒一次，随后继续按这个间隔提醒">
+      <SettingsRow label="提醒间隔">
         <Select
           value={String(config.headphoneIntervalMinutes)}
           disabled={!config.headphoneReminder}
@@ -322,7 +321,7 @@ function HearingSettingRows({ config, actions }: { config: Config; actions: Sett
           </SelectContent>
         </Select>
       </SettingsRow>
-      <SettingsRow label="免打扰时也提醒" hint="安静时段、会议、专注或全屏时仍然提醒；默认关闭">
+      <SettingsRow label="免打扰时也提醒" hint="包括安静时段、会议、专注和全屏">
         <SettingsSwitch
           checked={config.headphoneIgnoreDnd}
           disabled={!config.headphoneReminder}

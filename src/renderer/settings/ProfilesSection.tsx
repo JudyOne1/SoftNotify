@@ -217,7 +217,7 @@ export default function ProfilesSection({
         <PageMenu label="模式设置">
           <SettingsRow
             label="什么时候自动切换"
-            hint="到点自己换模式，开着时手动切换只维持到下一个时间点"
+            hint="手动切换仅保持到下次自动切换"
           >
             <SettingsSwitch checked={profileAuto.enabled} onCheckedChange={(v) => patchAuto({ enabled: v })} />
           </SettingsRow>
@@ -476,11 +476,11 @@ function ProfileEditor({ profile, active, reminders, schedules, onUpdateItems, o
         </Field>
       </EditorSection>
 
-      <EditorSection icon={<Clock3 />} title="间隔提醒" hint="勾选 = 这个模式下参与响；不勾的切过来会停响">
+      <EditorSection icon={<Clock3 />} title="间隔提醒" hint="此模式下仅启用勾选项">
         <ItemList items={reminders} selectedIds={profile.itemIds} onToggle={toggleItem} empty="还没有可选的间隔提醒" />
       </EditorSection>
 
-      <EditorSection icon={<CalendarDays />} title="定时日程" hint="勾选 = 这个模式下参与响；不勾的切过来会停响">
+      <EditorSection icon={<CalendarDays />} title="定时日程" hint="此模式下仅启用勾选项">
         <ItemList items={schedules} selectedIds={profile.itemIds} onToggle={toggleItem} empty="还没有可选的定时日程" />
       </EditorSection>
 

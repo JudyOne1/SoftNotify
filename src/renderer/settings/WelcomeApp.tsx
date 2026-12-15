@@ -13,14 +13,14 @@ import {
   Sprout,
   Volume2
 } from 'lucide-react'
-import { getCurrentWindow } from '@tauri-apps/api/window'
-import type { Config, ScheduleItem, SoundPreset } from '@shared/types'
+import type { Config, ScheduleItem } from '@shared/types'
 import { REMINDER_PRESETS, SCHEDULE_PRESETS } from '@shared/templates'
 import { Button } from '@/components/ui/button'
+import { GridSelect } from '@/components/grid-select'
 import { SettingsSwitch } from '@/components/settings-switch'
 import SegmentedControl from '@/components/arc/segmented-control/segmented-control'
 import { cn } from '@/lib/utils'
-import { playPreset, SOUND_PRESETS } from '../audio/chime'
+import { isValidPreset, playPreset, SOUND_PRESETS } from '../audio/chime'
 import { isVoicePackAvailable, previewVoiceClip } from '../audio/voice'
 import { newId } from './util'
 import './welcome.css'
@@ -109,19 +109,10 @@ export default function WelcomeApp(): React.JSX.Element {
   }
   async function finish(skip = false): Promise<void> {
     if (busy) return
-    if (tour) {
-      try {
-        await getCurrentWindow().close()
-      } catch {
-        window.location.hash = '#/settings'
-        window.location.reload()
-      }
-      return
-    }
     setBusy(true)
     setFailed('')
     try {
-      if (!skip && config) {
+      if (!tour && !skip && config) {
         const reminders = INTERVALS.flatMap((item, index) =>
           selected.includes(index)
             ? [
@@ -178,7 +169,7 @@ export default function WelcomeApp(): React.JSX.Element {
       await window.notifyAPI.finishWelcome()
     } catch {
       setBusy(false)
-      setFailed('保存失败，请检查磁盘空间与文件权限后重试')
+      setFailed(tour ? '关闭引导失败，请重试' : '保存失败，请检查磁盘空间与文件权限后重试')
     }
   }
 
@@ -200,6 +191,7 @@ export default function WelcomeApp(): React.JSX.Element {
       : ''
   const error = [choiceError, quietError].slice(0, page + 1).find(Boolean)
   const card = config.danmaku.form === 'card'
+  const preset = isValidPreset(config.soundPreset) ? config.soundPreset : 'classic'
   const previewText =
     ['喝口水，放松一下吧', '看看远处，让眼睛歇一会儿', '起来伸个懒腰吧', '今天辛苦了，该下班啦', '早点休息，晚安'][
       Math.min(...selected)
@@ -242,17 +234,17 @@ export default function WelcomeApp(): React.JSX.Element {
         </h1>
         <p className="mt-1.5 mb-4 text-ui text-muted-foreground">
           {tour
-            ? '体验模式 · 可以试选和试听，关闭后保留原有设置。'
+            ? '体验模式 · 关闭后保留原有设置'
             : [
                 '挑一个日常场景，再按你的习惯调整每一项。',
                 '鼠标悬停可暂停弹幕，点击提醒就能打卡。',
-                '开始使用后，点托盘图标就能暂停提醒或查看进度。'
+                '点音色旁的播放按钮试听，点名称选用。'
               ][page]}
         </p>
         {page < 2 && (
           <div className="welcome-scene welcome-demo-track mb-4" aria-label="提醒效果预览">
             <span className={card ? 'welcome-card' : 'welcome-demo-capsule'}>
-              <Bell size={15} className="text-teal-200" />
+              <Bell size={15} />
               {previewText}
             </span>
           </div>
@@ -382,20 +374,21 @@ export default function WelcomeApp(): React.JSX.Element {
                 onCheckedChange={(quietEnabled) => change({ quietEnabled })}
               />
             </Row>
-            <Row label="全屏免打扰" hint="全屏演示或游戏时暂缓提醒">
+            <Row label="全屏免打扰">
               <SettingsSwitch
                 aria-label="全屏免打扰"
                 checked={config.fullscreenDetect}
                 onCheckedChange={(fullscreenDetect) => change({ fullscreenDetect })}
               />
             </Row>
-            <Row label="系统通知" hint={notifyStatus || '重要提醒可同时发送系统通知，首次使用可能需要授权。'}>
+            <Row label="系统通知" hint={notifyStatus || '首次发送可能需要授权'}>
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={tour || testing}
+                disabled={testing}
                 onClick={async () => {
                   setTesting(true)
+                  setNotifyStatus('')
                   try {
                     await window.notifyAPI.testSystemNotification()
                     setNotifyStatus('已发送，请查看系统通知中心。')
@@ -406,7 +399,7 @@ export default function WelcomeApp(): React.JSX.Element {
                   }
                 }}
               >
-                测试通知
+                {testing ? '发送中…' : '测试通知'}
               </Button>
             </Row>
           </div>
@@ -422,24 +415,18 @@ export default function WelcomeApp(): React.JSX.Element {
                 />
               </Row>
               <Row label="提示音">
-                <select
-                  aria-label="提示音色"
-                  className={SELECT_STYLE}
-                  value={config.soundPreset}
-                  disabled={!config.soundEnabled}
-                  onChange={(e) => change({ soundPreset: e.target.value as SoundPreset })}
-                >
-                  {SOUND_PRESETS.map((s) => (
-                    <option key={s.value} value={s.value}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
+                <GridSelect
+                  label="提示音色"
+                  value={preset}
+                  options={SOUND_PRESETS}
+                  grouped
+                  onValueChange={(soundPreset) => change({ soundPreset })}
+                  onPreview={(value) => playPreset(value, config.volume)}
+                />
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={!config.soundEnabled}
-                  onClick={() => playPreset(config.soundPreset, config.volume)}
+                  onClick={() => playPreset(preset, config.volume)}
                 >
                   <Volume2 />
                   试听
@@ -468,7 +455,7 @@ export default function WelcomeApp(): React.JSX.Element {
                     {voiceAvailable === null
                       ? '正在检查语音素材…'
                       : voiceAvailable
-                        ? '提示音之后，轻声把提醒说出来；随时可在设置里关闭'
+                        ? '提示音后播报提醒'
                         : '当前构建没有语音素材，暂不可开启'}
                   </p>
                 </div>
