@@ -31,7 +31,7 @@
 
 ## 下载
 
-前往 [GitHub Releases](https://github.com/JudyOne1/SoftNotify/releases/latest) 获取最新版本（当前 `0.8.3`）。
+前往 [GitHub Releases](https://github.com/JudyOne1/SoftNotify/releases/latest) 获取最新版本（当前 `0.8.4`）。
 
 | 平台 | 安装包 | 状态 |
 | --- | --- | --- |
@@ -225,7 +225,7 @@ CHANGELOG 里对应版本的那一节，不需要另外维护一份发版说明�
 
 ## 项目状态
 
-当前版本 `0.8.3`。新版提供可自定义的首次启动引导、目标进度与听觉健康回顾，并支持通过本机 MCP 配置提醒。
+当前版本 `0.8.4`。新版新增三套可选 AI 合成音色包（多变体随机轮换）、间隔提醒「每日起算」与结构化文案池，并修复 macOS 弹幕悬停、语音播报与听觉健康累计问题。
 完整改动见 [CHANGELOG.md](./CHANGELOG.md)。
 
 接下来想做的事：

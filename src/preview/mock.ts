@@ -252,7 +252,7 @@ const mock = {
     configListeners.forEach((cb) => cb(config))
     return config
   },
-  getAppVersion: async (): Promise<string> => '0.8.3',
+  getAppVersion: async (): Promise<string> => '0.8.4',
   getLimits: async () => ({ reminders: 20, schedules: 20, todos: 60, profiles: 10 }),
   openExternal: async (): Promise<void> => undefined,
   checkUpdate: async () => (q.get('fail') === 'update'
