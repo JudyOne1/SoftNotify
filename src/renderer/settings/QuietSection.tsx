@@ -32,11 +32,17 @@ export default function QuietSection({
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup icon={<BellOff />} title="自动静默" hint="检测到这些使用场景时暂时不打扰你">
-        <SettingsRow label="会议进行中" hint="有应用在占用麦克风时自动静默（不录音，只读设备占用状态）">
+      <SettingsGroup icon={<BellOff />} title="自动静默" help="检测到这些使用场景时暂时不打扰你；期间到点的提醒会被静默并记入历史。">
+        <SettingsRow
+          label="会议进行中"
+          help="有应用在占用麦克风时自动静默；只读设备占用状态，不录音、不需要麦克风权限。"
+        >
           <SettingsSwitch checked={config.meetingDetect} onCheckedChange={(v) => void actions.patch({ meetingDetect: v })} />
         </SettingsRow>
-        <SettingsRow label="全屏应用" hint="观看视频、玩游戏或开会时自动静默（macOS 自动识别：全屏时正在播放媒体，或全屏的是游戏）">
+        <SettingsRow
+          label="全屏应用"
+          help="macOS：全屏且正在播放媒体，或全屏的是游戏时静默；Windows：前台应用全屏时静默。"
+        >
           <SettingsSwitch checked={config.fullscreenDetect} onCheckedChange={(v) => void actions.patch({ fullscreenDetect: v })} />
         </SettingsRow>
       </SettingsGroup>

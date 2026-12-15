@@ -36,7 +36,7 @@ const PAGES = [
   ['待办提醒', 'todos', '待办 事项 提前 多久 优先级'],
   ['模式', 'profiles', '场景 组合 切换'],
   ['通知与声音', 'sound', '声音 提示音 语音'],
-  ['听觉健康', 'hearing', '耳机 听力 时长 设备 识别'],
+  ['听觉健康', 'hearing', '耳机 听力 时长 设备 识别 最近 7 天 当前识别'],
   ['免打扰', 'quiet', '安静时段 会议 全屏'],
   ['弹幕与显示', 'danmaku', '弹幕 胶囊 速度 屏幕'],
   ['应用与数据', 'app', '自启 主题 更新 导出']
@@ -69,9 +69,6 @@ const KEYWORDS = {
   'sound:戴耳机提醒': '耳机 听觉健康 听歌 时长 休息',
   'sound:提醒间隔': '耳机 提醒间隔 多久',
   'sound:免打扰时也提醒': '免打扰 会议 全屏 安静时段',
-  'hearing:当前识别': '耳机 扬声器 输出设备 检测 播放中 累计',
-  'hearing:最近 7 天': '时长 柱状图 每天 听歌 分钟 一周 统计',
-  'hearing:设备识别': '耳机 扬声器 认出 识别错 手动指定 输出设备',
   'quiet:启用安静时段': '夜间 免打扰 安静时段',
   'quiet:时段范围': '夜间 免打扰 跨零点',
   'quiet:会议进行中': '会议 摄像头 麦克风',
@@ -109,6 +106,8 @@ const KEYWORDS = {
   'app:允许 Agent 配置提醒': 'MCP 客户端配置 stdio AI 智能体 复制配置 接口 协议',
   'app:使用数据': '统计 历史 导出',
   'app:配置备份': '导出 导入 备份 恢复 迁移',
+  'reminders:起算方式': '每天 打开软件 固定时刻 重置 起算',
+  'reminders:起算时刻': '时间 几点 起算 锚点',
   'reminders:启用提醒': '开关 停用',
   'reminders:语音内容': '语音 播报 TTS',
   'reminders:提醒间隔': '间隔 多久',
@@ -139,6 +138,8 @@ const KEYWORDS = {
 const LABEL_RE = /<(SettingsRow|EditorRow)\s+label="([^"{]+)"/g
 /** 收在页面齿轮菜单里的设置行：与「条目编辑面板」是两种藏法，搜索提示得分开说 */
 const MENU = new Set(['todos:已完成保留 30 天', 'profiles:什么时候自动切换'])
+/** 列表页本体的设置行（文件里既有列表又有编辑面板，默认都算 inEditor） */
+const PAGE_ROWS = new Set(['reminders:起算方式', 'reminders:起算时刻'])
 const rows = []
 const missing = []
 
@@ -153,7 +154,8 @@ for (const [file, leaf, inEditor] of SOURCES) {
     const keywords = KEYWORDS[key]
     if (keywords === undefined) missing.push(`${file} → ${key}`)
     const inMenu = MENU.has(key)
-    rows.push({ label, leaf, inEditor: inEditor && !inMenu, inMenu, keywords: keywords ?? '' })
+    const onPage = PAGE_ROWS.has(key)
+    rows.push({ label, leaf, inEditor: inEditor && !inMenu && !onPage, inMenu, keywords: keywords ?? '' })
   }
 }
 

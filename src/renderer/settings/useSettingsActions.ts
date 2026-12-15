@@ -37,6 +37,8 @@ const FIELD_LABELS: Partial<Record<keyof Config, string>> = {
   headphoneIgnoreDnd: '免打扰时也提醒',
   pomodoroAutoLoop: '专注自动循环',
   missedPolicy: '错过的提醒',
+  intervalScheduleMode: '起算方式',
+  intervalFixedTime: '固定起算时刻',
   theme: '弹幕配色主题',
   danmakuColor: '自定义弹幕颜色',
   speedSeconds: '弹幕速度',

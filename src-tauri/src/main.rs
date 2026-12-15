@@ -36,6 +36,7 @@ pub fn resync_reminders(app: &tauri::AppHandle) {
     let cfg = state.store.lock().unwrap().config.clone();
     let now = chrono::Local::now();
     if let Some(s) = state.scheduler.lock().unwrap().as_ref() {
+        let interval_anchor_at = cfg.interval_anchor_at(now);
         // 调度器只看 enabled，所以模式在这里以「不参与就不交给它」的方式生效
         let reminders = cfg.reminders.iter()
             .filter(|r| cfg.item_in_effect(&format!("r:{}", r.id), r.enabled, now))
@@ -48,6 +49,7 @@ pub fn resync_reminders(app: &tauri::AppHandle) {
             schedules,
             todos: cfg.todos,
             missed_policy: cfg.missed_policy,
+            interval_anchor_at,
         });
     };
 }
@@ -55,7 +57,15 @@ pub fn resync_reminders(app: &tauri::AppHandle) {
 /// 配置变更后的统一收尾：同步调度器 + 广播前端 + 刷新托盘
 pub fn apply_config_change(app: &tauri::AppHandle) {
     let state: State<AppState> = app.state();
-    let cfg = state.store.lock().unwrap().config.clone();
+    let cfg = {
+        let mut store = state.store.lock().unwrap();
+        // 切换到「每天打开软件」或首次启动：保证今天有起算锚点并落盘。
+        // 全新安装先别落盘：首次引导结束时会整体保存，提前写会让下次启动误以为不是首次。
+        if store.config.ensure_daily_anchor(chrono::Local::now()) && !store.fresh {
+            store.save_runtime_state();
+        }
+        store.config.clone()
+    };
     state.pomodoro.set_auto_loop(cfg.pomodoro_auto_loop);
     resync_reminders(app);
     let _ = app.emit("config:changed", cfg);
@@ -95,6 +105,34 @@ fn start_profile_auto_watcher(app: tauri::AppHandle) {
             }
             last = current;
             primed = true;
+        }
+    });
+}
+
+/// 间隔提醒的每日起算：跨过本地零点后换锚点并重新排程。
+/// fixed 模式按新的日期算今天的固定时刻；open 模式把锚点重置为新一天的时刻
+/// （应用一直开着时没有新的「打开」事件，按零点后的第一次检查起算）。
+fn start_daily_anchor_watcher(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        let mut last_day = chrono::Local::now().date_naive();
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(20));
+            let now = chrono::Local::now();
+            let state: State<AppState> = app.state();
+            let changed_anchor = {
+                let mut store = state.store.lock().unwrap();
+                let changed = store.config.ensure_daily_anchor(now);
+                if changed {
+                    store.save_runtime_state();
+                }
+                changed
+            };
+            let day_changed = now.date_naive() != last_day;
+            last_day = now.date_naive();
+            if day_changed || changed_anchor {
+                resync_reminders(&app);
+                tray::refresh_tray(&app);
+            }
         }
     });
 }
@@ -358,6 +396,7 @@ fn main() {
             hearing::start(handle.clone());
             start_temporary_pause_watcher(handle.clone());
             start_profile_auto_watcher(handle.clone());
+            start_daily_anchor_watcher(handle.clone());
 
             let _ = sync_autostart(&handle);
             apply_config_change(&handle);

@@ -4,6 +4,7 @@ use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use tauri::utils::config::BackgroundThrottlingPolicy;
 use tauri::{AppHandle, Emitter, Listener, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 use crate::config::Config;
@@ -43,6 +44,10 @@ fn spawn_overlay(app: &AppHandle, i: usize, m: &tauri::Monitor) {
         .resizable(false)
         .skip_taskbar(true)
         .visible_on_all_workspaces(true)
+        // 浮层永远不是活跃窗口（非激活面板 / 用户正在别的应用里），而 macOS 14+ 的 WKWebView
+        // 默认会对非活跃页面挂起定时器：命中区上报的 interval、提示音后等语音的 timeout
+        // 都会停摆，表现为悬停操作和真实提醒的语音一起「消失」。浮层必须显式关掉节流。
+        .background_throttling(BackgroundThrottlingPolicy::Disabled)
         .position(pos.x as f64 / scale, pos.y as f64 / scale)
         .inner_size(size.width as f64 / scale, size.height as f64 / scale)
         .build();

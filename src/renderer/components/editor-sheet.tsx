@@ -154,18 +154,20 @@ function EditorSheet({ open, title, description, onClose, deletion, children }: 
 function EditorSection({
   title,
   hint,
+  help,
   icon,
   children,
   className
 }: {
   title: string
   hint?: string
+  help?: string
   icon?: React.ReactNode
   children: React.ReactNode
   className?: string
 }): React.JSX.Element {
   return (
-    <SectionCard title={title} hint={hint} icon={icon} className={className}>
+    <SectionCard title={title} hint={hint} help={help} icon={icon} className={className}>
       {children}
     </SectionCard>
   )
@@ -174,19 +176,21 @@ function EditorSection({
 function EditorRow({
   label,
   hint,
+  help,
   error,
   children,
   className
 }: {
   label: string
   hint?: string
+  help?: string
   /** 行内校验错误；会用 role=alert 播报并作为行内控件的 aria-describedby */
   error?: string
   children: React.ReactNode
   className?: string
 }): React.JSX.Element {
   return (
-    <SectionRow label={label} hint={hint} error={error} className={className}>
+    <SectionRow label={label} hint={hint} help={help} error={error} className={className}>
       {children}
     </SectionRow>
   )
@@ -196,16 +200,18 @@ function EditorRow({
 function Field({
   label,
   hint,
+  help,
   error,
   children
 }: {
   label: string
   hint?: string
+  help?: string
   /** 行内校验错误：role=alert 播报，并作为控件的 aria-describedby */
   error?: string
   children: React.ReactNode
 }): React.JSX.Element {
-  return <SectionField label={label} hint={hint} error={error}>{children}</SectionField>
+  return <SectionField label={label} hint={hint} help={help} error={error}>{children}</SectionField>
 }
 
 export { EditorRow, EditorSection, EditorSheet, Field }

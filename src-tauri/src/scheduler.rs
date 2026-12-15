@@ -21,6 +21,8 @@ pub struct SyncData {
     pub schedules: Vec<ScheduleItem>,
     pub todos: Vec<TodoItem>,
     pub missed_policy: String,
+    /// 今天所有间隔提醒共用的起算时刻（Unix 毫秒）
+    pub interval_anchor_at: i64,
 }
 
 pub struct SchedulerHandle {
@@ -53,11 +55,12 @@ struct State {
     next_at: HashMap<String, i64>,
     sigs: HashMap<String, String>,
     intervals_ms: HashMap<String, i64>,
-    anchors: HashMap<String, i64>,
     schedule_items: HashMap<String, ScheduleItem>,
     jitter_ratio: f64,
     /// 休眠错过提醒的策略：'fire' 唤醒后补发，'skip' 丢弃
     missed_policy: String,
+    /// 今天所有间隔提醒共用的起算时刻；换天时 sync 会带着新值进来
+    interval_anchor_at: i64,
 }
 
 impl State {
@@ -66,16 +69,16 @@ impl State {
             next_at: HashMap::new(),
             sigs: HashMap::new(),
             intervals_ms: HashMap::new(),
-            anchors: HashMap::new(),
             schedule_items: HashMap::new(),
             jitter_ratio: 0.0,
             missed_policy: "fire".into(),
+            interval_anchor_at: 0,
         }
     }
 
-    fn next_interval_at(&self, interval_ms: i64, anchor_at: i64, now: i64) -> i64 {
-        if anchor_at > 0 {
-            compute_anchored_next(anchor_at, interval_ms, now)
+    fn next_interval_at(&self, interval_ms: i64, now: i64) -> i64 {
+        if self.interval_anchor_at > 0 {
+            compute_anchored_next(self.interval_anchor_at, interval_ms, now)
         } else {
             apply_jitter(now + interval_ms, interval_ms, self.jitter_ratio)
         }
@@ -83,16 +86,13 @@ impl State {
 
     fn sync(&mut self, data: SyncData) {
         self.missed_policy = data.missed_policy;
+        self.interval_anchor_at = data.interval_anchor_at;
         let mut desired: HashMap<String, String> = HashMap::new();
         for r in &data.reminders {
             if r.enabled {
                 desired.insert(
                     format!("r:{}", r.id),
-                    format!(
-                        "{}|{}",
-                        r.interval_seconds,
-                        r.anchor_at.map(|a| a.to_string()).unwrap_or_default()
-                    ),
+                    format!("{}|{}", r.interval_seconds, data.interval_anchor_at),
                 );
             }
         }
@@ -133,18 +133,10 @@ impl State {
         self.sigs = desired;
         self.intervals_ms.retain(|key, _| self.next_at.contains_key(key));
         self.schedule_items.clear();
-        self.anchors.clear();
 
         for s in &data.schedules {
             if s.enabled {
                 self.schedule_items.insert(s.id.clone(), s.clone());
-            }
-        }
-        for r in &data.reminders {
-            if r.enabled {
-                if let Some(a) = r.anchor_at {
-                    self.anchors.insert(format!("r:{}", r.id), a as i64);
-                }
             }
         }
 
@@ -159,9 +151,8 @@ impl State {
             }
             let ms = r.interval_seconds as i64 * 1000;
             self.intervals_ms.insert(key.clone(), ms);
-            let anchor = r.anchor_at.map(|a| a as i64).unwrap_or(0);
             self.next_at
-                .insert(key, self.next_interval_at(ms, anchor, now));
+                .insert(key, self.next_interval_at(ms, now));
         }
         for s in &data.schedules {
             if !s.enabled {
@@ -209,13 +200,8 @@ impl State {
         let fired_at = now_ms();
         if let Some(id) = key.strip_prefix("r:") {
             let ms = *self.intervals_ms.get(key)?;
-            let anchor = self.anchors.get(key).copied().unwrap_or(0);
             let prev_planned = self.next_at.get(key).copied().unwrap_or(fired_at);
-            let next = if anchor > 0 {
-                compute_anchored_next(anchor, ms, fired_at)
-            } else {
-                self.next_interval_at(ms, 0, fired_at)
-            };
+            let next = self.next_interval_at(ms, fired_at);
             self.next_at.insert(key.to_string(), next);
             Some((Source::Reminder, id.to_string(), fired_at - prev_planned))
         } else if let Some(id) = key.strip_prefix("s:") {
@@ -299,7 +285,7 @@ mod tests {
     fn anchored_replay_skips_to_next_future_slot() {
         let mut st = State::new();
         let anchor = now_ms() - 30 * 60_000;
-        st.anchors.insert("r:test".into(), anchor);
+        st.interval_anchor_at = anchor;
         st.intervals_ms.insert("r:test".into(), 60_000);
         st.next_at.insert("r:test".into(), anchor + 60_000);
         st.fire("r:test").unwrap();
@@ -318,7 +304,37 @@ mod tests {
             schedules: vec![],
             todos: vec![todo],
             missed_policy: "fire".into(),
+            interval_anchor_at: 0,
         });
         assert_eq!(st.earliest(), Some(due));
+    }
+
+    #[test]
+    fn anchor_change_reschedules_all_interval_reminders() {
+        let reminder: ReminderItem = serde_json::from_value(serde_json::json!({
+            "id":"r1", "name":"喝水", "intervalSeconds":3600
+        })).unwrap();
+        let mut st = State::new();
+        let anchor_a = now_ms() - 50 * 60_000;
+        st.sync(SyncData {
+            reminders: vec![reminder.clone()],
+            schedules: vec![],
+            todos: vec![],
+            missed_policy: "fire".into(),
+            interval_anchor_at: anchor_a,
+        });
+        let first = st.earliest().unwrap();
+        assert_eq!(first, anchor_a + 60 * 60_000, "应落在锚点后的第一个整周期");
+
+        // 新的一天 / 新锚点：即便提醒本身没变也要重新对齐；锚点在未来时准点触发
+        let anchor_b = now_ms() + 10 * 60_000;
+        st.sync(SyncData {
+            reminders: vec![reminder],
+            schedules: vec![],
+            todos: vec![],
+            missed_policy: "fire".into(),
+            interval_anchor_at: anchor_b,
+        });
+        assert_eq!(st.earliest(), Some(anchor_b));
     }
 }

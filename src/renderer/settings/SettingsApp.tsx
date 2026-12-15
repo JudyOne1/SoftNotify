@@ -49,7 +49,7 @@ interface NavLeaf {
   key: LeafKey
   label: string
   title: string
-  hint: string
+  hint?: string
 }
 
 interface NavGroup {
@@ -60,24 +60,22 @@ interface NavGroup {
   leaves: NavLeaf[]
 }
 
-/** 一级分组 + 二级目的地，全部收在左侧栏，内容区不再重复一层标签。
-    hint 是每个叶子自己的一句话 —— 之前两个共享常量被 ×3 和 ×4 复用，
-    七/十一 个页头因此在描述别的页。 */
+/** 一级分组 + 二级目的地，全部收在左侧栏，内容区不再重复一层标签。 */
 const NAV: NavGroup[] = [
   {
     icon: House,
     label: '今天',
     leaves: [
-      { key: 'overview', label: '今天', title: '今天', hint: '' }
+      { key: 'overview', label: '今天', title: '今天' }
     ]
   },
   {
     icon: BarChart3,
     label: '回顾',
     leaves: [
-      { key: 'stats', label: '统计', title: '统计', hint: '回顾打卡、专注与本机活跃情况' },
-      { key: 'goals', label: '目标', title: '目标', hint: '今天每个每日目标完成了多少' },
-      { key: 'history', label: '历史', title: '历史', hint: '最近 50 条提醒记录，仅保存在本机' }
+      { key: 'stats', label: '统计', title: '统计' },
+      { key: 'goals', label: '目标', title: '目标' },
+      { key: 'history', label: '历史', title: '历史' }
     ]
   },
   {
@@ -85,21 +83,21 @@ const NAV: NavGroup[] = [
     label: '提醒',
     tourId: 'remind-group',
     leaves: [
-      { key: 'reminders', label: '间隔提醒', title: '间隔提醒', hint: '按固定间隔反复提醒，可以设每天做几次' },
-      { key: 'schedules', label: '定时日程', title: '定时日程', hint: '在每天或某一天的固定时刻提醒你' },
-      { key: 'todos', label: '待办提醒', title: '待办提醒', hint: '给一件事定个时刻，提前多久提醒' },
-      { key: 'profiles', label: '模式', title: '模式', hint: '把常用的提醒组合成套，随时整体切换或按时自动换' },
-      { key: 'hearing', label: '听觉健康', title: '听觉健康', hint: '当前耳机/扬声器识别、累计时长与设备表' }
+      { key: 'reminders', label: '间隔提醒', title: '间隔提醒' },
+      { key: 'schedules', label: '定时日程', title: '定时日程' },
+      { key: 'todos', label: '待办提醒', title: '待办提醒' },
+      { key: 'profiles', label: '模式', title: '模式' },
+      { key: 'hearing', label: '听觉健康', title: '听觉健康' }
     ]
   },
   {
     icon: Settings2,
     label: '设置',
     leaves: [
-      { key: 'sound', label: '通知与声音', title: '通知与声音', hint: '提醒怎么响：系统通知、提示音还是语音播报' },
-      { key: 'quiet', label: '免打扰', title: '免打扰', hint: '什么时候不响：安静时段、会议中与全屏应用' },
-      { key: 'danmaku', label: '弹幕与显示', title: '弹幕与显示', hint: '弹幕长什么样、在哪块屏、飘多快、停多久' },
-      { key: 'app', label: '应用与数据', title: '应用与数据', hint: '开机自启、界面主题、更新与本机数据' }
+      { key: 'sound', label: '通知与声音', title: '通知与声音' },
+      { key: 'quiet', label: '免打扰', title: '免打扰' },
+      { key: 'danmaku', label: '弹幕与显示', title: '弹幕与显示' },
+      { key: 'app', label: '应用与数据', title: '应用与数据' }
     ]
   }
 ]
@@ -599,6 +597,10 @@ export default function SettingsApp(): React.JSX.Element {
         return (
           <RemindersSection
             todayByItem={todayByItem}
+            scheduleMode={cfg.intervalScheduleMode}
+            fixedTime={cfg.intervalFixedTime}
+            onScheduleModeChange={(intervalScheduleMode) => void actions.patch({ intervalScheduleMode })}
+            onFixedTimeChange={(intervalFixedTime) => void actions.patch({ intervalFixedTime })}
             limit={limits.reminders}
             reminders={cfg.reminders}
             focusId={focusReminder}

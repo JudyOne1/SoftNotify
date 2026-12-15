@@ -21,10 +21,21 @@ export function isValidPreset(v: unknown): v is SoundPreset {
 }
 
 let ctx: AudioContext | null = null
+/** 最近一批合成音最后一个音的结束时刻（相对调用时的毫秒数） */
+let tonesEndAt = 0
+let suspendTimer: number | undefined
+
+function cancelSuspend(): void {
+  if (suspendTimer !== undefined) {
+    window.clearTimeout(suspendTimer)
+    suspendTimer = undefined
+  }
+}
 
 function audioCtx(): AudioContext | null {
   try {
     if (!ctx) ctx = new AudioContext()
+    cancelSuspend()
     if (ctx.state === 'suspended') void ctx.resume()
     return ctx
   } catch {
@@ -35,11 +46,26 @@ function audioCtx(): AudioContext | null {
 /** 首次用户手势时调用，提前解锁 AudioContext（overlay 窗口平时没有焦点） */
 export function unlockAudio(): void {
   audioCtx()
+  // 只是解锁、并没有马上播放时别让上下文一直占着输出设备
+  scheduleAudioSuspend(2000)
 }
 
 /** 语音也走同一个 AudioContext：不用 <audio>，免得被系统当成媒体会话抢走媒体键 */
 export function sharedAudioContext(): AudioContext | null {
   return audioCtx()
+}
+
+/**
+ * 一段声音播完后让共享 AudioContext 休眠。
+ * macOS 的听觉健康靠 CoreAudio「设备是否在运行」判断在播；上下文一直 running 会让
+ * 我们自己的输出把设备钉在运行态，导致停止播放后仍被算作一直在听。
+ */
+export function scheduleAudioSuspend(delayMs = 600): void {
+  cancelSuspend()
+  suspendTimer = window.setTimeout(() => {
+    suspendTimer = undefined
+    if (ctx && ctx.state === 'running') void ctx.suspend().catch(() => undefined)
+  }, Math.max(0, delayMs))
 }
 
 interface ToneOpts {
@@ -54,6 +80,7 @@ interface ToneOpts {
 }
 
 function tone(ac: AudioContext, volume: number, opts: ToneOpts): void {
+  tonesEndAt = Math.max(tonesEndAt, (opts.start + opts.dur + 0.05) * 1000)
   const osc = ac.createOscillator()
   const gain = ac.createGain()
   osc.type = opts.type
@@ -95,6 +122,7 @@ export function playPreset(preset: SoundPreset, volume: number, retried = false)
     setTimeout(() => playPreset(preset, volume, true), 150)
     return
   }
+  tonesEndAt = 0
 
   switch (preset) {
     case 'boarding': {
@@ -255,6 +283,8 @@ export function playPreset(preset: SoundPreset, volume: number, retried = false)
       break
     }
   }
+  // 留够语音间隙（最长 1 秒）再休眠：语音真正开播时会再次唤醒并取消这个计时
+  scheduleAudioSuspend(tonesEndAt + 2000)
 }
 
 /** 兼容旧调用：经典双音 */

@@ -1,0 +1,571 @@
+{
+  "pack": "softnotify-zh-jitangmei",
+  "language": "zh-CN",
+  "model": "Volcengine Seed TTS 3.0 (doubao-seed-tts-3.0)",
+  "voice": "jitangmei",
+  "voice_id": "multi_female_jitangmei_v3_uranus_bigtts",
+  "license": "Volcengine service terms（公开发布前确认再分发许可）",
+  "version": "5.0.0",
+  "clips": [
+    {
+      "id": "water__L1__v1",
+      "slot": "water__L1",
+      "text": "该喝水啦，喝口水吧",
+      "source": "cur",
+      "dur": 2.18,
+      "sha256": "32c4433712e031c4f05d717c9a90f883875df6d9ca1a089f2a9eb27c3e917739"
+    },
+    {
+      "id": "water__L1__v2",
+      "slot": "water__L1",
+      "text": "到点喝水啦，润润嗓子吧",
+      "source": "n1",
+      "dur": 3.2,
+      "sha256": "7f7817676053b00ebf83fed8334677b4758f5bb9e7c2e97b821a8949b7b18e19"
+    },
+    {
+      "id": "water__L1__v3",
+      "slot": "water__L1",
+      "text": "该补充点水啦，喝几口水吧",
+      "source": "n2",
+      "dur": 2.93,
+      "sha256": "2ea5bfe4e24d4cd1b0591136e2b202b1fa19e6785dd1daba525bd21483067630"
+    },
+    {
+      "id": "water__L2__v1",
+      "slot": "water__L2",
+      "text": "该喝水了",
+      "source": "cur",
+      "dur": 1.11,
+      "sha256": "f06f3a1e358d7cffeec74b939ad253bb0226b9f2e7f503225e95ff35924f598e"
+    },
+    {
+      "id": "water__L2__v2",
+      "slot": "water__L2",
+      "text": "喝口水吧",
+      "source": "n1",
+      "dur": 1.3,
+      "sha256": "57f27c0be717edcf2a7f52da3145a01f3093e9606c356656e417d78ee24cc64e"
+    },
+    {
+      "id": "water__L2__v3",
+      "slot": "water__L2",
+      "text": "记得喝点水",
+      "source": "n2",
+      "dur": 1.27,
+      "sha256": "42f9df7df54857f685ce7349536c715cda1b9dc547de42110bbdbaaf3288c91e"
+    },
+    {
+      "id": "eye__L1__v1",
+      "slot": "eye__L1",
+      "text": "眼睛累啦，歇歇吧",
+      "source": "cur",
+      "dur": 2.28,
+      "sha256": "f3632008f4e2931f6f9964b3c9547193cbb51ffa209603b11c6e8e1d4294f8af"
+    },
+    {
+      "id": "eye__L1__v2",
+      "slot": "eye__L1",
+      "text": "看了这么久，让眼睛歇一会儿吧",
+      "source": "n1",
+      "dur": 3.02,
+      "sha256": "367e6389be1d0deae37d6d8234f606c119a382e7b48aa4064e49512fea36c836"
+    },
+    {
+      "id": "eye__L1__v3",
+      "slot": "eye__L1",
+      "text": "眼睛该休息啦，闭眼歇一歇吧",
+      "source": "n2",
+      "dur": 3.1,
+      "sha256": "3b5ba8b6d7206cbb0d25957d674540a3f97737dc4c28590ba592c2a96b20665c"
+    },
+    {
+      "id": "eye__L1__v4",
+      "slot": "eye__L1",
+      "text": "眼睛累了吧，往远处看看",
+      "source": "n3",
+      "dur": 2.74,
+      "sha256": "3ba267816dbdae04b4ff69b44cbb36e4b1f388f03da8003a977fe2417663b2ae"
+    },
+    {
+      "id": "eye__L2__v1",
+      "slot": "eye__L2",
+      "text": "往远处看一会儿",
+      "source": "cur",
+      "dur": 1.5,
+      "sha256": "520614e67a95b8b5038935f11fe397d633423f39174920a08d5f1d10e88b29a7"
+    },
+    {
+      "id": "eye__L2__v2",
+      "slot": "eye__L2",
+      "text": "让眼睛歇一会儿",
+      "source": "n1",
+      "dur": 1.53,
+      "sha256": "62e4446dc66c7350a9d51cdcbf6a942dee753ecbd64445fd7e767d9de3e6f389"
+    },
+    {
+      "id": "eye__L2__v3",
+      "slot": "eye__L2",
+      "text": "看看远处，放松一下",
+      "source": "n2",
+      "dur": 2.55,
+      "sha256": "daf211d1219d541e9efb93e1b86d078d7a5ac63a40ad9c1f4a78fa662ca38190"
+    },
+    {
+      "id": "stretch__L1__v1",
+      "slot": "stretch__L1",
+      "text": "起身动一动，伸个懒腰吧",
+      "source": "n1",
+      "dur": 2.83,
+      "sha256": "eecba6dc02a5f307fdaed0282aa4afd25f7a4d8d221cb92f77d55541c5364003"
+    },
+    {
+      "id": "stretch__L1__v2",
+      "slot": "stretch__L1",
+      "text": "站起来，伸伸手，扩扩胸吧",
+      "source": "n2",
+      "dur": 3.37,
+      "sha256": "56345eb415226910975b4c18d2ac771509e64ba8f8cd59ee9a107002e1443b53"
+    },
+    {
+      "id": "stretch__L1__v3",
+      "slot": "stretch__L1",
+      "text": "坐累了，起来舒展一下吧",
+      "source": "n3",
+      "dur": 2.5,
+      "sha256": "f10271243563055057eaa4b331f6dfeb30bf9d05062fe79be02c8de1b8d54cb3"
+    },
+    {
+      "id": "stretch__L2__v1",
+      "slot": "stretch__L2",
+      "text": "起来伸个懒腰",
+      "source": "cur",
+      "dur": 1.47,
+      "sha256": "140ea3e4451c5619e7d380f6555934c5f81763cb1151e94fa93f569121f1e8fa"
+    },
+    {
+      "id": "stretch__L2__v2",
+      "slot": "stretch__L2",
+      "text": "站起来活动一下吧",
+      "source": "n1",
+      "dur": 1.88,
+      "sha256": "fd18874d7571a38b24d294f7efee07057a98a7a031b63a3e020912c3fb8bd980"
+    },
+    {
+      "id": "stretch__L2__v3",
+      "slot": "stretch__L2",
+      "text": "起来伸伸腰，松松肩吧",
+      "source": "n2",
+      "dur": 2.49,
+      "sha256": "77a1c6d26179bcfdf9757cf57300218ebd0c75bcd62b692bdacba46e6aa8dcd7"
+    },
+    {
+      "id": "posture__L1__v1",
+      "slot": "posture__L1",
+      "text": "坐得有点久啦，起来走两步吧",
+      "source": "cur",
+      "dur": 2.91,
+      "sha256": "ab46d80fba21a6abc611d23f93328351552681ab48d558af47ac83a08b06e8a9"
+    },
+    {
+      "id": "posture__L1__v2",
+      "slot": "posture__L1",
+      "text": "坐久了，起来走一走，松松肩吧",
+      "source": "n1",
+      "dur": 3.44,
+      "sha256": "414853ccc264fca4dfc508ca67a67df9b0624ec81329cfe893fc677a54968712"
+    },
+    {
+      "id": "posture__L1__v3",
+      "slot": "posture__L1",
+      "text": "一直坐着容易累，起来活动一下身子吧",
+      "source": "n2",
+      "dur": 3.63,
+      "sha256": "35bdebb8b3a61ae3d70f4e7c42eee3e220eddf990405bf4664dce83b66882bca"
+    },
+    {
+      "id": "posture__L1__v4",
+      "slot": "posture__L1",
+      "text": "起来走一走，别让腰背太累啦",
+      "source": "n3",
+      "dur": 3.03,
+      "sha256": "50d418beb66c107d4412bf147cb1aa899a5d6ad21c6caa12d72052b0720ebd90"
+    },
+    {
+      "id": "posture__L2__v1",
+      "slot": "posture__L2",
+      "text": "坐得有点久啦，起来走两步吧",
+      "source": "cur",
+      "dur": 3.01,
+      "sha256": "096e30afef8d073c0be514731df11298f7301579f97a952c42a2ac05af04305f"
+    },
+    {
+      "id": "posture__L2__v2",
+      "slot": "posture__L2",
+      "text": "坐久了，起来动一动吧",
+      "source": "n1",
+      "dur": 2.36,
+      "sha256": "2989a6b9466be8970bda38a39a74a238bb2ac117cd29eac6e322f174e4118c4e"
+    },
+    {
+      "id": "posture__L2__v3",
+      "slot": "posture__L2",
+      "text": "起身走一走，腰背松一松吧",
+      "source": "n2",
+      "dur": 3.02,
+      "sha256": "64ac28cad5b38383396cd42788db16407a65ed113658fe10245e8ab32049e36b"
+    },
+    {
+      "id": "posture__L2__v4",
+      "slot": "posture__L2",
+      "text": "坐太久啦，起来活动活动吧",
+      "source": "n3",
+      "dur": 2.53,
+      "sha256": "a38f8d3fa5070efb97456173037711f17a978b1cd304592366bf788b14e6450b"
+    },
+    {
+      "id": "rest__L1__v1",
+      "slot": "rest__L1",
+      "text": "忙到这里啦，歇一会儿吧",
+      "source": "cur",
+      "dur": 2.15,
+      "sha256": "33b40ee7fa7a0fde50195cc089729d8497d0e11d18e609b51a01bb876e25324d"
+    },
+    {
+      "id": "rest__L1__v2",
+      "slot": "rest__L1",
+      "text": "手上这一段忙完啦，歇一会儿吧",
+      "source": "n1",
+      "dur": 2.61,
+      "sha256": "23589eb29f6f2257c3852e9f229f0f5a3712828f564d11ba49c24f214c381eca"
+    },
+    {
+      "id": "rest__L1__v3",
+      "slot": "rest__L1",
+      "text": "先忙到这里，停下来歇一歇吧",
+      "source": "n2",
+      "dur": 2.84,
+      "sha256": "42f68b801e79f8a596f7f7269e6b776ba28b686c2fad11dc75e5f236165554cd"
+    },
+    {
+      "id": "rest__L1__v4",
+      "slot": "rest__L1",
+      "text": "忙了这么久，歇会儿再继续吧",
+      "source": "n3",
+      "dur": 3.29,
+      "sha256": "a9183c494b7131af4d4ecb4c964e4a448b24397da4a057fb0fdf75ae3542742c"
+    },
+    {
+      "id": "rest__L2__v1",
+      "slot": "rest__L2",
+      "text": "休息五分钟",
+      "source": "cur",
+      "dur": 1.5,
+      "sha256": "07be6d36125be753d1ec3b4db0ceb8fce38699527c842953d7b021117bc5c30d"
+    },
+    {
+      "id": "rest__L2__v2",
+      "slot": "rest__L2",
+      "text": "先歇五分钟吧",
+      "source": "n1",
+      "dur": 1.63,
+      "sha256": "f122d7767e3c9cbc3292275606d695d125db9b55311f3ff8867e83ce3b4a0c0c"
+    },
+    {
+      "id": "rest__L2__v3",
+      "slot": "rest__L2",
+      "text": "歇一会儿，再继续吧",
+      "source": "n2",
+      "dur": 2.3,
+      "sha256": "945ec1b55fc6a13582e0e57eaacc3e3650607afb09258942c943ff60e6f76a21"
+    },
+    {
+      "id": "rest__L2__v4",
+      "slot": "rest__L2",
+      "text": "休息一下，松口气吧",
+      "source": "n3",
+      "dur": 2.71,
+      "sha256": "fdc403ddcab3a3bc0a004b533879464603448b1315e3483a4c043c75ad6622bd"
+    },
+    {
+      "id": "todo__L1__v1",
+      "slot": "todo__L1",
+      "text": "有件事快到点啦，看一眼吧",
+      "source": "cur",
+      "dur": 2.63,
+      "sha256": "d4a4c164a02330f5fd3cd2fca428c8435f33df6d3567272f04fc1bf1ce10b23b"
+    },
+    {
+      "id": "todo__L1__v2",
+      "slot": "todo__L1",
+      "text": "有件事快到时候啦，记得看一眼",
+      "source": "n1",
+      "dur": 3.35,
+      "sha256": "9c327fce37b46abbed461a4bceec3d7d3b9f4a6380f4216ab2e61b0f66bb58e2"
+    },
+    {
+      "id": "todo__L1__v3",
+      "slot": "todo__L1",
+      "text": "快到点咯，有件事记得看一眼",
+      "source": "n2",
+      "dur": 3.18,
+      "sha256": "5b6b1024613c959d18f0764a54dae781b772c7cc5565229fb465ccff7286a613"
+    },
+    {
+      "id": "todo__L1__v4",
+      "slot": "todo__L1",
+      "text": "有件事快到时间啦，抽空看一下吧",
+      "source": "n3",
+      "dur": 3.17,
+      "sha256": "c8c95d21964cc89c76e290c4b0cde9f7769375ae9c7012c8a0330683e2327056"
+    },
+    {
+      "id": "todo__L2__v1",
+      "slot": "todo__L2",
+      "text": "有件事快到点啦，看一眼吧",
+      "source": "cur",
+      "dur": 2.51,
+      "sha256": "1522762470e9738bb2b91f4151ee44e8bf49c3ff2cfac332fd4e2e8cba87eb1a"
+    },
+    {
+      "id": "todo__L2__v2",
+      "slot": "todo__L2",
+      "text": "有件事快到点了，记得看一眼",
+      "source": "n1",
+      "dur": 2.85,
+      "sha256": "56a2941e49db462fee24dd40d56f6077d0ea2e145fb12b0e0cc5262337ffdfcb"
+    },
+    {
+      "id": "todo__L2__v3",
+      "slot": "todo__L2",
+      "text": "快到点啦，抽空看一眼吧",
+      "source": "n2",
+      "dur": 2.61,
+      "sha256": "143d30d6c2364852849b814f421f4205f60d3184ac6e6b2cfb3711e21715d44a"
+    },
+    {
+      "id": "generic__L1__v1",
+      "slot": "generic__L1",
+      "text": "有条提醒，看一眼吧",
+      "source": "cur",
+      "dur": 2.2,
+      "sha256": "b1776aa56c957a65b9c19359c24b9fd00230fb85ed4dbac887b698c99d80be50"
+    },
+    {
+      "id": "generic__L1__v2",
+      "slot": "generic__L1",
+      "text": "有条提醒来啦，抽空看一眼吧",
+      "source": "n1",
+      "dur": 3.31,
+      "sha256": "638ad3e894d26d034d1edef6eb3778a269ed1c3d71a6196f1cda5296f7739868"
+    },
+    {
+      "id": "generic__L1__v3",
+      "slot": "generic__L1",
+      "text": "这里有条提醒，记得看一下",
+      "source": "n2",
+      "dur": 2.53,
+      "sha256": "8edebce5f1def46f384b48df2b51bd5de33c6181ed7811724aae92f0e7121b11"
+    },
+    {
+      "id": "generic__L1__v4",
+      "slot": "generic__L1",
+      "text": "有条新提醒，记得看看",
+      "source": "n3",
+      "dur": 2.4,
+      "sha256": "3c4aaadfc9de78307ddaed2bdcaca3e949007375aee5248afa8c09ff7d8ea77d"
+    },
+    {
+      "id": "generic__L2__v1",
+      "slot": "generic__L2",
+      "text": "有条提醒，看一眼吧",
+      "source": "cur",
+      "dur": 2.49,
+      "sha256": "cd2f9368b56504f507604e411e686331aa85ed50bbdede9a943826f00468302b"
+    },
+    {
+      "id": "generic__L2__v2",
+      "slot": "generic__L2",
+      "text": "有条提醒，记得看一下",
+      "source": "n1",
+      "dur": 2.15,
+      "sha256": "09f43c6f0b04859415a73149e84653052930a2ac14e2c93b0c0161ca618fe06a"
+    },
+    {
+      "id": "generic__L2__v3",
+      "slot": "generic__L2",
+      "text": "有条提醒到了，抽空看一眼吧",
+      "source": "n2",
+      "dur": 3.19,
+      "sha256": "de0d17340db274226f88888f1435f9738cebdce1090ed1a719b58da9258bd95f"
+    },
+    {
+      "id": "sleep__L1__v1",
+      "slot": "sleep__L1",
+      "text": "睡觉时间到啦",
+      "source": "cur",
+      "dur": 1.48,
+      "sha256": "f0039906d197470b267751add8d945dcafc7b8c45174365a4d7dc340f5fd3eb5"
+    },
+    {
+      "id": "sleep__L1__v2",
+      "slot": "sleep__L1",
+      "text": "睡觉时间到咯，放下手头的事吧",
+      "source": "n1",
+      "dur": 3.46,
+      "sha256": "3d72e425e345006ea00bc9a96f4ff9127cfab9ce7550ea1d69e5990f7250b297"
+    },
+    {
+      "id": "sleep__L1__v3",
+      "slot": "sleep__L1",
+      "text": "该睡觉啦，早点休息吧",
+      "source": "n2",
+      "dur": 2.49,
+      "sha256": "504527a634a1ae3e867a41d4e6e8e050bbedbcf3551adfff5ab5ef6621904cb7"
+    },
+    {
+      "id": "sleep__L1__v4",
+      "slot": "sleep__L1",
+      "text": "到点啦，该去睡觉咯",
+      "source": "n3",
+      "dur": 2.44,
+      "sha256": "1527bb776da60e514e565f10b50c5fbb1bf4c663f27bfd2da87353d37ffe6d11"
+    },
+    {
+      "id": "nap__L1__v1",
+      "slot": "nap__L1",
+      "text": "午休时间到了，闭眼歇会儿吧",
+      "source": "cur",
+      "dur": 3.01,
+      "sha256": "773397f4f66ad9a178543d605dc52a72e999f97ed63c2c50d1c5026ef1040bbe"
+    },
+    {
+      "id": "nap__L1__v2",
+      "slot": "nap__L1",
+      "text": "午休时间到啦，先歇一会儿吧",
+      "source": "n1",
+      "dur": 2.83,
+      "sha256": "4989cf2a2d05dd953128eff06dd682d4be5e42f7b80751ddc46afbe61a4eef30"
+    },
+    {
+      "id": "nap__L1__v3",
+      "slot": "nap__L1",
+      "text": "该午休啦，闭上眼睛养养神吧",
+      "source": "n2",
+      "dur": 3.39,
+      "sha256": "6f2d43e8bc52603a8ba22aa7b0686b6ba1fa975b983345daedb42f541c24e15c"
+    },
+    {
+      "id": "nap__L1__v4",
+      "slot": "nap__L1",
+      "text": "午休时间到咯，找个舒服的姿势歇会儿吧",
+      "source": "n3",
+      "dur": 3.58,
+      "sha256": "192ba2905b40838ddd3681504932bee7aa5bd8f6abd3e218e18e7825bc98c9eb"
+    },
+    {
+      "id": "offwork__L1__v1",
+      "slot": "offwork__L1",
+      "text": "下班时间到咯，收拾收拾回家咯",
+      "source": "cur",
+      "dur": 3.15,
+      "sha256": "8cd77f575b91cce2ead0f49e780e1e0ba9c4ec886fa47afed6feb91f63fd18e3"
+    },
+    {
+      "id": "offwork__L1__v2",
+      "slot": "offwork__L1",
+      "text": "下班时间到啦，收拾一下准备回家吧",
+      "source": "n1",
+      "dur": 3.41,
+      "sha256": "2db8772e04e4e68fee464f3875322b21e341c60a365dc0718c69b40a6b2e3573"
+    },
+    {
+      "id": "offwork__L1__v3",
+      "slot": "offwork__L1",
+      "text": "到点下班咯，收收东西，早点回家吧",
+      "source": "n2",
+      "dur": 3.73,
+      "sha256": "e6871c36b5ebca25d49bfb00d00e4a97b106eb221b4013e9933084e2ce6ea64c"
+    },
+    {
+      "id": "focus-complete__L1__v1",
+      "slot": "focus-complete__L1",
+      "text": "专注结束啦，歇一会儿吧",
+      "source": "cur",
+      "dur": 2.46,
+      "sha256": "19dfa96439cca5ec55961f6d2a32a6db4c01f8af6aadb7083ac28513ff370b30"
+    },
+    {
+      "id": "focus-complete__L1__v2",
+      "slot": "focus-complete__L1",
+      "text": "专注时间到啦，起身放松一下吧",
+      "source": "n2",
+      "dur": 3.15,
+      "sha256": "fc53f199598d89d3f5dc3f648efc503223f4ef3b60459f1113e142d9442dfa35"
+    },
+    {
+      "id": "focus-complete__L1__v3",
+      "slot": "focus-complete__L1",
+      "text": "这次专注完成啦，先歇一会儿吧",
+      "source": "n3",
+      "dur": 3.0,
+      "sha256": "26d1a7b4408d9f7e5bbeda5d329e5d334a12e608f3409d6a14685a37694de324"
+    },
+    {
+      "id": "break-end__L1__v1",
+      "slot": "break-end__L1",
+      "text": "休息结束，准备好再继续吧",
+      "source": "cur",
+      "dur": 2.91,
+      "sha256": "481c8956938c17876b41f3be8882dc5be79fd4a37e4627d61d6fb034256daec5"
+    },
+    {
+      "id": "break-end__L1__v2",
+      "slot": "break-end__L1",
+      "text": "休息结束咯，咱们接着来吧",
+      "source": "n1",
+      "dur": 2.81,
+      "sha256": "0d0070b0408379b3fe198be3ccfec1aee72c4613589e87473993b7bda04db8df"
+    },
+    {
+      "id": "break-end__L1__v3",
+      "slot": "break-end__L1",
+      "text": "歇得差不多啦，收收心，继续吧",
+      "source": "n2",
+      "dur": 3.66,
+      "sha256": "62bae914116ac8d26c5c32e6e358f420e2d6534517f3a931d86d12cbda7fd5f0"
+    },
+    {
+      "id": "hearing__L1__v1",
+      "slot": "hearing__L1",
+      "text": "听了一阵子啦，耳朵该休息了",
+      "source": "cur",
+      "dur": 3.05,
+      "sha256": "4dfb5e4c2547d64696bf5395c186948a10afc88a347103e950f19fe3a1dac639"
+    },
+    {
+      "id": "hearing__L1__v2",
+      "slot": "hearing__L1",
+      "text": "听了好一会儿啦，让耳朵歇一歇吧",
+      "source": "n1",
+      "dur": 3.29,
+      "sha256": "7550cb52369e418a617339d546a849146a2acc680570217c3e4482e4316e947f"
+    },
+    {
+      "id": "hearing__L1__v3",
+      "slot": "hearing__L1",
+      "text": "耳朵听了这么久，也该歇一歇啦",
+      "source": "n2",
+      "dur": 2.97,
+      "sha256": "1eb092dc78dac0ebdaafdbc0334c79bdf98bb4a678c79fb6f13097bf397eeb57"
+    },
+    {
+      "id": "hearing__L1__v4",
+      "slot": "hearing__L1",
+      "text": "听了一阵子啦，摘下来歇会儿耳朵吧",
+      "source": "n3",
+      "dur": 3.24,
+      "sha256": "58438ecb6e6e7e6573ae6427f68d89a7c2195ea4e07eb0a9808810cd072aaca2"
+    }
+  ]
+}

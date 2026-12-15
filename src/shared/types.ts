@@ -203,6 +203,10 @@ export interface Config {
   pomodoroAutoLoop: boolean
   /** 休眠错过提醒的策略：补发 / 丢弃 */
   missedPolicy: 'fire' | 'skip'
+  /** 间隔提醒的每日起算方式：open = 当天第一次打开软件；fixed = 每天固定时刻 */
+  intervalScheduleMode: 'open' | 'fixed'
+  /** 固定起算时刻 HH:MM（intervalScheduleMode 为 fixed 时生效） */
+  intervalFixedTime: string
   /** 弹幕颜色主题；default 是白/灰，custom 使用 danmakuColor */
   theme: 'default' | 'custom'
   /** 自定义弹幕颜色（#rrggbb），theme 为 custom 时生效 */

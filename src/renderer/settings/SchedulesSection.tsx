@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bell, CalendarDays, Flag, MessageSquareText, Pencil, Play, Repeat2, Settings2, SlidersHorizontal, Target } from 'lucide-react'
 import type { ScheduleItem, SoundPreset, VoiceClipChoice } from '@shared/types'
-import { SCHEDULE_PRESETS } from '@shared/templates'
+import { NIGHT_TEXT_PRESETS, SCHEDULE_PRESETS, SCHEDULE_TEXT_PRESETS } from '@shared/templates'
 import PageActions from '@/components/page-actions'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
 import { DatePicker } from '@/components/date-picker'
@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { SettingsSwitch } from '@/components/settings-switch'
-import { Textarea } from '@/components/ui/textarea'
+import { TextPoolEditor } from '@/components/text-pool-editor'
 import { cn } from '@/lib/utils'
 import { computeScheduleAt } from '@shared/schedule-core'
 import { formatDistance } from '@/lib/format'
@@ -24,7 +24,7 @@ import SummaryStrip from '@/components/summary-strip'
 import { WEEKDAYS, describeRepeat } from '@/lib/weekday'
 import { SOUND_PRESETS } from '../audio/chime'
 import { VOICE_CLIP_OPTIONS } from '../audio/voice-options'
-import { newId, splitLines, timeIso, todayIso } from './util'
+import { newId, timeIso, todayIso } from './util'
 
 const CREATE_OPTIONS: Array<CreateMenuOption<'countdown' | 'blank' | number>> = [
   { value: 'countdown', label: '30 分钟倒计时', hint: '创建今天触发的一次性日程' },
@@ -263,28 +263,44 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
   onDelete: () => void
 }): React.JSX.Element {
   const [name, setName] = useState(item.name)
-  const [texts, setTexts] = useState(item.texts.join('\n'))
-  const [nightTexts, setNightTexts] = useState((item.nightTexts ?? []).join('\n'))
+  const [texts, setTexts] = useState<string[]>(item.texts)
+  const [nightTexts, setNightTexts] = useState<string[]>(item.nightTexts ?? [])
   const [deleteArmed, setDeleteArmed] = useState(false)
-  const lastCommitted = useRef({ name: item.name, texts: item.texts.join('\n'), nightTexts: (item.nightTexts ?? []).join('\n') })
+  const lastCommitted = useRef({ name: item.name, texts: item.texts, nightTexts: item.nightTexts ?? [] })
   const isOnce = !!item.date
   const onceAt = isOnce ? new Date(`${item.date}T${item.time}:00`).getTime() : 0
   const onceInPast = isOnce && Number.isFinite(onceAt) && onceAt <= Date.now()
 
   function commitDrafts(): void {
     const previous = lastCommitted.current
-    if (name === previous.name && texts === previous.texts && nightTexts === previous.nightTexts) return
+    if (
+      name === previous.name &&
+      JSON.stringify(texts) === JSON.stringify(previous.texts) &&
+      JSON.stringify(nightTexts) === JSON.stringify(previous.nightTexts)
+    ) return
     lastCommitted.current = { name, texts, nightTexts }
     onChange({
       name: name.trim() || '未命名日程',
-      texts: splitLines(texts),
-      nightTexts: splitLines(nightTexts)
+      texts,
+      nightTexts
     })
   }
 
   function close(): void {
     commitDrafts()
     onClose()
+  }
+
+  function saveTexts(next: string[]): void {
+    setTexts(next)
+    lastCommitted.current = { ...lastCommitted.current, texts: next }
+    onChange({ texts: next })
+  }
+
+  function saveNightTexts(next: string[]): void {
+    setNightTexts(next)
+    lastCommitted.current = { ...lastCommitted.current, nightTexts: next }
+    onChange({ nightTexts: next })
   }
 
   function toggleWeekday(value: number): void {
@@ -330,7 +346,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
         >
           <TimeField value={item.time} onChange={(value) => onChange({ time: value })} label="触发时间" />
         </EditorRow>
-        <EditorRow label="单次日程" hint="触发后自动停用；关闭则按星期重复">
+        <EditorRow label="单次日程" help="触发后自动停用；关闭则按星期重复。">
           <SettingsSwitch checked={isOnce} onCheckedChange={(value) => onChange(value ? { date: item.date ?? todayIso() } : { date: undefined })} />
         </EditorRow>
         {isOnce ? (
@@ -363,31 +379,44 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
         )}
       </EditorSection>
 
-      <EditorSection icon={<MessageSquareText />} title="内容" hint="每行一条，触发时随机选取；留空则使用内置文案">
-        <Field label="普通文案">
-          <Textarea rows={4} value={texts} placeholder="例如：该准备出发了" onChange={(event) => setTexts(event.target.value)} onBlur={commitDrafts} />
-        </Field>
-        <Field label="夜间文案" hint="22:00 至 06:00 优先使用，留空则沿用普通文案">
-          <Textarea rows={3} value={nightTexts} placeholder="例如：今天辛苦了，早点休息" onChange={(event) => setNightTexts(event.target.value)} onBlur={commitDrafts} />
-        </Field>
+      <EditorSection icon={<MessageSquareText />} title="内容">
+        <TextPoolEditor
+          label="普通文案"
+          value={texts}
+          onChange={saveTexts}
+          maxItems={20}
+          presets={SCHEDULE_TEXT_PRESETS}
+          suggestedPreset={name.trim() || item.name}
+          placeholder="输入自定义文案，回车添加"
+          emptyHint="留空时使用内置文案"
+          help="触发日程时从这些文案里随机抽一条显示；不添加时使用内置文案。"
+        />
+        <TextPoolEditor
+          label="夜间文案"
+          value={nightTexts}
+          onChange={saveNightTexts}
+          maxItems={10}
+          presets={NIGHT_TEXT_PRESETS}
+          suggestedPreset={name.trim() || item.name}
+          placeholder="输入夜间文案，回车添加"
+          emptyHint="留空时沿用普通文案"
+          help="22:00 至 06:00 优先使用夜间文案；不添加时沿用普通文案。"
+        />
       </EditorSection>
 
       <EditorSection icon={<Target />} title="目标与提醒方式">
-        <EditorRow
-          label="每日目标"
-          hint={item.dailyGoal ? '达到后今天这一项算完成' : '关闭后仍会记录打卡，只是不统计目标'}
-        >
+        <EditorRow label="每日目标" hint={item.dailyGoal ? undefined : '关闭后仍记录打卡'}>
           <SettingsSwitch
             checked={Boolean(item.dailyGoal)}
             onCheckedChange={(value) => onChange({ dailyGoal: value ? (item.dailyGoal ?? 1) : undefined })}
           />
         </EditorRow>
         {Boolean(item.dailyGoal) && (
-          <EditorRow label="目标次数" hint="每天达到这个次数就算完成">
+          <EditorRow label="目标次数">
             <DragStepper value={item.dailyGoal} min={1} max={99} allowEmpty={false} onChange={(value) => onChange({ dailyGoal: value })} />
           </EditorRow>
         )}
-        <EditorRow label="重要程度" hint="重要提醒显示更醒目，可联动系统通知">
+        <EditorRow label="重要程度">
           <Select value={item.priority ?? 'normal'} onValueChange={(value) => onChange({ priority: value === 'high' ? 'high' : undefined })}>
             <SelectTrigger className="min-w-28"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -405,7 +434,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
             </SelectContent>
           </Select>
         </EditorRow>
-        <EditorRow label="语音内容" hint="自动匹配会根据日程名称和文案选择；可单独关闭这条日程的语音">
+        <EditorRow label="语音内容" hint="按名称和文案自动匹配">
           <Select
             value={item.voiceClip ?? 'auto'}
             onValueChange={(value) => onChange({ voiceClip: value === 'auto' ? undefined : (value as VoiceClipChoice) })}
@@ -419,10 +448,10 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
       </EditorSection>
 
       <EditorSection icon={<SlidersHorizontal />} title="高级">
-        <EditorRow label="忽略安静时段" hint="适合睡觉、服药等必须触发的日程">
+        <EditorRow label="忽略安静时段" help="适合睡觉、服药等必须触发的日程。">
           <SettingsSwitch checked={item.ignoreQuiet} onCheckedChange={(value) => onChange({ ignoreQuiet: value })} />
         </EditorRow>
-        <EditorRow label="系统通知" hint="除弹幕外再发一条系统通知，弹幕被拦截时也能收到">
+        <EditorRow label="系统通知" help="除弹幕外再发一条系统通知，弹幕被拦截时也能收到。">
           <SettingsSwitch
             checked={item.systemNotify ?? false}
             onCheckedChange={(value) => onChange({ systemNotify: value || undefined })}

@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import * as PopoverPrimitive from '@radix-ui/react-popover'
-import { Activity, Bell, Clock3, Flag, HelpCircle, Lock, MessageSquareText, Pencil, Play, Plus, Settings2, SlidersHorizontal, Target } from 'lucide-react'
-import type { ReminderItem, SoundPreset, VoiceClipChoice } from '@shared/types'
-import { builtinTextsForReminder, isKegelPreset, REMINDER_PRESETS } from '@shared/templates'
+import { Activity, Bell, Clock3, Flag, Lock, MessageSquareText, Pencil, Play, Settings2, SlidersHorizontal, Target } from 'lucide-react'
+import type { Config, ReminderItem, SoundPreset, VoiceClipChoice } from '@shared/types'
+import { isKegelPreset, NIGHT_TEXT_PRESETS, REMINDER_PRESETS, REMINDER_TEXT_PRESETS } from '@shared/templates'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
 import { GridSelect } from '@/components/grid-select'
 import PageActions from '@/components/page-actions'
@@ -10,20 +9,22 @@ import { Disclosure } from '@/components/disclosure'
 import { useArrivedIds } from '@/lib/arrived'
 import { EditorRow, EditorSection, EditorSheet, Field } from '@/components/editor-sheet'
 import { DragStepper } from '@/components/drag-stepper'
-import { AnchorTimeField, IntervalField } from '@/components/time-picker'
+import { IntervalField, TimeField } from '@/components/time-picker'
+import SegmentedControl from '@/components/arc/segmented-control/segmented-control'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { SettingsSwitch } from '@/components/settings-switch'
-import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { formatClock, formatDistance } from '@/lib/format'
 import SummaryStrip from '@/components/summary-strip'
+import { SettingsGroup, SettingsRow } from './SettingsGroup'
 import { SOUND_PRESETS } from '../audio/chime'
 import { VOICE_CLIP_OPTIONS } from '../audio/voice-options'
-import { newId, splitLines } from './util'
+import { TextPoolEditor } from '@/components/text-pool-editor'
+import { newId } from './util'
 
 /** 间隔里最常用的四项，展开时排在最上面 */
 const INTERVAL_COMMON = ['900', '1800', '3600', '7200']
@@ -71,6 +72,10 @@ const CREATE_OPTIONS: Array<CreateMenuOption<'blank' | number>> = [
 interface Props {
   /** 今日各项打卡数 */
   todayByItem?: Record<string, number>
+  scheduleMode: Config['intervalScheduleMode']
+  fixedTime: string
+  onScheduleModeChange: (mode: Config['intervalScheduleMode']) => void
+  onFixedTimeChange: (time: string) => void
   /** 后端上限；到顶时禁用新增，避免静默截断 */
   limit: number
   reminders: ReminderItem[]
@@ -83,6 +88,10 @@ interface Props {
 
 export default function RemindersSection({
   todayByItem = {},
+  scheduleMode,
+  fixedTime,
+  onScheduleModeChange,
+  onFixedTimeChange,
   limit,
   reminders,
   onChange,
@@ -126,7 +135,7 @@ export default function RemindersSection({
       alive = false
       clearInterval(timer)
     }
-  }, [reminders])
+  }, [reminders, scheduleMode, fixedTime])
   const createOptions = CREATE_OPTIONS.map((option) => {
     if (typeof option.value !== 'number') return option
     const preset = REMINDER_PRESETS[option.value]
@@ -184,6 +193,28 @@ export default function RemindersSection({
 
   return (
     <>
+      <SettingsGroup
+        icon={<Clock3 />}
+        title="每日起算"
+        help="所有间隔提醒共用每天的起点。「每天打开软件」：当天第一次打开应用时开始起算，同一天重开软件接着算；「固定时刻」：每天到这个时刻重新起算。"
+      >
+        <SettingsRow label="起算方式">
+          <SegmentedControl
+            label="起算方式"
+            value={scheduleMode}
+            options={[
+              { value: 'open', label: '每天打开软件' },
+              { value: 'fixed', label: '固定时刻' }
+            ]}
+            onValueChange={(next) => onScheduleModeChange(next as Config['intervalScheduleMode'])}
+          />
+        </SettingsRow>
+        {scheduleMode === 'fixed' && (
+          <SettingsRow label="起算时刻">
+            <TimeField label="固定起算时刻" value={fixedTime} onChange={onFixedTimeChange} />
+          </SettingsRow>
+        )}
+      </SettingsGroup>
       {reminders.length > 0 && (
         <SummaryStrip
           items={[
@@ -214,6 +245,7 @@ export default function RemindersSection({
             <Disclosure key={item.id} open animateOnMount={arrived.has(item.id)}>
               <ReminderRow
                 item={item}
+                scheduleKey={`${scheduleMode}:${fixedTime}`}
                 done={todayByItem[item.id] ?? 0}
                 selected={item.id === selectedId}
                 divided={index > 0}
@@ -244,8 +276,9 @@ export default function RemindersSection({
   )
 }
 
-function ReminderRow({ item, done, selected, divided, onChange, onEdit, onTest }: {
+function ReminderRow({ item, scheduleKey, done, selected, divided, onChange, onEdit, onTest }: {
   item: ReminderItem
+  scheduleKey: string
   done: number
   selected: boolean
   divided: boolean
@@ -270,7 +303,7 @@ function ReminderRow({ item, done, selected, divided, onChange, onEdit, onTest }
       alive = false
       clearInterval(timer)
     }
-  }, [item.id, item.intervalSeconds, item.anchorAt, item.enabled])
+  }, [item.id, item.intervalSeconds, item.enabled, scheduleKey])
 
   return (
     <article data-item-id={item.id} className={cn(
@@ -336,11 +369,11 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
   onDelete: () => void
 }): React.JSX.Element {
   const [name, setName] = useState(item.name)
-  const [texts, setTexts] = useState(item.texts.join('\n'))
-  const [nightTexts, setNightTexts] = useState((item.nightTexts ?? []).join('\n'))
+  const [texts, setTexts] = useState<string[]>(item.texts)
+  const [nightTexts, setNightTexts] = useState<string[]>(item.nightTexts ?? [])
   const [deleteArmed, setDeleteArmed] = useState(false)
   const [intervalError, setIntervalError] = useState('')
-  const lastCommitted = useRef({ name: item.name, texts: item.texts.join('\n'), nightTexts: (item.nightTexts ?? []).join('\n') })
+  const lastCommitted = useRef({ name: item.name, texts: item.texts, nightTexts: item.nightTexts ?? [] })
   const { d, h, m, s } = decompose(item.intervalSeconds)
   const presetMatch = INTERVAL_PRESETS.find((preset) => preset.value === item.intervalSeconds)
   const selectValue = presetMatch ? String(presetMatch.value) : 'custom'
@@ -349,12 +382,16 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
 
   function commitDrafts(): void {
     const previous = lastCommitted.current
-    if (name === previous.name && texts === previous.texts && nightTexts === previous.nightTexts) return
+    if (
+      name === previous.name &&
+      JSON.stringify(texts) === JSON.stringify(previous.texts) &&
+      JSON.stringify(nightTexts) === JSON.stringify(previous.nightTexts)
+    ) return
     lastCommitted.current = { name, texts, nightTexts }
     onChange({
       name: name.trim() || '未命名提醒',
-      texts: splitLines(texts),
-      nightTexts: splitLines(nightTexts)
+      texts,
+      nightTexts
     })
   }
 
@@ -375,11 +412,16 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
     onChange({ intervalSeconds: total })
   }
 
-  function insertBuiltin(text: string): void {
-    const next = texts.trim() ? `${texts.trimEnd()}\n${text}` : text
+  function saveTexts(next: string[]): void {
     setTexts(next)
     lastCommitted.current = { ...lastCommitted.current, texts: next }
-    onChange({ texts: splitLines(next) })
+    onChange({ texts: next })
+  }
+
+  function saveNightTexts(next: string[]): void {
+    setNightTexts(next)
+    lastCommitted.current = { ...lastCommitted.current, nightTexts: next }
+    onChange({ nightTexts: next })
   }
 
   return (
@@ -435,48 +477,50 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
           />
         </EditorRow>
         <Disclosure open={customInterval}>
-          <Field label="时间精调" hint="预设之外的精确间隔" error={intervalError || undefined}>
+          <Field label="时间精调" error={intervalError || undefined}>
             <IntervalField text={describeSeconds(item.intervalSeconds)} parts={{ d, h, m, s }} onParts={setIntervalParts} />
           </Field>
         </Disclosure>
       </EditorSection>
 
-      <EditorSection icon={<MessageSquareText />} title="内容" hint="每行一条，触发时随机选取；留空则使用内置文案">
-        <div data-setting="普通文案" className="flex flex-col gap-1.5 py-2.5">
-          <span className="flex items-center gap-1.5 text-sm">
-            普通文案
-            <BuiltinTextHelp name={name.trim() || item.name} onInsert={insertBuiltin} />
-          </span>
-          <Textarea
-            aria-label="普通文案"
-            rows={4}
-            value={texts}
-            placeholder="例如：起来活动一下吧"
-            onChange={(event) => setTexts(event.target.value)}
-            onBlur={commitDrafts}
-          />
-        </div>
-        <Field label="夜间文案" hint="22:00 至 06:00 优先使用，留空则沿用普通文案">
-          <Textarea rows={3} value={nightTexts} placeholder="例如：时间不早了，注意休息" onChange={(event) => setNightTexts(event.target.value)} onBlur={commitDrafts} />
-        </Field>
+      <EditorSection icon={<MessageSquareText />} title="内容">
+        <TextPoolEditor
+          label="普通文案"
+          value={texts}
+          onChange={saveTexts}
+          maxItems={20}
+          presets={REMINDER_TEXT_PRESETS}
+          suggestedPreset={name.trim() || item.name}
+          placeholder="输入自定义文案，回车添加"
+          emptyHint="留空时使用内置文案"
+          help="触发提醒时从这些文案里随机抽一条显示；不添加时使用内置文案。"
+        />
+        <TextPoolEditor
+          label="夜间文案"
+          value={nightTexts}
+          onChange={saveNightTexts}
+          maxItems={10}
+          presets={NIGHT_TEXT_PRESETS}
+          suggestedPreset={name.trim() || item.name}
+          placeholder="输入夜间文案，回车添加"
+          emptyHint="留空时沿用普通文案"
+          help="22:00 至 06:00 优先使用夜间文案；不添加时沿用普通文案。"
+        />
       </EditorSection>
 
       <EditorSection icon={<Target />} title="目标与提醒方式">
-        <EditorRow
-          label="每日目标"
-          hint={item.dailyGoal ? '达到后今天这一项算完成' : '关闭后仍会记录打卡，只是不统计目标'}
-        >
+        <EditorRow label="每日目标" hint={item.dailyGoal ? undefined : '关闭后仍记录打卡'}>
           <SettingsSwitch
             checked={Boolean(item.dailyGoal)}
             onCheckedChange={(value) => onChange({ dailyGoal: value ? (item.dailyGoal ?? defaultGoalFor(name)) : undefined })}
           />
         </EditorRow>
         {Boolean(item.dailyGoal) && (
-          <EditorRow label="目标次数" hint="每天达到这个次数就算完成">
+          <EditorRow label="目标次数">
             <DragStepper value={item.dailyGoal} min={1} max={99} allowEmpty={false} onChange={(value) => onChange({ dailyGoal: value })} />
           </EditorRow>
         )}
-        <EditorRow label="重要程度" hint="重要提醒显示更醒目，可联动系统通知">
+        <EditorRow label="重要程度">
           <Select value={item.priority ?? 'normal'} onValueChange={(value) => onChange({ priority: value === 'high' ? 'high' : undefined })}>
             <SelectTrigger className="min-w-28"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -495,7 +539,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
             onValueChange={(value) => onChange({ soundPreset: value === 'global' ? undefined : (value as SoundPreset) })}
           />
         </EditorRow>
-        <EditorRow label="语音内容" hint="自动匹配会根据提醒名称和文案选择；可单独关闭这条提醒的语音">
+        <EditorRow label="语音内容" hint="按名称和文案自动匹配">
           <Select
             value={item.voiceClip ?? 'auto'}
             onValueChange={(value) => onChange({ voiceClip: value === 'auto' ? undefined : (value as VoiceClipChoice) })}
@@ -509,8 +553,8 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
       </EditorSection>
 
       {item.kegel && (
-        <EditorSection icon={<Activity />} title="节奏卡" hint="这条提醒不飘弹幕，在右下角跟着收紧/放松">
-          <EditorRow label="收紧时长" hint="放松用的是同样秒数">
+        <EditorSection icon={<Activity />} title="节奏卡" hint="不飘弹幕，固定在右下角显示">
+          <EditorRow label="收紧时长">
             <Select
               value={String(item.kegelHoldSec ?? KEGEL_HOLD_DEFAULT)}
               onValueChange={(value) => onChange({ kegelHoldSec: Number(value) })}
@@ -523,7 +567,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
               </SelectContent>
             </Select>
           </EditorRow>
-          <EditorRow label="每组次数" hint="做完这一组自动结束">
+          <EditorRow label="每组次数">
             <Select
               value={String(item.kegelReps ?? KEGEL_REPS_DEFAULT)}
               onValueChange={(value) => onChange({ kegelReps: Number(value) })}
@@ -536,7 +580,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
               </SelectContent>
             </Select>
           </EditorRow>
-          <EditorRow label="文案" hint="低调只改卡片标题，不动提醒内容">
+          <EditorRow label="文案" help="低调只改卡片标题，不动提醒内容。">
             <Select
               value={item.kegelDiscreet ? 'discreet' : 'plain'}
               onValueChange={(value) => onChange({ kegelDiscreet: value === 'discreet' || undefined })}
@@ -551,29 +595,19 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
         </EditorSection>
       )}
 
-      <EditorSection icon={<SlidersHorizontal />} title="高级" hint="少用的排程与送达细节">
-        <EditorRow label="严格模式" hint="强提醒：进右下角常驻栈，只能完成或贪睡">
+      <EditorSection icon={<SlidersHorizontal />} title="高级">
+        <EditorRow label="严格模式" help="强提醒：固定在右下角常驻栈，只能完成或贪睡。">
           <SettingsSwitch checked={item.strict ?? false} onCheckedChange={(value) => onChange({ strict: value || undefined })} />
         </EditorRow>
-        <EditorRow label="常驻不消失" hint="弹幕飘完一遍会再飘一遍；角落卡片会一直留着，直到点完成或忽略">
+        <EditorRow label="常驻不消失" help="弹幕飘完一遍会再飘一遍；角落卡片会一直留着，直到点完成或忽略。">
           <SettingsSwitch checked={item.persist ?? false} onCheckedChange={(value) => onChange({ persist: value || undefined })} />
         </EditorRow>
-        <EditorRow label="系统通知" hint="除弹幕外再发一条系统通知，弹幕被拦截时也能收到">
+        <EditorRow label="系统通知" help="除弹幕外再发一条系统通知，弹幕被拦截时也能收到。">
           <SettingsSwitch
             checked={item.systemNotify ?? false}
             onCheckedChange={(value) => onChange({ systemNotify: value || undefined })}
           />
         </EditorRow>
-        <Field label="起始时间" hint="拖动尺子定一个锚点，之后按整周期顺延">
-          <div className="flex flex-col gap-2">
-            <AnchorTimeField value={item.anchorAt} onChange={(milliseconds) => onChange({ anchorAt: milliseconds })} />
-            {item.anchorAt && (
-              <Button variant="link" size="sm" className="h-auto self-start p-0" onClick={() => onChange({ anchorAt: undefined })}>
-                恢复从当前时间起算
-              </Button>
-            )}
-          </div>
-        </Field>
       </EditorSection>
 
     </EditorSheet>
@@ -581,56 +615,6 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
 }
 
 
-
-function BuiltinTextHelp({ name, onInsert }: {
-  name: string
-  onInsert: (text: string) => void
-}): React.JSX.Element {
-  const [open, setOpen] = useState(false)
-  const { label, texts } = builtinTextsForReminder(name)
-  return (
-    <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
-      <PopoverPrimitive.Trigger asChild>
-        <button
-          type="button"
-          aria-label="查看内置文案"
-          title="查看内置文案"
-          className="relative flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors after:absolute after:-inset-1 after:content-[''] hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-        >
-          <HelpCircle className="size-3.5" aria-hidden="true" />
-        </button>
-      </PopoverPrimitive.Trigger>
-      <PopoverPrimitive.Portal>
-        <PopoverPrimitive.Content
-          side="bottom"
-          align="start"
-          sideOffset={6}
-          aria-label="内置文案"
-          className="z-50 w-72 rounded-lg border border-border bg-popover p-2 shadow-[var(--neu-raised)]"
-        >
-          <p className="text-xs font-medium">内置文案 · {label}</p>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">留空时会从这里随机挑一条；点一条插入到普通文案。</p>
-          <div className="mt-2 flex max-h-56 flex-col gap-0.5 overflow-y-auto">
-            {texts.map((text) => (
-              <button
-                key={text}
-                type="button"
-                onClick={() => {
-                  onInsert(text)
-                  setOpen(false)
-                }}
-                className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs leading-relaxed transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-              >
-                <Plus className="mt-0.5 size-3 flex-none text-muted-foreground" aria-hidden="true" />
-                <span className="min-w-0">{text}</span>
-              </button>
-            ))}
-          </div>
-        </PopoverPrimitive.Content>
-      </PopoverPrimitive.Portal>
-    </PopoverPrimitive.Root>
-  )
-}
 
 function formatNext(at: number | null): string {
   return at ? formatClock(at) : '待计算'

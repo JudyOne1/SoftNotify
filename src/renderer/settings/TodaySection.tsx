@@ -370,13 +370,6 @@ export default function TodaySection({
         </section>
       )}
 
-      {/* 一条目标都没设时说明打卡去了哪里，否则今日页看起来像漏了这块 */}
-      {goalItems.length === 0 && config.reminders.length + config.schedules.length > 0 && (
-        <p className="mb-3 rounded-lg border border-dashed border-border px-4 py-2.5 text-ui leading-relaxed text-muted-foreground">
-          这些提醒都没设每日目标，打卡仍会记进统计
-        </p>
-      )}
-
       <section className="mb-3 overflow-hidden rounded-lg border border-border bg-card shadow-[var(--neu-raised-sm)]">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2.5">
           <span className="flex flex-none items-center gap-1.5 text-xs text-muted-foreground">

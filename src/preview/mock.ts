@@ -49,6 +49,8 @@ const baseConfig: Config = {
   ],
   pomodoroAutoLoop: false,
   missedPolicy: 'skip',
+  intervalScheduleMode: 'open',
+  intervalFixedTime: '09:00',
   theme: 'default',
   danmakuColor: '#7dd3fc',
   speedSeconds: 11,

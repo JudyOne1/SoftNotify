@@ -109,6 +109,12 @@ fn default_voice_gap_ms() -> u64 {
 fn default_voice_overlap() -> String {
     "first".into()
 }
+fn default_interval_schedule_mode() -> String {
+    "open".into()
+}
+fn default_interval_fixed_time() -> String {
+    "09:00".into()
+}
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -415,6 +421,15 @@ pub struct Config {
     pub pomodoro_auto_loop: bool,
     #[serde(default = "default_missed_policy")]
     pub missed_policy: String,
+    /// 间隔提醒的每日起算方式：open = 当天第一次打开软件；fixed = 每天固定时刻
+    #[serde(default = "default_interval_schedule_mode")]
+    pub interval_schedule_mode: String,
+    /// 固定起算时刻 HH:MM（仅 fixed 模式使用）
+    #[serde(default = "default_interval_fixed_time")]
+    pub interval_fixed_time: String,
+    /// open 模式当天的起算时间戳（Unix 毫秒，运行时状态，随配置落盘）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub daily_anchor_at: Option<i64>,
     #[serde(default = "default_theme")]
     pub theme: String,
     /// 自定义弹幕颜色（#rrggbb）；theme = "custom" 时生效
@@ -819,6 +834,46 @@ impl Config {
         if !["fire", "skip"].contains(&self.missed_policy.as_str()) {
             self.missed_policy = "fire".into();
         }
+        if !["open", "fixed"].contains(&self.interval_schedule_mode.as_str()) {
+            self.interval_schedule_mode = default_interval_schedule_mode();
+        }
+        self.interval_fixed_time = clean_time(&self.interval_fixed_time);
+    }
+
+    /// 「按每天打开软件」起算时保证当天已有锚点：没有或还是前一天就重置为 now。
+    /// 返回 true 表示写入了新的运行时状态，调用方负责落盘。
+    pub fn ensure_daily_anchor(&mut self, now: chrono::DateTime<chrono::Local>) -> bool {
+        if self.interval_schedule_mode != "open" {
+            return false;
+        }
+        let same_day = self
+            .daily_anchor_at
+            .and_then(|at| chrono::TimeZone::timestamp_millis_opt(&chrono::Local, at).single())
+            .is_some_and(|at| at.date_naive() == now.date_naive());
+        if same_day {
+            return false;
+        }
+        self.daily_anchor_at = Some(now.timestamp_millis());
+        true
+    }
+
+    /// 今天所有间隔提醒共用的起算时刻（Unix 毫秒）。
+    /// fixed：今天的固定时刻（早于 now 也返回今天那个时刻，交给整周期顺延）；
+    /// open：当天首次打开软件的时间。
+    pub fn interval_anchor_at(&self, now: chrono::DateTime<chrono::Local>) -> i64 {
+        if self.interval_schedule_mode == "fixed" {
+            let mut parts = self.interval_fixed_time.split(':');
+            let h = parts.next().and_then(|s| s.parse::<u32>().ok()).unwrap_or(9).min(23);
+            let m = parts.next().and_then(|s| s.parse::<u32>().ok()).unwrap_or(0).min(59);
+            return now
+                .date_naive()
+                .and_hms_opt(h, m, 0)
+                .and_then(|dt| dt.and_local_timezone(chrono::Local).earliest())
+                .map(|t| t.timestamp_millis())
+                .unwrap_or(0);
+        }
+        self.daily_anchor_at
+            .unwrap_or_else(|| now.timestamp_millis())
     }
 
     pub fn find_item(&self, item_id: &str) -> Option<ItemRef<'_>> {
@@ -1550,5 +1605,32 @@ mod tests {
         .unwrap();
         config.normalize();
         assert!(config.profile_auto.rules.is_empty());
+    }
+
+    #[test]
+    fn daily_anchor_is_set_once_per_day_in_open_mode() {
+        let mut config = Config::default();
+        let morning = at("2026-12-16T09:20");
+        assert!(config.ensure_daily_anchor(morning), "当天第一次打开应写入锚点");
+        assert_eq!(config.daily_anchor_at, Some(morning.timestamp_millis()));
+        assert!(!config.ensure_daily_anchor(at("2026-12-16T23:00")), "同一天重开沿用已有锚点");
+        assert_eq!(config.interval_anchor_at(at("2026-12-16T23:00")), morning.timestamp_millis());
+        assert!(config.ensure_daily_anchor(at("2026-12-17T08:00")), "跨天后应换新锚点");
+        assert_eq!(
+            config.daily_anchor_at,
+            Some(at("2026-12-17T08:00").timestamp_millis())
+        );
+    }
+
+    #[test]
+    fn fixed_mode_anchor_is_todays_clock_time() {
+        let mut config = Config::default();
+        config.interval_schedule_mode = "fixed".into();
+        config.interval_fixed_time = "07:30".into();
+        assert!(!config.ensure_daily_anchor(at("2026-12-16T09:20")), "固定模式不需要运行时锚点");
+        assert_eq!(
+            config.interval_anchor_at(at("2026-12-16T09:20")),
+            at("2026-12-16T07:30").timestamp_millis()
+        );
     }
 }

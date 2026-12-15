@@ -1,0 +1,622 @@
+{
+  "id": "softnotify-zh-jitangmei",
+  "name": "温柔播报 · jitangmei",
+  "language": "zh-CN",
+  "generator": "Volcengine Seed TTS 3.0 (doubao-seed-tts-3.0)",
+  "voice": "jitangmei",
+  "voice_id": "multi_female_jitangmei_v3_uranus_bigtts",
+  "voice_note": "官方 Seed TTS 3.0 预置音色 jitangmei（默认 speed 1.0）",
+  "model_license": "Volcengine Seed TTS 3.0 service terms — confirm output redistribution before public release",
+  "version": "5.0.0",
+  "tone": {
+    "L1": "温柔",
+    "L2": "calm 中性"
+  },
+  "created": "2026-12-16",
+  "total_clips": 70,
+  "total_ogg_q2": 1154680,
+  "avg_dur": 2.69,
+  "max_dur": 3.73,
+  "variants": {
+    "water__L1": [
+      {
+        "stem": "water__L1__v1",
+        "text": "该喝水啦，喝口水吧",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 2.18,
+        "bytes": 13593
+      },
+      {
+        "stem": "water__L1__v2",
+        "text": "到点喝水啦，润润嗓子吧",
+        "source": "n1",
+        "tag": "new",
+        "dur": 3.2,
+        "bytes": 18651
+      },
+      {
+        "stem": "water__L1__v3",
+        "text": "该补充点水啦，喝几口水吧",
+        "source": "n2",
+        "tag": "new",
+        "dur": 2.93,
+        "bytes": 17859
+      }
+    ],
+    "water__L2": [
+      {
+        "stem": "water__L2__v1",
+        "text": "该喝水了",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 1.11,
+        "bytes": 8572
+      },
+      {
+        "stem": "water__L2__v2",
+        "text": "喝口水吧",
+        "source": "n1",
+        "tag": "new",
+        "dur": 1.3,
+        "bytes": 9482
+      },
+      {
+        "stem": "water__L2__v3",
+        "text": "记得喝点水",
+        "source": "n2",
+        "tag": "new",
+        "dur": 1.27,
+        "bytes": 9340
+      }
+    ],
+    "eye__L1": [
+      {
+        "stem": "eye__L1__v1",
+        "text": "眼睛累啦，歇歇吧",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 2.28,
+        "bytes": 14590
+      },
+      {
+        "stem": "eye__L1__v2",
+        "text": "看了这么久，让眼睛歇一会儿吧",
+        "source": "n1",
+        "tag": "new",
+        "dur": 3.02,
+        "bytes": 18082
+      },
+      {
+        "stem": "eye__L1__v3",
+        "text": "眼睛该休息啦，闭眼歇一歇吧",
+        "source": "n2",
+        "tag": "new",
+        "dur": 3.1,
+        "bytes": 18724
+      },
+      {
+        "stem": "eye__L1__v4",
+        "text": "眼睛累了吧，往远处看看",
+        "source": "n3",
+        "tag": "new",
+        "dur": 2.74,
+        "bytes": 16579
+      }
+    ],
+    "eye__L2": [
+      {
+        "stem": "eye__L2__v1",
+        "text": "往远处看一会儿",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 1.5,
+        "bytes": 10456
+      },
+      {
+        "stem": "eye__L2__v2",
+        "text": "让眼睛歇一会儿",
+        "source": "n1",
+        "tag": "new",
+        "dur": 1.53,
+        "bytes": 10600
+      },
+      {
+        "stem": "eye__L2__v3",
+        "text": "看看远处，放松一下",
+        "source": "n2",
+        "tag": "new",
+        "dur": 2.55,
+        "bytes": 15563
+      }
+    ],
+    "stretch__L1": [
+      {
+        "stem": "stretch__L1__v1",
+        "text": "起身动一动，伸个懒腰吧",
+        "source": "n1",
+        "tag": "new",
+        "dur": 2.83,
+        "bytes": 17045
+      },
+      {
+        "stem": "stretch__L1__v2",
+        "text": "站起来，伸伸手，扩扩胸吧",
+        "source": "n2",
+        "tag": "new",
+        "dur": 3.37,
+        "bytes": 19466
+      },
+      {
+        "stem": "stretch__L1__v3",
+        "text": "坐累了，起来舒展一下吧",
+        "source": "n3",
+        "tag": "new",
+        "dur": 2.5,
+        "bytes": 16068
+      }
+    ],
+    "stretch__L2": [
+      {
+        "stem": "stretch__L2__v1",
+        "text": "起来伸个懒腰",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 1.47,
+        "bytes": 10509
+      },
+      {
+        "stem": "stretch__L2__v2",
+        "text": "站起来活动一下吧",
+        "source": "n1",
+        "tag": "new",
+        "dur": 1.88,
+        "bytes": 12565
+      },
+      {
+        "stem": "stretch__L2__v3",
+        "text": "起来伸伸腰，松松肩吧",
+        "source": "n2",
+        "tag": "new",
+        "dur": 2.49,
+        "bytes": 15323
+      }
+    ],
+    "posture__L1": [
+      {
+        "stem": "posture__L1__v1",
+        "text": "坐得有点久啦，起来走两步吧",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 2.91,
+        "bytes": 18013
+      },
+      {
+        "stem": "posture__L1__v2",
+        "text": "坐久了，起来走一走，松松肩吧",
+        "source": "n1",
+        "tag": "new",
+        "dur": 3.44,
+        "bytes": 19790
+      },
+      {
+        "stem": "posture__L1__v3",
+        "text": "一直坐着容易累，起来活动一下身子吧",
+        "source": "n2",
+        "tag": "new",
+        "dur": 3.63,
+        "bytes": 21021
+      },
+      {
+        "stem": "posture__L1__v4",
+        "text": "起来走一走，别让腰背太累啦",
+        "source": "n3",
+        "tag": "new",
+        "dur": 3.03,
+        "bytes": 18370
+      }
+    ],
+    "posture__L2": [
+      {
+        "stem": "posture__L2__v1",
+        "text": "坐得有点久啦，起来走两步吧",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 3.01,
+        "bytes": 18256
+      },
+      {
+        "stem": "posture__L2__v2",
+        "text": "坐久了，起来动一动吧",
+        "source": "n1",
+        "tag": "new",
+        "dur": 2.36,
+        "bytes": 15096
+      },
+      {
+        "stem": "posture__L2__v3",
+        "text": "起身走一走，腰背松一松吧",
+        "source": "n2",
+        "tag": "new",
+        "dur": 3.02,
+        "bytes": 18076
+      },
+      {
+        "stem": "posture__L2__v4",
+        "text": "坐太久啦，起来活动活动吧",
+        "source": "n3",
+        "tag": "new",
+        "dur": 2.53,
+        "bytes": 15378
+      }
+    ],
+    "rest__L1": [
+      {
+        "stem": "rest__L1__v1",
+        "text": "忙到这里啦，歇一会儿吧",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 2.15,
+        "bytes": 14056
+      },
+      {
+        "stem": "rest__L1__v2",
+        "text": "手上这一段忙完啦，歇一会儿吧",
+        "source": "n1",
+        "tag": "new",
+        "dur": 2.61,
+        "bytes": 16386
+      },
+      {
+        "stem": "rest__L1__v3",
+        "text": "先忙到这里，停下来歇一歇吧",
+        "source": "n2",
+        "tag": "new",
+        "dur": 2.84,
+        "bytes": 17663
+      },
+      {
+        "stem": "rest__L1__v4",
+        "text": "忙了这么久，歇会儿再继续吧",
+        "source": "n3",
+        "tag": "new",
+        "dur": 3.29,
+        "bytes": 18983
+      }
+    ],
+    "rest__L2": [
+      {
+        "stem": "rest__L2__v1",
+        "text": "休息五分钟",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 1.5,
+        "bytes": 10521
+      },
+      {
+        "stem": "rest__L2__v2",
+        "text": "先歇五分钟吧",
+        "source": "n1",
+        "tag": "new",
+        "dur": 1.63,
+        "bytes": 11241
+      },
+      {
+        "stem": "rest__L2__v3",
+        "text": "歇一会儿，再继续吧",
+        "source": "n2",
+        "tag": "new",
+        "dur": 2.3,
+        "bytes": 14605
+      },
+      {
+        "stem": "rest__L2__v4",
+        "text": "休息一下，松口气吧",
+        "source": "n3",
+        "tag": "new",
+        "dur": 2.71,
+        "bytes": 16300
+      }
+    ],
+    "todo__L1": [
+      {
+        "stem": "todo__L1__v1",
+        "text": "有件事快到点啦，看一眼吧",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 2.63,
+        "bytes": 16226
+      },
+      {
+        "stem": "todo__L1__v2",
+        "text": "有件事快到时候啦，记得看一眼",
+        "source": "n1",
+        "tag": "new",
+        "dur": 3.35,
+        "bytes": 19851
+      },
+      {
+        "stem": "todo__L1__v3",
+        "text": "快到点咯，有件事记得看一眼",
+        "source": "n2",
+        "tag": "new",
+        "dur": 3.18,
+        "bytes": 18986
+      },
+      {
+        "stem": "todo__L1__v4",
+        "text": "有件事快到时间啦，抽空看一下吧",
+        "source": "n3",
+        "tag": "new",
+        "dur": 3.17,
+        "bytes": 19008
+      }
+    ],
+    "todo__L2": [
+      {
+        "stem": "todo__L2__v1",
+        "text": "有件事快到点啦，看一眼吧",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 2.51,
+        "bytes": 15614
+      },
+      {
+        "stem": "todo__L2__v2",
+        "text": "有件事快到点了，记得看一眼",
+        "source": "n1",
+        "tag": "new",
+        "dur": 2.85,
+        "bytes": 17827
+      },
+      {
+        "stem": "todo__L2__v3",
+        "text": "快到点啦，抽空看一眼吧",
+        "source": "n2",
+        "tag": "new",
+        "dur": 2.61,
+        "bytes": 16355
+      }
+    ],
+    "generic__L1": [
+      {
+        "stem": "generic__L1__v1",
+        "text": "有条提醒，看一眼吧",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 2.2,
+        "bytes": 14006
+      },
+      {
+        "stem": "generic__L1__v2",
+        "text": "有条提醒来啦，抽空看一眼吧",
+        "source": "n1",
+        "tag": "new",
+        "dur": 3.31,
+        "bytes": 18929
+      },
+      {
+        "stem": "generic__L1__v3",
+        "text": "这里有条提醒，记得看一下",
+        "source": "n2",
+        "tag": "new",
+        "dur": 2.53,
+        "bytes": 15794
+      },
+      {
+        "stem": "generic__L1__v4",
+        "text": "有条新提醒，记得看看",
+        "source": "n3",
+        "tag": "new",
+        "dur": 2.4,
+        "bytes": 15326
+      }
+    ],
+    "generic__L2": [
+      {
+        "stem": "generic__L2__v1",
+        "text": "有条提醒，看一眼吧",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 2.49,
+        "bytes": 15351
+      },
+      {
+        "stem": "generic__L2__v2",
+        "text": "有条提醒，记得看一下",
+        "source": "n1",
+        "tag": "new",
+        "dur": 2.15,
+        "bytes": 13865
+      },
+      {
+        "stem": "generic__L2__v3",
+        "text": "有条提醒到了，抽空看一眼吧",
+        "source": "n2",
+        "tag": "new",
+        "dur": 3.19,
+        "bytes": 18998
+      }
+    ],
+    "sleep__L1": [
+      {
+        "stem": "sleep__L1__v1",
+        "text": "睡觉时间到啦",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 1.48,
+        "bytes": 10876
+      },
+      {
+        "stem": "sleep__L1__v2",
+        "text": "睡觉时间到咯，放下手头的事吧",
+        "source": "n1",
+        "tag": "new",
+        "dur": 3.46,
+        "bytes": 20289
+      },
+      {
+        "stem": "sleep__L1__v3",
+        "text": "该睡觉啦，早点休息吧",
+        "source": "n2",
+        "tag": "new",
+        "dur": 2.49,
+        "bytes": 15600
+      },
+      {
+        "stem": "sleep__L1__v4",
+        "text": "到点啦，该去睡觉咯",
+        "source": "n3",
+        "tag": "new",
+        "dur": 2.44,
+        "bytes": 15000
+      }
+    ],
+    "nap__L1": [
+      {
+        "stem": "nap__L1__v1",
+        "text": "午休时间到了，闭眼歇会儿吧",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 3.01,
+        "bytes": 17904
+      },
+      {
+        "stem": "nap__L1__v2",
+        "text": "午休时间到啦，先歇一会儿吧",
+        "source": "n1",
+        "tag": "new",
+        "dur": 2.83,
+        "bytes": 16882
+      },
+      {
+        "stem": "nap__L1__v3",
+        "text": "该午休啦，闭上眼睛养养神吧",
+        "source": "n2",
+        "tag": "new",
+        "dur": 3.39,
+        "bytes": 19819
+      },
+      {
+        "stem": "nap__L1__v4",
+        "text": "午休时间到咯，找个舒服的姿势歇会儿吧",
+        "source": "n3",
+        "tag": "new",
+        "dur": 3.58,
+        "bytes": 21251
+      }
+    ],
+    "offwork__L1": [
+      {
+        "stem": "offwork__L1__v1",
+        "text": "下班时间到咯，收拾收拾回家咯",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 3.15,
+        "bytes": 18998
+      },
+      {
+        "stem": "offwork__L1__v2",
+        "text": "下班时间到啦，收拾一下准备回家吧",
+        "source": "n1",
+        "tag": "new",
+        "dur": 3.41,
+        "bytes": 20452
+      },
+      {
+        "stem": "offwork__L1__v3",
+        "text": "到点下班咯，收收东西，早点回家吧",
+        "source": "n2",
+        "tag": "new",
+        "dur": 3.73,
+        "bytes": 22251
+      }
+    ],
+    "focus-complete__L1": [
+      {
+        "stem": "focus-complete__L1__v1",
+        "text": "专注结束啦，歇一会儿吧",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 2.46,
+        "bytes": 15281
+      },
+      {
+        "stem": "focus-complete__L1__v2",
+        "text": "专注时间到啦，起身放松一下吧",
+        "source": "n2",
+        "tag": "new",
+        "dur": 3.15,
+        "bytes": 18895
+      },
+      {
+        "stem": "focus-complete__L1__v3",
+        "text": "这次专注完成啦，先歇一会儿吧",
+        "source": "n3",
+        "tag": "new",
+        "dur": 3.0,
+        "bytes": 18170
+      }
+    ],
+    "break-end__L1": [
+      {
+        "stem": "break-end__L1__v1",
+        "text": "休息结束，准备好再继续吧",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 2.91,
+        "bytes": 17783
+      },
+      {
+        "stem": "break-end__L1__v2",
+        "text": "休息结束咯，咱们接着来吧",
+        "source": "n1",
+        "tag": "new",
+        "dur": 2.81,
+        "bytes": 17170
+      },
+      {
+        "stem": "break-end__L1__v3",
+        "text": "歇得差不多啦，收收心，继续吧",
+        "source": "n2",
+        "tag": "new",
+        "dur": 3.66,
+        "bytes": 20941
+      }
+    ],
+    "hearing__L1": [
+      {
+        "stem": "hearing__L1__v1",
+        "text": "听了一阵子啦，耳朵该休息了",
+        "source": "cur",
+        "tag": "cur",
+        "dur": 3.05,
+        "bytes": 17898
+      },
+      {
+        "stem": "hearing__L1__v2",
+        "text": "听了好一会儿啦，让耳朵歇一歇吧",
+        "source": "n1",
+        "tag": "new",
+        "dur": 3.29,
+        "bytes": 19223
+      },
+      {
+        "stem": "hearing__L1__v3",
+        "text": "耳朵听了这么久，也该歇一歇啦",
+        "source": "n2",
+        "tag": "new",
+        "dur": 2.97,
+        "bytes": 18031
+      },
+      {
+        "stem": "hearing__L1__v4",
+        "text": "听了一阵子啦，摘下来歇会儿耳朵吧",
+        "source": "n3",
+        "tag": "new",
+        "dur": 3.24,
+        "bytes": 19008
+      }
+    ]
+  }
+}

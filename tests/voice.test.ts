@@ -12,12 +12,16 @@ const { fakeAudioContext } = vi.hoisted(() => ({
   } as Record<string, unknown>
 }))
 vi.mock('../src/renderer/audio/player', () => ({ playReminderSound: playReminderSoundMock }))
-vi.mock('../src/renderer/audio/chime', () => ({ sharedAudioContext: () => fakeAudioContext }))
+vi.mock('../src/renderer/audio/chime', () => ({
+  sharedAudioContext: () => fakeAudioContext,
+  scheduleAudioSuspend: (): void => undefined
+}))
 
 type AudioBehavior = 'ended' | 'error' | 'hang'
 const behaviors: AudioBehavior[] = []
 const instances: FakeSource[] = []
 let lastUrl = ''
+let manifestByPack: Record<string, { variants?: unknown } | 'missing' | 'html'> = {}
 
 /** 语音现在走 Web Audio（AudioBufferSourceNode），不再用 <audio> */
 class FakeSource {
@@ -51,6 +55,17 @@ beforeEach(async () => {
     notifyAPI: { getHeadphoneStatus: headphoneStatusMock }
   })
   vi.stubGlobal('fetch', async (url: string) => {
+    const manifest = url.match(/\/voices\/([^/]+)\/manifest\.json$/)
+    if (manifest) {
+      const entry = manifestByPack[decodeURIComponent(manifest[1])]
+      if (entry === 'html') {
+        return { ok: true, status: 200, headers: { get: () => 'text/html' }, json: async () => ({}) }
+      }
+      if (entry) {
+        return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => entry }
+      }
+      return { ok: false, status: 404, headers: { get: () => 'text/plain' } }
+    }
     lastUrl = url
     return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) }
   })
@@ -68,6 +83,7 @@ afterEach(() => {
   headphoneStatusMock.mockResolvedValue({ supported: true, headphones: false })
   behaviors.length = 0
   instances.length = 0
+  manifestByPack = {}
 })
 
 const job = (overrides: Partial<Parameters<typeof voice.playReminderSequence>[0]> = {}) => ({
@@ -213,6 +229,39 @@ describe('播放队列', () => {
     expect(instances).toHaveLength(1)
   })
 
+  it('AudioContext 一直起不来时退回 <audio>，不卡住队列', async () => {
+    const played: string[] = []
+    class FakeAudioElement {
+      volume = 1
+      src: string
+      private listeners = new Map<string, () => void>()
+      constructor(url: string) {
+        this.src = url
+        played.push(url)
+      }
+      addEventListener(name: string, cb: () => void): void {
+        this.listeners.set(name, cb)
+      }
+      play(): Promise<void> {
+        setTimeout(() => this.listeners.get('ended')?.(), 10)
+        return Promise.resolve()
+      }
+      pause(): void {}
+      removeAttribute(): void {}
+    }
+    vi.stubGlobal('Audio', FakeAudioElement)
+    fakeAudioContext.state = 'suspended'
+    fakeAudioContext.resume = () => new Promise<void>(() => undefined)
+    behaviors.push('hang')
+    voice.playReminderSequence(job({ itemId: 'r1' }))
+    await vi.advanceTimersByTimeAsync(250)
+    await vi.advanceTimersByTimeAsync(300)
+    await vi.advanceTimersByTimeAsync(20)
+    expect(played).toEqual(['/voices/softnotify-zh-announce/clips/water.ogg'])
+    fakeAudioContext.state = 'running'
+    fakeAudioContext.resume = async () => undefined
+  })
+
   it('卡死的播放被看门狗复位，排队的下一条接着播', async () => {
     behaviors.push('hang', 'ended')
     voice.playReminderSequence(job({ itemId: 'r1' }))
@@ -229,5 +278,141 @@ describe('播放队列', () => {
       '/voices/softnotify-zh-announce/clips/water.ogg',
       '/voices/softnotify-zh-announce/clips/eye.ogg'
     ])
+  })
+})
+
+describe('manifest 变体', () => {
+  it('manifestUrl 编码包名', () => {
+    expect(voice.manifestUrl('a b')).toBe('/voices/a%20b/manifest.json')
+  })
+
+  it('parsePackVariants 兼容字符串与 { stem } 对象；空/非法返回 null', () => {
+    expect(voice.parsePackVariants({ variants: { water__L1: [{ stem: 'x' }, 'y', { stem: '' }] } }))
+      .toEqual({ water__L1: ['x', 'y'] })
+    expect(voice.parsePackVariants({ clips: { water__L1: '旧包无变体' } })).toBeNull()
+    expect(voice.parsePackVariants({ variants: {} })).toBeNull()
+    expect(voice.parsePackVariants(null)).toBeNull()
+    expect(voice.parsePackVariants({ variants: { water__L1: [] } })).toBeNull()
+  })
+
+  it('pickClipStem 避开上一次，池中均匀随机；单条/空数组直返', () => {
+    expect(voice.pickClipStem([], undefined, () => 0)).toBe('')
+    expect(voice.pickClipStem(['a'], 'a', () => 0)).toBe('a')
+    expect(voice.pickClipStem(['a', 'b', 'c'], 'a', () => 0)).toBe('b')
+    expect(voice.pickClipStem(['a', 'b', 'c'], 'a', () => 0.99)).toBe('c')
+    expect(voice.pickClipStem(['a', 'b', 'c'], undefined, () => 0)).toBe('a')
+    expect(voice.pickClipStem(['a', 'b', 'c'], '其他', () => 0)).toBe('a')
+  })
+
+  it('resolveVariantPlan：L2 带 L1 兜底、缺 L2 回退 L1、未知返回 null', () => {
+    const variants = {
+      water__L1: ['x1'],
+      water__L2: ['w1', 'w2'],
+      sleep__L1: ['s1', 's2']
+    }
+    expect(voice.resolveVariantPlan(variants, 'water', 'L2')).toEqual({
+      slot: 'water__L2', stems: ['w1', 'w2'], fallback: ['x1']
+    })
+    expect(voice.resolveVariantPlan(variants, 'sleep', 'L2')).toEqual({
+      slot: 'sleep__L1', stems: ['s1', 's2'], fallback: []
+    })
+    expect(voice.resolveVariantPlan(variants, 'generic', 'L1')).toBeNull()
+    expect(voice.resolveVariantPlan(null, 'water', 'L1')).toBeNull()
+  })
+
+  it('同槽位连续播放避开上一次（v1 → v2 → v3）', async () => {
+    manifestByPack['softnotify-zh-vvxi'] = {
+      variants: { water__L1: ['water__L1__v1', 'water__L1__v2', 'water__L1__v3'] }
+    }
+    const random = vi.spyOn(Math, 'random')
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0.99)
+    const play = async (): Promise<void> => {
+      behaviors.push('ended')
+      voice.playReminderSequence(job({
+        itemId: 'r1', voiceClipId: 'water', voiceLevel: 'L1', voicePack: 'softnotify-zh-vvxi'
+      }))
+      await vi.advanceTimersByTimeAsync(250)
+      await vi.advanceTimersByTimeAsync(100)
+    }
+    await play()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await play()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await play()
+    random.mockRestore()
+    expect(instances.map((item) => item.url)).toEqual([
+      '/voices/softnotify-zh-vvxi/clips/water__L1__v1.ogg',
+      '/voices/softnotify-zh-vvxi/clips/water__L1__v2.ogg',
+      '/voices/softnotify-zh-vvxi/clips/water__L1__v3.ogg'
+    ])
+  })
+
+  it('首条变体失败时自动尝试同槽位下一条', async () => {
+    manifestByPack['softnotify-zh-vvxi'] = {
+      variants: { water__L1: ['water__L1__v1', 'water__L1__v2'] }
+    }
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    behaviors.push('error', 'ended')
+    voice.playReminderSequence(job({
+      itemId: 'r1', voiceClipId: 'water', voiceLevel: 'L1', voicePack: 'softnotify-zh-vvxi'
+    }))
+    await vi.advanceTimersByTimeAsync(250)
+    await vi.advanceTimersByTimeAsync(100)
+    random.mockRestore()
+    expect(instances.map((item) => item.url)).toEqual([
+      '/voices/softnotify-zh-vvxi/clips/water__L1__v1.ogg',
+      '/voices/softnotify-zh-vvxi/clips/water__L1__v2.ogg'
+    ])
+  })
+
+  it('L2 缺档时回退到同 id 的 L1 变体', async () => {
+    manifestByPack['softnotify-zh-vvxi'] = {
+      variants: { sleep__L1: ['sleep__L1__v1', 'sleep__L1__v2'] }
+    }
+    behaviors.push('ended')
+    voice.playReminderSequence(job({
+      itemId: 'r1', voiceClipId: 'sleep', voiceLevel: 'L2', voicePack: 'softnotify-zh-vvxi'
+    }))
+    await vi.advanceTimersByTimeAsync(250)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(instances).toHaveLength(1)
+    expect(instances[0].url).toMatch(/\/voices\/softnotify-zh-vvxi\/clips\/sleep__L1__v[12]\.ogg$/)
+  })
+
+  it('L2 播放失败后回退到 L1 变体', async () => {
+    manifestByPack['softnotify-zh-vvxi'] = {
+      variants: { water__L1: ['water__L1__v1'], water__L2: ['water__L2__v1'] }
+    }
+    behaviors.push('error', 'ended')
+    voice.playReminderSequence(job({
+      itemId: 'r1', voiceClipId: 'water', voiceLevel: 'L2', voicePack: 'softnotify-zh-vvxi'
+    }))
+    await vi.advanceTimersByTimeAsync(250)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(instances.map((item) => item.url)).toEqual([
+      '/voices/softnotify-zh-vvxi/clips/water__L2__v1.ogg',
+      '/voices/softnotify-zh-vvxi/clips/water__L1__v1.ogg'
+    ])
+  })
+
+  it('isVoicePackAvailable 与 previewVoiceClip 都走 manifest 变体', async () => {
+    manifestByPack['softnotify-zh-vvxi'] = {
+      variants: { generic__L1: ['generic__L1__v1', 'generic__L1__v2'] }
+    }
+    await expect(voice.isVoicePackAvailable('softnotify-zh-vvxi')).resolves.toBe(true)
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    behaviors.push('ended')
+    const pending = voice.previewVoiceClip('softnotify-zh-vvxi', 'generic', 0.6, 'L1')
+    await vi.advanceTimersByTimeAsync(100)
+    await pending
+    random.mockRestore()
+    expect(instances[0].url).toBe('/voices/softnotify-zh-vvxi/clips/generic__L1__v1.ogg')
+  })
+
+  it('manifest 返回 HTML 时视为无 manifest，旧包走 HEAD/旧路径', async () => {
+    manifestByPack['softnotify-zh-vvxi'] = 'html'
+    await expect(voice.isVoicePackAvailable('softnotify-zh-vvxi')).resolves.toBe(true)
   })
 })

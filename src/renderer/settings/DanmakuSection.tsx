@@ -221,11 +221,11 @@ export default function DanmakuSection({
       />
       {tab === 'style' && (
       <>
-      <SettingsGroup icon={<MessageSquareText />} title="弹幕样式" hint="强提醒固定在右下角，以下样式用于普通提醒">
+      <SettingsGroup icon={<MessageSquareText />} title="弹幕样式" help="强提醒固定在右下角，以下样式只作用于普通提醒。">
         <div className="pt-3">
           <StylePreview config={config} style={{ ...d, ...draft }} />
         </div>
-        <SettingsRow label="呈现形态" hint={isCard ? '固定在屏幕角落出现，读完自动消失' : '从屏幕一侧横飘到另一侧'}>
+        <SettingsRow label="呈现形态" help="飘行弹幕从屏幕一侧横飘到另一侧；角落卡片固定在屏幕角落，读完自动消失。">
           <SegmentedControl
             label="呈现形态"
             value={config.danmaku.form}
@@ -238,8 +238,8 @@ export default function DanmakuSection({
       </SettingsGroup>
 
       {isCard ? (
-        <SettingsGroup icon={<StickyNote />} title="角落卡片" hint="固定在屏幕角落的卡片，读完自动淡出">
-        <SettingsRow label="停靠角落" hint="多张卡片在所选角落依次排列">
+        <SettingsGroup icon={<StickyNote />} title="角落卡片">
+        <SettingsRow label="停靠角落" help="多张卡片在所选角落依次排列。">
           <Select
             value={config.danmaku.cardCorner}
             onValueChange={(v) => void actions.patch({ danmaku: { ...config.danmaku, cardCorner: v as 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left' } })}
@@ -255,7 +255,7 @@ export default function DanmakuSection({
             </SelectContent>
           </Select>
         </SettingsRow>
-        <SettingsRow label="悬浮时长" hint="卡片停留多久后自动淡出">
+        <SettingsRow label="悬浮时长">
           <DebouncedSlider
             className="w-[208px]"
             value={config.danmaku.cardSeconds}
@@ -268,10 +268,10 @@ export default function DanmakuSection({
         </SettingsRow>
         </SettingsGroup>
       ) : (
-        <SettingsGroup icon={<MessageSquareText />} title="飘行弹幕" hint="从屏幕一侧横飘到另一侧的弹幕">
+        <SettingsGroup icon={<MessageSquareText />} title="飘行弹幕">
     <SettingsRow
       label="弹幕配色"
-      hint={config.theme === 'custom' ? '点右侧色块选择颜色' : '白色文字与浅灰强调条'}
+      help={config.theme === 'custom' ? '点右侧色块选择颜色。' : '默认是白色文字与浅灰强调条。'}
     >
       <ColorPicker
         defaultValue={config.danmakuColor}
@@ -357,16 +357,16 @@ export default function DanmakuSection({
         />
       </SettingsRow>
     </Disclosure>
-    <SettingsRow label="文字描边" hint="裸文字模式下给字加深色轮廓，浅色壁纸也看得清">
+    <SettingsRow label="文字描边" help="仅在显示裸文字时生效，给文字加深色轮廓，浅色壁纸也看得清。">
       <SettingsSwitch checked={d.stroke} onCheckedChange={(v) => void actions.patch({ danmaku: { ...d, stroke: v } })} />
     </SettingsRow>
-    <SettingsRow label="半透明胶囊" hint="关闭后只显示文字">
+    <SettingsRow label="半透明胶囊" help="关闭后只显示文字，不再有胶囊底。">
       <SettingsSwitch checked={d.capsule} onCheckedChange={(v) => void actions.patch({ danmaku: { ...d, capsule: v } })} />
     </SettingsRow>
         </SettingsGroup>
       )}
 
-      <SettingsGroup icon={<Palette />} title="通用外观" hint="飘行弹幕与角落卡片共用的外观参数">
+      <SettingsGroup icon={<Palette />} title="通用外观">
         <SettingsRow label="不透明度">
           <DebouncedSlider
             className="w-[208px]"
@@ -393,7 +393,7 @@ export default function DanmakuSection({
         </SettingsRow>
         <SettingsRow
           label="弹幕外观跟随主题"
-          hint="关闭时胶囊与角落卡片固定深底白字，飘在任意桌面上都清晰；开启后跟随明暗主题，亮色下裸文字会换成深色字。自定义弹幕颜色不会自动调整，亮色下请选深一点的颜色"
+          help="关闭时胶囊与角落卡片固定深底白字；开启后跟随明暗主题，亮色下裸文字会换成深色字。自定义弹幕颜色不会自动调整，亮色下请选深一点的颜色。"
         >
           <SettingsSwitch checked={config.danmakuFollowTheme} onCheckedChange={(v) => void actions.patch({ danmakuFollowTheme: v })} />
         </SettingsRow>
@@ -401,7 +401,7 @@ export default function DanmakuSection({
       </>
       )}
       {tab === 'screen' && (
-      <SettingsGroup icon={<Monitor />} title="区域与屏幕" hint="控制弹幕出现在哪些屏幕和垂直区域">
+      <SettingsGroup icon={<Monitor />} title="区域与屏幕">
         <SettingsRow label="输出屏幕">
           <Select value={config.displayMode} onValueChange={(v) => void actions.patch({ displayMode: v as Config['displayMode'] })}>
             <SelectTrigger className="min-w-32">
@@ -457,7 +457,7 @@ export default function DanmakuSection({
         )}
         {/* 卡片形态的位置由「停靠角落」决定，垂直区域只作用于飘行；
             但入口不隐藏，只在说明里点出来，免得以为功能没了 */}
-        <SettingsRow label="显示区域" hint={isCard ? '仅「飘行弹幕」形态生效' : '拖示意屏里的手柄会自动切到「自定义」'}>
+        <SettingsRow label="显示区域" help={isCard ? '仅「飘行弹幕」形态生效。' : '拖动示意屏里的手柄会自动切到「自定义」。'}>
           <SegmentedControl
             label="显示区域"
             value={config.danmakuZone}
@@ -478,11 +478,11 @@ export default function DanmakuSection({
       )}
       {tab === 'interaction' && (
       <SettingsGroup icon={<MousePointerClick />} title="交互与提醒">
-        <SettingsRow label="悬停操作" hint="鼠标移入时暂停飘动并显示打卡操作">
+        <SettingsRow label="悬停操作" help="鼠标移入时暂停飘动，并显示完成 / 延迟 / 忽略操作。">
           <SettingsSwitch checked={config.hoverInteraction} onCheckedChange={(v) => void actions.patch({ hoverInteraction: v })} />
         </SettingsRow>
         {config.hoverInteraction && (
-          <SettingsRow label="悬停操作形式" hint="原地展开：弹幕暂停，按钮直接出现在弹幕里；胶囊条：在弹幕下沿浮出一条按钮，放不下就翻到上面">
+          <SettingsRow label="悬停操作形式" help="原地展开：弹幕暂停，按钮直接出现在弹幕里；胶囊条：在弹幕下方浮出一条按钮，放不下就翻到上方。">
             <SegmentedControl
               label="悬停操作形式"
               value={config.hoverActionStyle}
@@ -491,10 +491,10 @@ export default function DanmakuSection({
             />
           </SettingsRow>
         )}
-        <SettingsRow label="逐级升级" hint="同一提醒连续贪睡后自动加强显示">
+        <SettingsRow label="逐级升级" help="同一提醒连续贪睡后自动加强显示。">
           <SettingsSwitch checked={config.escalateEnabled} onCheckedChange={(v) => void actions.patch({ escalateEnabled: v })} />
         </SettingsRow>
-        <SettingsRow label="节日祝福" hint="当天首次提醒时附加节日问候">
+        <SettingsRow label="节日祝福" help="当天首次提醒时附加节日问候。">
           <SettingsSwitch checked={config.festivalEnabled} onCheckedChange={(v) => void actions.patch({ festivalEnabled: v })} />
         </SettingsRow>
       </SettingsGroup>

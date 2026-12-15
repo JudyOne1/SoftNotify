@@ -1,0 +1,14 @@
+SoftNotify voice pack: softnotify-zh-vvxi (v5.0.0)
+
+Generated with Volcengine Doubao Seed TTS 3.0 (model: doubao-seed-tts-3.0), official preset voice
+multi_female_vv_xi_v3_uranus_bigtts. No human reference recording and no voice cloning were used.
+All 70 clips are AI-generated speech, synthesized via the Volcengine API, then post-processed offline
+(silence trim, RMS -18 dBFS, peak ceiling -1.5 dBFS, fades, 100 ms tail, Ogg Vorbis q2 mono 24 kHz).
+One clip (water__L1__v2, "到点喝水啦，润润嗓子吧") uses the same voice with speed 0.92.
+
+Model weights and Python/cloud runtime are NOT included.
+Before publicly redistributing these clips, confirm that Volcengine's service terms permit embedding
+and redistributing the generated audio with SoftNotify. See Volcengine's Generative Model Service
+Specific Terms: https://docs.volcengine.com/docs/doubao-voice/generative-model-service-specific-terms
+The application code is licensed under the repository LICENSE (MIT); this NOTICE documents the
+voice source and terms for the audio files.

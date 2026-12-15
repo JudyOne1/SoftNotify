@@ -358,7 +358,7 @@ export default function WelcomeApp(): React.JSX.Element {
                 onValueChange={(v) => change({ themeMode: v as Config['themeMode'] })}
               />
             </Row>
-            <Row label="安静时段" hint="可跨午夜">
+            <Row label="安静时段">
               <input
                 aria-label="安静开始"
                 type="time"
@@ -382,14 +382,14 @@ export default function WelcomeApp(): React.JSX.Element {
                 onCheckedChange={(quietEnabled) => change({ quietEnabled })}
               />
             </Row>
-            <Row label="全屏免打扰" hint="全屏演示或游戏时暂缓提醒">
+            <Row label="全屏免打扰">
               <SettingsSwitch
                 aria-label="全屏免打扰"
                 checked={config.fullscreenDetect}
                 onCheckedChange={(fullscreenDetect) => change({ fullscreenDetect })}
               />
             </Row>
-            <Row label="系统通知" hint={notifyStatus || '重要提醒可同时发送系统通知，首次使用可能需要授权。'}>
+            <Row label="系统通知" hint={notifyStatus || '首次发送可能需要授权'}>
               <Button
                 size="sm"
                 variant="secondary"

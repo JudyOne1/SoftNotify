@@ -26,6 +26,7 @@ pub fn config_set(app: AppHandle, state: State<AppState>, mut patch: Value) -> R
         "reminders", "schedules", "todos", "profiles", "activeProfile", "profileAuto",
         "missedPolicy", "paused", "pausedUntil", "quietStart", "quietEnd", "quietEnabled",
         "meetingDetect", "fullscreenDetect", "pomodoroAutoLoop", "todoKeepHistory",
+        "intervalScheduleMode", "intervalFixedTime",
     ].iter().any(|key| patch.get(*key).is_some());
     state.store.lock().unwrap().apply_patch(patch)?;
     if autostart {

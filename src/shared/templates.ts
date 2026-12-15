@@ -92,6 +92,70 @@ export const SCHEDULE_PRESETS: Array<{
   }
 ]
 
+/** 紧凑通用的提醒文案池：不绑定具体提醒类别 */
+export const GENERAL_REMINDER_TEXTS = [
+  '到点了，停下来看一眼吧',
+  '起来活动一下，别一直坐着',
+  '忙了一阵了，给自己几分钟喘口气',
+  '抬起头，看看远处休息一下吧',
+  '时间到了，记得完成手头这件事',
+  '该歇一歇了，活动一下肩颈吧'
+]
+
+/** 久坐 / 活动类提醒的预制文案 */
+export const POSTURE_REMINDER_TEXTS = [
+  '坐得有点久了，起来走两步吧',
+  '把背挺直，肩膀放松一点',
+  '站起来接杯水，顺便活动一下',
+  '椅子上坐太久了，拉伸一下腰背吧'
+]
+
+/** 休息类提醒的预制文案 */
+export const REST_REMINDER_TEXTS = [
+  '忙了一阵了，闭上眼睛休息两分钟',
+  '停下来做几次深呼吸，放松一下',
+  '休息时间到，让大脑放空一会儿',
+  '给自己倒杯水，稍微歇一歇吧'
+]
+
+/** 夜间 / 晚间提醒的预制文案 */
+export const NIGHT_REMINDER_TEXTS = [
+  '时间不早了，早点放下手机休息吧',
+  '夜深了，记得给自己留点睡眠时间',
+  '今天辛苦了，收拾好就早点休息吧',
+  '晚安，明天也要好好照顾自己',
+  '夜里慢一点，别让自己太累了'
+]
+
+export interface TextPresetGroup {
+  id: string
+  label: string
+  texts: string[]
+}
+
+/** 间隔提醒的预制文案分组（选择器里会按当前提醒名称把匹配的分组置顶） */
+export const REMINDER_TEXT_PRESETS: TextPresetGroup[] = [
+  { id: 'general', label: '通用提醒', texts: GENERAL_REMINDER_TEXTS },
+  { id: 'posture', label: '久坐 / 活动', texts: POSTURE_REMINDER_TEXTS },
+  { id: 'rest', label: '休息', texts: REST_REMINDER_TEXTS },
+  ...REMINDER_PRESETS.map((preset) => ({ id: preset.name, label: preset.name, texts: preset.texts }))
+]
+
+/** 定时日程的预制文案分组 */
+export const SCHEDULE_TEXT_PRESETS: TextPresetGroup[] = [
+  { id: 'general', label: '通用提醒', texts: GENERAL_REMINDER_TEXTS },
+  ...SCHEDULE_PRESETS.map((preset) => ({ id: preset.name, label: preset.name, texts: preset.texts })),
+  { id: 'night', label: '夜间 / 晚安', texts: NIGHT_REMINDER_TEXTS }
+]
+
+/** 夜间文案字段用的预制分组 */
+export const NIGHT_TEXT_PRESETS: TextPresetGroup[] = [
+  { id: 'night', label: '夜间 / 晚安', texts: NIGHT_REMINDER_TEXTS },
+  ...SCHEDULE_PRESETS
+    .filter((preset) => preset.name === '该睡觉啦' || preset.name === '午休一下')
+    .map((preset) => ({ id: preset.name, label: preset.name, texts: preset.texts }))
+]
+
 /** 逐级升级文案池：同一提醒连续贪睡后随机替换（与提醒项自身文案合并） */
 export const ESCALATION_TEXTS = [
   '说好的喝水呢？',

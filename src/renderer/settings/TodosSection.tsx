@@ -436,16 +436,12 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
         <PageMenu label="待办设置">
           <SettingsRow
             label="已完成保留 30 天"
-            hint="勾掉的待办保留 30 天可回看，关掉则当天结束就清掉，未完成的始终保留"
+            help="勾掉的待办保留 30 天可回看；关闭则当天结束就清掉，未完成的始终保留。"
           >
             <SettingsSwitch checked={keepHistory} onCheckedChange={onKeepHistoryChange} />
           </SettingsRow>
         </PageMenu>
       </PageActions>
-
-      <p className="mb-3 text-note leading-relaxed text-muted-foreground">
-        待办按你定的时刻提醒，不受模式影响，默认不播语音；要临时全部安静请用暂停。
-      </p>
 
       <div role="group" aria-label="待办列表">
         {todos.length === 0 ? (
@@ -708,7 +704,7 @@ function TodoEditor({ item, isDraft, onChange, onClose, onDelete }: {
       }}
     >
       <EditorSection icon={<ListChecks />} title="事情">
-        <Field label="名称" hint="最多 20 字">
+        <Field label="名称">
           <Input
             value={name}
             maxLength={20}
@@ -717,7 +713,7 @@ function TodoEditor({ item, isDraft, onChange, onClose, onDelete }: {
             onBlur={commitName}
           />
         </Field>
-        <Field label="发生时刻" hint="事情本身几点开始">
+        <Field label="发生时刻">
           <div className="flex flex-wrap items-center gap-2">
             <DatePicker value={date} onChange={(next) => commitDue({ date: next })} label="发生日期" />
             <TimeField value={time} onChange={(next) => commitDue({ time: next })} />
@@ -725,7 +721,7 @@ function TodoEditor({ item, isDraft, onChange, onClose, onDelete }: {
         </Field>
       </EditorSection>
 
-      <EditorSection icon={<Bell />} title="提醒" hint="弹幕文案按这两项自动算，例如「接孩子」还有 15 分钟">
+      <EditorSection icon={<Bell />} title="提醒" help="弹幕文案按发生时刻和提前量自动生成，例如「接孩子」还有 15 分钟。">
         <EditorRow
           label="提前提醒"
           hint={!item.notified && !item.doneAt && item.dueAt > Date.now() && todoReminderAt(item) <= Date.now()
@@ -748,7 +744,7 @@ function TodoEditor({ item, isDraft, onChange, onClose, onDelete }: {
           />
         </EditorRow>
         {customLead && (
-          <Field label="提前多少分钟" hint="0 到 1440 分钟，可以直接输入，也可以按 ±5 调">
+          <Field label="提前多少分钟">
             <LeadMinutesInput
               value={item.leadMinutes}
               onChange={(value) => onChange({ leadMinutes: value, notified: false })}
@@ -763,7 +759,7 @@ function TodoEditor({ item, isDraft, onChange, onClose, onDelete }: {
             options={GRADES}
           />
         </EditorRow>
-        <EditorRow label="语音内容" hint="待办默认不播语音；开启全局语音后，可为这条待办单独选一句">
+        <EditorRow label="语音内容" help="待办默认不播语音；开启全局语音后，可为这条待办单独选一句。">
           <Select
             value={item.voiceClip ?? 'off'}
             onValueChange={(value) => onChange({ voiceClip: value === 'off' ? undefined : (value as VoiceClipChoice) })}
@@ -779,7 +775,7 @@ function TodoEditor({ item, isDraft, onChange, onClose, onDelete }: {
       </EditorSection>
 
       <EditorSection icon={<CheckCircle2 />} title="状态">
-        <EditorRow label="已完成" hint="留多久看页角齿轮里的「已完成保留 30 天」">
+        <EditorRow label="已完成">
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">
               {item.doneAt ? `已勾掉 · ${describeDue(item.doneAt, Date.now())}` : '还没完成'}
@@ -794,7 +790,7 @@ function TodoEditor({ item, isDraft, onChange, onClose, onDelete }: {
           </div>
         </EditorRow>
         {item.notified && (
-          <EditorRow label="已提醒" hint="想再听一次，把提前提醒改一下就会重新排">
+          <EditorRow label="已提醒" help="想再听一次，把提前提醒改一下就会重新排程。">
             <span className="text-xs text-muted-foreground">这条已经响过一次了</span>
           </EditorRow>
         )}
