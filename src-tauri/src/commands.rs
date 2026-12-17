@@ -344,6 +344,19 @@ pub fn tray_panel_state(state: State<AppState>) -> Value {
 }
 
 #[tauri::command]
+pub fn meeting_toggle(app: AppHandle) -> bool {
+    let next = !crate::meeting::is_manual_meeting();
+    crate::meeting::set_manual_meeting(next);
+    crate::tray::refresh_tray(&app);
+    next
+}
+
+#[tauri::command]
+pub fn app_quit(app: AppHandle) {
+    app.exit(0);
+}
+
+#[tauri::command]
 pub fn open_main_window(app: AppHandle, section: String) {
     // On Windows, creating a second WebView before the tray WebView's IPC turn returns can leave a blank window shell.
     std::thread::spawn(move || {

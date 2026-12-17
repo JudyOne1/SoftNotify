@@ -3,7 +3,9 @@ import './styles/globals.css'
 
 const route = window.location.hash.replace(/^#/, '')
 const isOverlay = route.startsWith('/overlay')
+const isTray = route.startsWith('/tray')
 document.documentElement.classList.toggle('overlay-document', isOverlay)
+document.documentElement.classList.toggle('tray-document', isTray)
 
 const page = isOverlay
   ? import('./overlay/OverlayApp')

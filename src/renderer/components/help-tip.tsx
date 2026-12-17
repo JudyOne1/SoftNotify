@@ -57,7 +57,7 @@ export function HelpTip({ label, text }: { label: string; text: string }): React
         type="button"
         aria-label={`关于${label}的说明`}
         aria-expanded={open}
-        className="inline-flex size-4 shrink-0 cursor-help items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+        className="inline-flex size-4 shrink-0 cursor-help items-center justify-center rounded-full text-muted-foreground/65 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
         onMouseEnter={show}
         onMouseLeave={hide}
         onFocus={show}

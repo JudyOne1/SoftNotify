@@ -346,7 +346,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
         >
           <TimeField value={item.time} onChange={(value) => onChange({ time: value })} label="触发时间" />
         </EditorRow>
-        <EditorRow label="单次日程" help="触发后自动停用；关闭则按星期重复。">
+        <EditorRow label="单次日程" hint="触发后自动停用，关闭则按星期重复">
           <SettingsSwitch checked={isOnce} onCheckedChange={(value) => onChange(value ? { date: item.date ?? todayIso() } : { date: undefined })} />
         </EditorRow>
         {isOnce ? (
@@ -389,7 +389,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
           suggestedPreset={name.trim() || item.name}
           placeholder="输入自定义文案，回车添加"
           emptyHint="留空时使用内置文案"
-          help="触发日程时从这些文案里随机抽一条显示；不添加时使用内置文案。"
+          hint="触发时随机抽一条显示"
         />
         <TextPoolEditor
           label="夜间文案"
@@ -400,7 +400,7 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
           suggestedPreset={name.trim() || item.name}
           placeholder="输入夜间文案，回车添加"
           emptyHint="留空时沿用普通文案"
-          help="22:00 至 06:00 优先使用夜间文案；不添加时沿用普通文案。"
+          hint="22:00 至 06:00 优先使用"
         />
       </EditorSection>
 
@@ -448,10 +448,10 @@ function ScheduleEditor({ item, onChange, onClose, onDelete }: {
       </EditorSection>
 
       <EditorSection icon={<SlidersHorizontal />} title="高级">
-        <EditorRow label="忽略安静时段" help="适合睡觉、服药等必须触发的日程。">
+        <EditorRow label="忽略安静时段" hint="适合睡觉、服药等必须触发的日程">
           <SettingsSwitch checked={item.ignoreQuiet} onCheckedChange={(value) => onChange({ ignoreQuiet: value })} />
         </EditorRow>
-        <EditorRow label="系统通知" help="除弹幕外再发一条系统通知，弹幕被拦截时也能收到。">
+        <EditorRow label="系统通知" hint="除弹幕外额外发一条系统通知">
           <SettingsSwitch
             checked={item.systemNotify ?? false}
             onCheckedChange={(value) => onChange({ systemNotify: value || undefined })}

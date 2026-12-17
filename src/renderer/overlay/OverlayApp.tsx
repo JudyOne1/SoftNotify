@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import {
   Accessibility,
   CalendarClock,
@@ -15,10 +15,16 @@ import { playReminderSequence } from '../audio/voice'
 import { formatNow } from '@/lib/format'
 import { unlockAudio } from '../audio/chime'
 import { motionMs } from '@/lib/motion'
-import { NotificationStack } from '@/components/notification-stack'
 import HoverActions from './HoverActions'
-import { KegelCard } from './KegelCard'
 import './overlay.css'
+
+/** 强提醒栈与节奏卡仅在主屏且存在待处理强提醒时渲染，懒加载避免多屏浮层常驻加载 motion/react 与 radix popover */
+const NotificationStack = lazy(() =>
+  import('@/components/notification-stack').then((mod) => ({ default: mod.NotificationStack }))
+)
+const KegelCard = lazy(() =>
+  import('./KegelCard').then((mod) => ({ default: mod.KegelCard }))
+)
 
 interface DanmakuItem {
   id: number
@@ -28,6 +34,8 @@ interface DanmakuItem {
   fontSize: number
   color: string
   itemId?: string
+  /** 预览弹幕（桌面预览 / 测试提醒）：保留悬停与点击体验，但不向后端记打卡/贪睡/忽略 */
+  preview?: boolean
   deliveryId?: number
   source?: 'reminder' | 'schedule' | 'todo'
   priority?: 'high'
@@ -188,6 +196,7 @@ export default function OverlayApp(): React.JSX.Element {
   const remindersRef = useRef<ReminderItem[]>([])
   const [style, setStyle] = useState<DanmakuStyle>(DEFAULT_STYLE)
   const [hoverEnabled, setHoverEnabled] = useState(true)
+  const [hoverActionStyle, setHoverActionStyle] = useState<NonNullable<Config['hoverActionStyle']>>('inline')
   /** 浮层自己也要跟随 themeMode：否则强提醒栈和角落卡片按系统主题画，和主窗口对不上 */
   const [themeMode, setThemeMode] = useState<Config['themeMode']>('system')
   /** 胶囊与角落卡片是否跟随主题；关闭时固定深底白字 */
@@ -229,6 +238,7 @@ export default function OverlayApp(): React.JSX.Element {
       configRef.current = c
       if (c.danmaku) setStyle(c.danmaku)
       setHoverEnabled(c.hoverInteraction !== false)
+      setHoverActionStyle(c.hoverActionStyle ?? 'inline')
       setThemeMode(c.themeMode)
       setFollowTheme(c.danmakuFollowTheme === true)
       const list = c.reminders ?? []
@@ -325,7 +335,12 @@ export default function OverlayApp(): React.JSX.Element {
             payload.todayCount === undefined ? undefined : { count: payload.todayCount, goal: payload.dailyGoal },
             payload.source
           )
-          add({ ...item, deliveryId: payload.deliveryId, persist: !payload.preview && payload.persist === true })
+          add({
+            ...item,
+            preview: payload.preview === true,
+            deliveryId: payload.deliveryId,
+            persist: !payload.preview && payload.persist === true
+          })
         }
       }
       if (payload.sound || payload.voiceClipId) {
@@ -419,7 +434,8 @@ export default function OverlayApp(): React.JSX.Element {
           if (actions) {
             const ar = actions.getBoundingClientRect()
             if (ar.width > 0 && ar.height > 0) {
-              rects.push({ id, x: Math.round(ar.left) - 4, y: Math.round(ar.top) - 4, w: Math.round(ar.width) + 8, h: Math.round(ar.height) + 8 })
+              // 纵向多留 12px 过渡区，覆盖胶囊条与弹幕之间 10px 间距，避免移向按钮时掉 hover
+              rects.push({ id, x: Math.round(ar.left) - 6, y: Math.round(ar.top) - 12, w: Math.round(ar.width) + 12, h: Math.round(ar.height) + 24 })
             }
           }
         }
@@ -452,18 +468,20 @@ export default function OverlayApp(): React.JSX.Element {
 
   const done = async (item: DanmakuItem): Promise<void> => {
     const current = active.current.get(item.id)
-    if (!item.itemId || !current || current.completing) return
+    if ((!item.itemId && !item.preview) || !current || current.completing) return
     active.current.set(item.id, { ...current, completing: true })
-    try {
-      if (item.source === 'todo') await window.notifyAPI.todoDone(item.itemId, true)
-      await window.notifyAPI.checkin(item.itemId, item.deliveryId)
-    } catch {
-      if (!active.current.has(item.id)) return
-      active.current.set(item.id, current)
-      setItems((prev) => prev.map((row) => row.id === item.id
-        ? { ...row, text: `保存失败，点击重试 · ${current.text}`, persist: true }
-        : row))
-      return
+    if (item.itemId && !item.preview) {
+      try {
+        if (item.source === 'todo') await window.notifyAPI.todoDone(item.itemId, true)
+        await window.notifyAPI.checkin(item.itemId, item.deliveryId)
+      } catch {
+        if (!active.current.has(item.id)) return
+        active.current.set(item.id, current)
+        setItems((prev) => prev.map((row) => row.id === item.id
+          ? { ...row, text: `保存失败，点击重试 · ${current.text}`, persist: true }
+          : row))
+        return
+      }
     }
     setItems((prev) => prev.map((row) => row.id === item.id ? { ...row, completing: true } : row))
     window.setTimeout(() => remove(item.id), motionMs('--dur-complete', 280))
@@ -502,8 +520,6 @@ export default function OverlayApp(): React.JSX.Element {
   }
 
   const cardForm = style.form === 'card'
-  /** 悬停操作形式：原地展开（默认）或贴边胶囊条 */
-  const hoverActionStyle = configRef.current?.hoverActionStyle ?? 'inline'
   /** 常驻栈里按当前配置分成两档：提肛提醒用节奏卡，其余仍是原来的普通行 */
   const kegelIds = new Set(reminders.filter((item) => item.kegel === true).map((item) => item.id))
   const kegelStrong = strongItems.filter((item) => kegelIds.has(item.previewFor ?? item.id))
@@ -559,7 +575,7 @@ export default function OverlayApp(): React.JSX.Element {
               const Icon = iconFor(item.name, item.text)
               return (
                 <article
-                  className={`danmaku dm-card${item.itemId && hoverEnabled ? ' danmaku-clickable' : ''}${
+                  className={`danmaku dm-card${(item.itemId || item.preview) && hoverEnabled ? ' danmaku-clickable' : ''}${
                     item.priority === 'high' ? ' dm-card-important' : ''
                   }${item.escalate && item.escalate >= 2 ? ' dm-card-escalated' : ''}`}
                   style={{
@@ -568,7 +584,7 @@ export default function OverlayApp(): React.JSX.Element {
                     '--dm-accent': item.accent
                   } as React.CSSProperties}
                   onClick={() => done(item)}
-                  title={item.itemId && hoverEnabled ? '点击完成提醒' : undefined}
+                  title={(item.itemId || item.preview) && hoverEnabled ? '点击完成提醒' : undefined}
                 >
                   <header className="dm-card-head">
                     <Icon aria-hidden="true" />
@@ -585,7 +601,7 @@ export default function OverlayApp(): React.JSX.Element {
               const Icon = iconFor(item.name, item.text)
               return (
                 <span
-                  className={`danmaku danmaku-capsule${item.itemId && hoverEnabled ? ' danmaku-clickable' : ''}${
+                  className={`danmaku danmaku-capsule${(item.itemId || item.preview) && hoverEnabled ? ' danmaku-clickable' : ''}${
                     item.priority === 'high' ? ' danmaku-important' : ''
                   }${
                     item.escalate && item.escalate >= 2 ? ' danmaku-escalated' : ''
@@ -596,24 +612,24 @@ export default function OverlayApp(): React.JSX.Element {
                     '--dm-accent': item.accent
                   } as React.CSSProperties}
                   onClick={() => done(item)}
-                  title={item.itemId && hoverEnabled ? '点击完成提醒' : undefined}
+                  title={(item.itemId || item.preview) && hoverEnabled ? '点击完成提醒' : undefined}
                 >
                   <Icon aria-hidden="true" />
                   <span className="danmaku-copy">{item.text}</span>
                   {item.progress && <span className="dm-goal">{goalText(item.progress, true)}</span>}
                   <time dateTime={item.time}>{item.time}</time>
-                  {hoverEnabled && hoveredId === item.id && item.itemId && hoverActionStyle === 'inline' && (
+                  {hoverEnabled && hoveredId === item.id && (item.itemId || item.preview) && hoverActionStyle === 'inline' && (
                     <HoverActions
                       variant="inline"
                       canDismiss={!item.strict}
                       onDone={() => done(item)}
                       onSnooze={() => {
-                        if (item.itemId) void window.notifyAPI.snoozeReminder(item.itemId)
+                        if (item.itemId && !item.preview) void window.notifyAPI.snoozeReminder(item.itemId)
                         remove(item.id)
                       }}
                       onDismiss={() => {
                         remove(item.id)
-                        if (item.itemId) void window.notifyAPI.dismissReminder(item.itemId)
+                        if (item.itemId && !item.preview) void window.notifyAPI.dismissReminder(item.itemId)
                       }}
                     />
                   )}
@@ -622,34 +638,34 @@ export default function OverlayApp(): React.JSX.Element {
             })()
           ) : (
             <span
-              className={`danmaku${item.itemId && hoverEnabled ? ' danmaku-clickable' : ''}${style.stroke ? '' : ' danmaku-nostroke'}`}
+              className={`danmaku${(item.itemId || item.preview) && hoverEnabled ? ' danmaku-clickable' : ''}${style.stroke ? '' : ' danmaku-nostroke'}`}
               style={{
                 fontSize: `${item.fontSize * style.fontScale}px`,
                 color: item.color,
                 opacity: style.opacity
               }}
               onClick={() => done(item)}
-              title={item.itemId && hoverEnabled ? '点击完成提醒' : undefined}
+              title={(item.itemId || item.preview) && hoverEnabled ? '点击完成提醒' : undefined}
             >
               {item.text}
-              {hoverEnabled && hoveredId === item.id && item.itemId && hoverActionStyle === 'inline' && (
+              {hoverEnabled && hoveredId === item.id && (item.itemId || item.preview) && hoverActionStyle === 'inline' && (
                 <HoverActions
                   variant="inline"
                   canDismiss={!item.strict}
                   onDone={() => done(item)}
                   onSnooze={() => {
-                    if (item.itemId) void window.notifyAPI.snoozeReminder(item.itemId)
+                    if (item.itemId && !item.preview) void window.notifyAPI.snoozeReminder(item.itemId)
                     remove(item.id)
                   }}
                   onDismiss={() => {
                     remove(item.id)
-                    if (item.itemId) void window.notifyAPI.dismissReminder(item.itemId)
+                    if (item.itemId && !item.preview) void window.notifyAPI.dismissReminder(item.itemId)
                   }}
                 />
               )}
             </span>
           )}
-          {item.itemId && hoverEnabled && cardForm && (
+          {(item.itemId || item.preview) && hoverEnabled && cardForm && (
             <span className="dm-actions">
               <button type="button" className="dm-btn dm-done" onClick={(event) => { event.stopPropagation(); done(item) }}>
                 ✓ 完成了
@@ -660,7 +676,7 @@ export default function OverlayApp(): React.JSX.Element {
                 title="5 分钟后再提醒一次"
                 onClick={(event) => {
                   event.stopPropagation()
-                  if (item.itemId) void window.notifyAPI.snoozeReminder(item.itemId)
+                  if (item.itemId && !item.preview) void window.notifyAPI.snoozeReminder(item.itemId)
                   remove(item.id)
                 }}
               >
@@ -671,7 +687,7 @@ export default function OverlayApp(): React.JSX.Element {
                   event.stopPropagation()
                   remove(item.id)
                   // 主进程那边有在途的「追到点」计时器，不告诉它就停不下来
-                  if (item.itemId) void window.notifyAPI.dismissReminder(item.itemId)
+                  if (item.itemId && !item.preview) void window.notifyAPI.dismissReminder(item.itemId)
                 }}>
                   忽略
                 </button>
@@ -679,7 +695,7 @@ export default function OverlayApp(): React.JSX.Element {
             </span>
           )}
           {/* 飘行弹幕悬停操作：两种形式二选一（设置 → 交互 → 悬停操作形式） */}
-          {item.itemId && hoverEnabled && !cardForm && hoveredId === item.id && hoverActionStyle === 'pill' && (() => {
+          {(item.itemId || item.preview) && hoverEnabled && !cardForm && hoveredId === item.id && hoverActionStyle === 'pill' && (() => {
             const rect = wrapperRefs.current.get(item.id)?.getBoundingClientRect()
             if (!rect) return null
             // 跟着光标：水平方向以鼠标为准（贴左右边时夹住别出屏），
@@ -697,13 +713,13 @@ export default function OverlayApp(): React.JSX.Element {
                   canDismiss={!item.strict}
                   onDone={() => done(item)}
                   onSnooze={() => {
-                    if (item.itemId) void window.notifyAPI.snoozeReminder(item.itemId)
+                    if (item.itemId && !item.preview) void window.notifyAPI.snoozeReminder(item.itemId)
                     remove(item.id)
                   }}
                   onDismiss={() => {
                     remove(item.id)
                     // 主进程那边有在途的「追到点」计时器，不告诉它就停不下来
-                    if (item.itemId) void window.notifyAPI.dismissReminder(item.itemId)
+                    if (item.itemId && !item.preview) void window.notifyAPI.dismissReminder(item.itemId)
                   }}
                 />
               </span>
@@ -730,71 +746,73 @@ export default function OverlayApp(): React.JSX.Element {
 
       {strongItems.length > 0 && (
         <div ref={strongRef} data-dm-ui className="strong-stack">
-          {/* 节奏卡放在同一摞的最上面：它自己带节奏，和普通强提醒行共存 */}
-          {kegelStrong.length > 0 && (
-            <div className="kegel-stack">
-              {kegelStrong.map((item) => {
-                const reminder = reminders.find((current) => current.id === (item.previewFor ?? item.id))
-                return (
-                  <KegelCard
-                    key={item.id}
-                    text={item.text}
-                    holdSec={reminder?.kegelHoldSec}
-                    reps={reminder?.kegelReps}
-                    discreet={reminder?.kegelDiscreet === true}
-                    onDone={() => strongDone(item)}
-                    onSnooze={() => strongSnooze(item)}
-                    onCollapse={() => strongDismiss(item)}
-                  />
-                )
-              })}
-            </div>
-          )}
-          {plainStrong.length > 0 && (
-            <NotificationStack
-              items={plainStrong.map((item) => ({
-                id: item.id,
-                title: (
-                  <>
-                    {item.name || '强提醒'}
-                    {item.strict && <span className="strong-strict-tag">严格</span>}
-                  </>
-                ),
-                description: item.text,
-                trailing: formatNow(item.at)
-              }))}
-              expanded={hoveredId === STRONG_HIT_ID}
-              hoverExpand={false}
-              inFlow
-              compact
-              maxVisible={3}
-              collapsedLabel="强提醒"
-              expandedLabel="收起"
-              onItemActivate={(stackItem) => {
-                const item = plainStrong.find((current) => current.id === stackItem.id)
-                if (item) strongDone(item)
-              }}
-              renderActions={(stackItem) => {
-                const item = plainStrong.find((current) => current.id === stackItem.id)
-                if (!item) return null
-                return (
-                  <span className="strong-actions">
-                    <button type="button" className="strong-done" onClick={() => strongDone(item)}>
-                      ✓ 完成
-                    </button>
-                    <button type="button" onClick={() => strongSnooze(item)}>
-                      5 分钟后
-                    </button>
-                    {!item.strict && (
-                      <button type="button" onClick={() => strongDismiss(item)}>
-                        忽略
+          <Suspense fallback={null}>
+            {/* 节奏卡放在同一摞的最上面：它自己带节奏，和普通强提醒行共存 */}
+            {kegelStrong.length > 0 && (
+              <div className="kegel-stack">
+                {kegelStrong.map((item) => {
+                  const reminder = reminders.find((current) => current.id === (item.previewFor ?? item.id))
+                  return (
+                    <KegelCard
+                      key={item.id}
+                      text={item.text}
+                      holdSec={reminder?.kegelHoldSec}
+                      reps={reminder?.kegelReps}
+                      discreet={reminder?.kegelDiscreet === true}
+                      onDone={() => strongDone(item)}
+                      onSnooze={() => strongSnooze(item)}
+                      onCollapse={() => strongDismiss(item)}
+                    />
+                  )
+                })}
+              </div>
+            )}
+            {plainStrong.length > 0 && (
+              <NotificationStack
+                items={plainStrong.map((item) => ({
+                  id: item.id,
+                  title: (
+                    <>
+                      {item.name || '强提醒'}
+                      {item.strict && <span className="strong-strict-tag">严格</span>}
+                    </>
+                  ),
+                  description: item.text,
+                  trailing: formatNow(item.at)
+                }))}
+                expanded={hoveredId === STRONG_HIT_ID}
+                hoverExpand={false}
+                inFlow
+                compact
+                maxVisible={3}
+                collapsedLabel="强提醒"
+                expandedLabel="收起"
+                onItemActivate={(stackItem) => {
+                  const item = plainStrong.find((current) => current.id === stackItem.id)
+                  if (item) strongDone(item)
+                }}
+                renderActions={(stackItem) => {
+                  const item = plainStrong.find((current) => current.id === stackItem.id)
+                  if (!item) return null
+                  return (
+                    <span className="strong-actions">
+                      <button type="button" className="strong-done" onClick={() => strongDone(item)}>
+                        ✓ 完成
                       </button>
-                    )}
-                  </span>
-                )
-              }}
-            />
-          )}
+                      <button type="button" onClick={() => strongSnooze(item)}>
+                        5 分钟后
+                      </button>
+                      {!item.strict && (
+                        <button type="button" onClick={() => strongDismiss(item)}>
+                          忽略
+                        </button>
+                      )}
+                    </span>
+                  )
+                }}
+              />
+            )}
+          </Suspense>
           {plainStrong.length > 1 && (
             <div className="strong-bulk">
               <span>{plainStrong.length} 条待处理</span>

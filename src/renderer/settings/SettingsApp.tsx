@@ -73,9 +73,9 @@ const NAV: NavGroup[] = [
     icon: BarChart3,
     label: '回顾',
     leaves: [
-      { key: 'stats', label: '统计', title: '统计' },
-      { key: 'goals', label: '目标', title: '目标' },
-      { key: 'history', label: '历史', title: '历史' }
+      { key: 'stats', label: '统计', title: '统计', hint: '打卡、专注与本机活跃记录' },
+      { key: 'goals', label: '目标', title: '目标', hint: '今日各项每日目标的完成进度' },
+      { key: 'history', label: '历史', title: '历史', hint: '最近 50 条提醒记录，仅保存在本机' }
     ]
   },
   {
@@ -83,21 +83,21 @@ const NAV: NavGroup[] = [
     label: '提醒',
     tourId: 'remind-group',
     leaves: [
-      { key: 'reminders', label: '间隔提醒', title: '间隔提醒' },
-      { key: 'schedules', label: '定时日程', title: '定时日程' },
-      { key: 'todos', label: '待办提醒', title: '待办提醒' },
-      { key: 'profiles', label: '模式', title: '模式' },
-      { key: 'hearing', label: '听觉健康', title: '听觉健康' }
+      { key: 'reminders', label: '间隔提醒', title: '间隔提醒', hint: '按固定间隔循环提醒，可设每日目标' },
+      { key: 'schedules', label: '定时日程', title: '定时日程', hint: '在每天或指定日期的固定时刻提醒' },
+      { key: 'todos', label: '待办提醒', title: '待办提醒', hint: '给具体事项定时刻并设置提前提醒' },
+      { key: 'profiles', label: '模式', title: '模式', hint: '把提醒组合成套，随时切换或按时自动换' },
+      { key: 'hearing', label: '听觉健康', title: '听觉健康', hint: '耳机识别、累计播放时长与设备纠正' }
     ]
   },
   {
     icon: Settings2,
     label: '设置',
     leaves: [
-      { key: 'sound', label: '通知与声音', title: '通知与声音' },
-      { key: 'quiet', label: '免打扰', title: '免打扰' },
-      { key: 'danmaku', label: '弹幕与显示', title: '弹幕与显示' },
-      { key: 'app', label: '应用与数据', title: '应用与数据' }
+      { key: 'sound', label: '通知与声音', title: '通知与声音', hint: '提示音、语音播报、听觉健康与系统通知' },
+      { key: 'quiet', label: '免打扰', title: '免打扰', hint: '安静时段、会议与全屏自动静默' },
+      { key: 'danmaku', label: '弹幕与显示', title: '弹幕与显示', hint: '弹幕形态、外观、屏幕区域与悬停交互' },
+      { key: 'app', label: '应用与数据', title: '应用与数据', hint: '启动项、本机 Agent 配置、数据备份与更新' }
     ]
   }
 ]
@@ -142,8 +142,21 @@ function resolveSection(section: string): LeafKey | null {
   return LEAVES.some((leaf) => leaf.key === section) ? (section as LeafKey) : null
 }
 
+/** 只有这些集合会被右侧编辑抽屉持有草稿并整组写回，外部仅切主题/静音/暂停时不应弹覆盖警告 */
+function hasEditableCollectionChange(prev: Config, next: Config): boolean {
+  return (
+    JSON.stringify(prev.reminders) !== JSON.stringify(next.reminders) ||
+    JSON.stringify(prev.schedules) !== JSON.stringify(next.schedules) ||
+    JSON.stringify(prev.todos) !== JSON.stringify(next.todos) ||
+    JSON.stringify(prev.profiles) !== JSON.stringify(next.profiles) ||
+    JSON.stringify(prev.profileAuto) !== JSON.stringify(next.profileAuto)
+  )
+}
+
 export default function SettingsApp(): React.JSX.Element {
   const [config, setConfig] = useState<Config | null>(null)
+  const configRef = useRef<Config | null>(null)
+  configRef.current = config
   const [loadError, setLoadError] = useState(false)
   const [leaf, setLeaf] = useState<LeafKey>('overview')
   const [displays, setDisplays] = useState<DisplayInfo[] | null>(null)
@@ -310,9 +323,24 @@ export default function SettingsApp(): React.JSX.Element {
       if (next) setLeaf(next)
     })
     const offConfig = window.notifyAPI.onConfigChanged((next) => {
-      if (inflight.current === 0) setExternalChange(true)
+      const prev = configRef.current
+      configRef.current = next
+      if (
+        inflight.current === 0 &&
+        document.documentElement.dataset.editorOpen === 'true' &&
+        prev !== null &&
+        hasEditableCollectionChange(prev, next)
+      ) {
+        setExternalChange(true)
+      }
       setConfig(next)
     })
+    const onEditorChange = (): void => {
+      if (document.documentElement.dataset.editorOpen !== 'true') {
+        setExternalChange(false)
+      }
+    }
+    window.addEventListener('editor-sheet:change', onEditorChange)
     /* 专注开始/停止、休息相位这些不改配置的状态变化，只有 tray:refresh 会告诉我们 */
     const offTrayRefresh = window.notifyAPI.onTrayRefresh(() => {
       if (!document.hidden) refreshStatus()
@@ -328,6 +356,7 @@ export default function SettingsApp(): React.JSX.Element {
       offNavigate()
       offConfig()
       offTrayRefresh()
+      window.removeEventListener('editor-sheet:change', onEditorChange)
       stopStatusPolling()
     }
   }, [loadConfig, refreshStatus])

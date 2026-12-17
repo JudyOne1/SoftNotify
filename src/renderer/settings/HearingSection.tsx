@@ -76,7 +76,7 @@ export default function HearingSection({ config, actions }: { config: Config; ac
       <SettingsGroup
         icon={<BarChart3 />}
         title="最近 7 天"
-        help="每天戴耳机听的总时长，只统计耳机实际在播放的秒数，后端每 10 秒采样一次。"
+        hint="仅统计耳机实际在播放的时长"
       >
         <div className="py-3">
           <HearingChart daily={stats ? (stats.hearingDaily ?? {}) : null} />
@@ -86,7 +86,7 @@ export default function HearingSection({ config, actions }: { config: Config; ac
       <SettingsGroup
         icon={<Headphones />}
         title="耳机状态"
-        help="每 3 秒刷新一次；只读输出设备和播放状态，不录音。"
+        hint="每 3 秒刷新 · 只读输出设备，不录音"
       >
         <div className="py-3">
           <HearingStatusCard status={status} />
@@ -96,7 +96,8 @@ export default function HearingSection({ config, actions }: { config: Config; ac
       <SettingsGroup
         icon={<Headphones />}
         title="设备识别"
-        help="自动判断只看设备名和连接方式（蓝牙默认按耳机、内置扬声器按插孔判断）；认错就在这里改，每台设备单独记，换回来仍是自动。"
+        hint="识别不准可逐台指定，不影响其他设备"
+        help="自动判断依据设备名与连接方式（蓝牙默认按耳机、内置扬声器按插孔判断）；改过某台设备后，切回其他设备仍按自动判断。"
       >
         <div className="py-3">
           <DeviceList

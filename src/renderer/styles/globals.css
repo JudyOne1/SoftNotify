@@ -549,6 +549,29 @@ body.native-material .content-ambient {
 /* 紧跟鼠标点击，必须快于 200ms 才不觉得卡 —— Premium 时长档的有意例外 */
 .anim-panel-in { animation: rise-in 200ms var(--ease-entrance) both; }
 
+/* 菜单栏浮层每次 show() 时的原生质感弹出动效（从菜单栏图标下方轻柔落入） */
+@keyframes tray-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.anim-tray-open {
+  transform-origin: top center;
+  animation: tray-popover-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-tray-open {
+    animation: none;
+  }
+}
+
 /* 编辑面板打开时把保存/错误 toast 让到面板左侧：它固定在右上角会盖住面板关闭按钮 */
 html[data-editor-open='true'] .toast-fixed {
   top: auto;
@@ -563,6 +586,69 @@ html[data-editor-open='true'] .toast-fixed {
 .tray-recent[data-more='true'] {
   mask-image: linear-gradient(to bottom, black calc(100% - 16px), transparent);
   -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 16px), transparent);
+}
+
+/* 菜单栏控制磁贴（暂停 / 专注）：深浅两套主题都保证与窗口底色有明确对比 */
+.tray-tile {
+  background-color: #242c3e;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.tray-tile:hover:not(:disabled) {
+  background-color: #2e3850;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.tray-tile-icon {
+  background-color: rgba(255, 255, 255, 0.11);
+  color: var(--foreground);
+}
+
+.tray-tile[data-tone='primary'] {
+  background-color: color-mix(in srgb, var(--primary) 22%, var(--card));
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  color: var(--primary);
+}
+.tray-tile[data-tone='primary']:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--primary) 28%, var(--card));
+}
+.tray-tile[data-tone='warning'] {
+  background-color: color-mix(in srgb, var(--warning) 20%, var(--card));
+  border-color: color-mix(in srgb, var(--warning) 42%, transparent);
+  color: var(--warning);
+}
+.tray-tile[data-tone='warning']:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--warning) 26%, var(--card));
+}
+
+:root[data-theme='light'] .tray-tile {
+  background-color: #dde3ee;
+  border-color: rgba(15, 23, 42, 0.13);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+:root[data-theme='light'] .tray-tile:hover:not(:disabled) {
+  background-color: #d1d9e8;
+  border-color: rgba(15, 23, 42, 0.18);
+}
+:root[data-theme='light'] .tray-tile-icon {
+  background-color: #ffffff;
+  color: var(--foreground);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+}
+:root[data-theme='light'] .tray-tile[data-tone='primary'] {
+  background-color: color-mix(in srgb, var(--primary) 16%, #ffffff);
+  border-color: color-mix(in srgb, var(--primary) 38%, transparent);
+  color: var(--primary);
+}
+:root[data-theme='light'] .tray-tile[data-tone='primary']:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--primary) 22%, #ffffff);
+}
+:root[data-theme='light'] .tray-tile[data-tone='warning'] {
+  background-color: color-mix(in srgb, var(--warning) 16%, #ffffff);
+  border-color: color-mix(in srgb, var(--warning) 38%, transparent);
+  color: var(--warning);
+}
+:root[data-theme='light'] .tray-tile[data-tone='warning']:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--warning) 22%, #ffffff);
 }
 
 /* ============ 滚动条（全窗口统一，替代系统默认的突兀白条） ============ */
@@ -658,10 +744,13 @@ body {
   transition: background 0.25s ease, color 0.25s ease;
 }
 
-/* 窗口组件按需加载，浮层从首帧起就应透明。 */
+/* 窗口组件按需加载，浮层与圆角托盘从首帧起就应透明。 */
 html.overlay-document,
 html.overlay-document body,
-html.overlay-document #root {
+html.overlay-document #root,
+html.tray-document,
+html.tray-document body,
+html.tray-document #root {
   background: transparent;
   transition: none;
 }

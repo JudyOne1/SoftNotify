@@ -20,6 +20,7 @@ interface Props {
   suggestedPreset?: string
   placeholder?: string
   emptyHint?: string
+  hint?: string
   help?: string
 }
 
@@ -194,6 +195,7 @@ export function TextPoolEditor({
   suggestedPreset,
   placeholder = '输入自定义文案，回车添加',
   emptyHint,
+  hint,
   help
 }: Props): React.JSX.Element {
   const [draft, setDraft] = useState('')
@@ -222,6 +224,7 @@ export function TextPoolEditor({
           <span className="text-note tabular-nums text-muted-foreground">{value.length}/{maxItems} 条</span>
         )}
       </div>
+      {hint && <p className="-mt-1 text-xs leading-normal text-muted-foreground">{hint}</p>}
 
       {value.length === 0 ? (
         emptyHint ? (

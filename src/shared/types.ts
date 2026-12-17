@@ -388,20 +388,25 @@ export interface StatsSummary {
   hearingDaily?: Record<string, number>
 }
 
+export interface TrayUpcomingItem {
+  id: string
+  name: string
+  at: number
+  kind: 'interval' | 'schedule' | 'todo'
+  ignoreQuiet?: boolean
+}
+
 export interface TrayPanelSnapshot {
   status: {
     kind: 'running' | 'paused' | 'focus' | 'break' | 'meeting' | 'fullscreen' | 'quiet' | 'empty'
     label: string
     detail: string
     resumeAt?: number | null
+    manualMeeting?: boolean
   }
-  next: {
-    id: string
-    name: string
-    at: number
-    kind: 'interval' | 'schedule' | 'todo'
-    ignoreQuiet?: boolean
-  } | null
+  next: TrayUpcomingItem | null
+  /** 即将触发的提醒预告（按时间排序，最多 4 条） */
+  upcoming?: TrayUpcomingItem[]
   today: {
     byItem: Record<string, number>
     checkins: number
@@ -416,5 +421,15 @@ export interface TrayPanelSnapshot {
     active: boolean
     phase: 'focus' | 'break' | null
     remainingMs: number
+  }
+  /** 听觉健康实时摘要（仅开启且支持时用于托盘轻量展示） */
+  hearing?: {
+    enabled: boolean
+    supported: boolean
+    headphones: boolean
+    playing: boolean
+    deviceName: string | null
+    accumulatedSeconds: number
+    intervalMinutes: number
   }
 }

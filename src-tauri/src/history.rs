@@ -22,6 +22,7 @@ pub struct HistoryEntry {
 pub struct History {
     path: PathBuf,
     entries: Mutex<Vec<HistoryEntry>>,
+    io_lock: Mutex<()>,
 }
 
 impl History {
@@ -38,6 +39,7 @@ impl History {
         History {
             path,
             entries: Mutex::new(entries),
+            io_lock: Mutex::new(()),
         }
     }
 
@@ -70,13 +72,13 @@ impl History {
     }
 
     fn save(&self) {
-        let list = self.entries.lock().unwrap();
-        if let Some(parent) = self.path.parent() {
-            let _ = std::fs::create_dir_all(parent);
+        let _io = self.io_lock.lock().unwrap();
+        let bytes = {
+            let list = self.entries.lock().unwrap();
+            serde_json::to_vec(&*list).unwrap_or_default()
+        };
+        if let Err(error) = crate::config::write_atomic(&self.path, &bytes) {
+            eprintln!("[history] failed to save: {error}");
         }
-        let _ = std::fs::write(
-            &self.path,
-            serde_json::to_string(&*list).unwrap_or_default(),
-        );
     }
 }

@@ -213,7 +213,7 @@ export default function ProfilesSection({
         <PageMenu label="模式设置">
           <SettingsRow
             label="什么时候自动切换"
-            help="到点自己换模式；开启时手动切换只维持到下一个时间点。"
+            hint="到点自动换模式；开启时手动切换只维持到下一时段"
           >
             <SettingsSwitch checked={profileAuto.enabled} onCheckedChange={(v) => patchAuto({ enabled: v })} />
           </SettingsRow>
@@ -472,16 +472,16 @@ function ProfileEditor({ profile, active, reminders, schedules, onUpdateItems, o
         </Field>
       </EditorSection>
 
-      <EditorSection icon={<Clock3 />} title="间隔提醒" help="勾选表示这个模式下参与提醒；不勾的切过来会停响。">
+      <EditorSection icon={<Clock3 />} title="间隔提醒" hint="勾选的项目在此模式下参与提醒">
         <ItemList items={reminders} selectedIds={profile.itemIds} onToggle={toggleItem} empty="还没有可选的间隔提醒" />
       </EditorSection>
 
-      <EditorSection icon={<CalendarDays />} title="定时日程" help="勾选表示这个模式下参与提醒；不勾的切过来会停响。">
+      <EditorSection icon={<CalendarDays />} title="定时日程" hint="勾选的项目在此模式下参与提醒">
         <ItemList items={schedules} selectedIds={profile.itemIds} onToggle={toggleItem} empty="还没有可选的定时日程" />
       </EditorSection>
 
       {ghostIds.length > 0 && (
-        <EditorSection icon={<TriangleAlert />} title="失效引用" help="这些成员对应的提醒或日程已经被删除。">
+        <EditorSection icon={<TriangleAlert />} title="失效引用" hint="对应的提醒或日程已被删除">
           <div className="flex flex-wrap items-center gap-2 py-1">
             {ghostIds.map((id) => (
               <span key={id} className="rounded-md border border-border px-2 py-0.5 text-note text-muted-foreground line-through">

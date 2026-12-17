@@ -184,6 +184,7 @@ pub fn start(app: AppHandle) {
         platform::init();
         let mut tracker = Tracker::default();
         let mut last = Instant::now();
+        let mut was_gaining = false;
         loop {
             let now = Instant::now();
             let elapsed = now.duration_since(last).as_secs();
@@ -228,16 +229,26 @@ pub fn start(app: AppHandle) {
                 if gained > 0 {
                     app.state::<crate::state::AppState>()
                         .stats
-                        .add_hearing_seconds(gained);
+                        .add_hearing_seconds_throttled(gained);
+                    was_gaining = true;
+                } else if was_gaining {
+                    app.state::<crate::state::AppState>().stats.flush();
+                    was_gaining = false;
                 }
             } else {
                 tracker.reset();
+                if was_gaining {
+                    app.state::<crate::state::AppState>().stats.flush();
+                    was_gaining = false;
+                }
             }
 
             let suppressed = is_suppressed(&app, &cfg);
             if cfg.headphone_reminder && tracker.pending && !suppressed {
                 let listened_minutes = tracker.accumulated / 60;
                 tracker.take_fire();
+                app.state::<crate::state::AppState>().stats.flush();
+                was_gaining = false;
                 let text = format!(
                     "已经戴耳机听了约 {listened_minutes} 分钟，摘下来让耳朵休息几分钟吧。"
                 );

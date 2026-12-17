@@ -436,7 +436,7 @@ export default function TodosSection({ todos, limit, keepHistory, onChange, onKe
         <PageMenu label="待办设置">
           <SettingsRow
             label="已完成保留 30 天"
-            help="勾掉的待办保留 30 天可回看；关闭则当天结束就清掉，未完成的始终保留。"
+            hint="关闭则当天结束清理，未完成项始终保留"
           >
             <SettingsSwitch checked={keepHistory} onCheckedChange={onKeepHistoryChange} />
           </SettingsRow>
@@ -721,7 +721,7 @@ function TodoEditor({ item, isDraft, onChange, onClose, onDelete }: {
         </Field>
       </EditorSection>
 
-      <EditorSection icon={<Bell />} title="提醒" help="弹幕文案按发生时刻和提前量自动生成，例如「接孩子」还有 15 分钟。">
+      <EditorSection icon={<Bell />} title="提醒" hint="弹幕文案按发生时刻和提前量自动生成">
         <EditorRow
           label="提前提醒"
           hint={!item.notified && !item.doneAt && item.dueAt > Date.now() && todoReminderAt(item) <= Date.now()
@@ -759,7 +759,7 @@ function TodoEditor({ item, isDraft, onChange, onClose, onDelete }: {
             options={GRADES}
           />
         </EditorRow>
-        <EditorRow label="语音内容" help="待办默认不播语音；开启全局语音后，可为这条待办单独选一句。">
+        <EditorRow label="语音内容" hint="待办默认不播语音，可单独指定">
           <Select
             value={item.voiceClip ?? 'off'}
             onValueChange={(value) => onChange({ voiceClip: value === 'off' ? undefined : (value as VoiceClipChoice) })}
@@ -790,7 +790,7 @@ function TodoEditor({ item, isDraft, onChange, onClose, onDelete }: {
           </div>
         </EditorRow>
         {item.notified && (
-          <EditorRow label="已提醒" help="想再听一次，把提前提醒改一下就会重新排程。">
+          <EditorRow label="已提醒" hint="修改提前提醒时间可重新排程">
             <span className="text-xs text-muted-foreground">这条已经响过一次了</span>
           </EditorRow>
         )}

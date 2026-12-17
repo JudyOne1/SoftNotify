@@ -271,6 +271,29 @@ struct HoverInfo {
     y: i32,
 }
 
+/// 把系统光标坐标换算到目标浮层窗口的 CSS 逻辑坐标。
+/// - Windows：`GetCursorPos` 与 `outer_position` 均使用物理像素，直接相减再除以窗口 `scale`。
+/// - macOS：`tao` 的 `cursor_position()` 用主屏缩放比 `primary_scale` 换算，而 `outer_position()`
+///   用目标窗口自己的 `win_scale` 换算；多屏混合 DPI（如 Retina 2x + 外接屏 1x）下必须各自先还原到
+///   全局逻辑点再相减，否则非主屏缩放比显示器上的命中坐标会整体偏移。
+fn cursor_to_window_logical(
+    cursor: (f64, f64),
+    win_pos: (i32, i32),
+    win_scale: f64,
+    primary_scale: Option<f64>,
+) -> (i32, i32) {
+    let win_scale = if win_scale > 0.0 { win_scale } else { 1.0 };
+    if let Some(ps) = primary_scale.filter(|s| *s > 0.0) {
+        let lx = (cursor.0 / ps - win_pos.0 as f64 / win_scale).floor() as i32;
+        let ly = (cursor.1 / ps - win_pos.1 as f64 / win_scale).floor() as i32;
+        (lx, ly)
+    } else {
+        let lx = ((cursor.0 - win_pos.0 as f64) / win_scale).floor() as i32;
+        let ly = ((cursor.1 - win_pos.1 as f64) / win_scale).floor() as i32;
+        (lx, ly)
+    }
+}
+
 pub fn start_hover_polling(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
@@ -294,14 +317,19 @@ pub fn start_hover_polling(app: &AppHandle) {
                 std::thread::sleep(Duration::from_millis(80));
             }
             #[cfg(target_os = "windows")]
-            let cursor = win::cursor();
+            let (cursor, primary_scale): (Option<(f64, f64)>, Option<f64>) =
+                (win::cursor().map(|(x, y)| (x as f64, y as f64)), None);
             #[cfg(target_os = "macos")]
-            let cursor = app
-                .cursor_position()
-                .ok()
-                .map(|p| (p.x as i32, p.y as i32));
+            let (cursor, primary_scale): (Option<(f64, f64)>, Option<f64>) = (
+                app.cursor_position().ok().map(|p| (p.x, p.y)),
+                app.primary_monitor()
+                    .ok()
+                    .flatten()
+                    .map(|m| m.scale_factor())
+                    .or(Some(1.0)),
+            );
             #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-            let cursor: Option<(i32, i32)> = None;
+            let (cursor, primary_scale): (Option<(f64, f64)>, Option<f64>) = (None, None);
             let Some((cx, cy)) = cursor else {
                 continue;
             };
@@ -318,13 +346,11 @@ pub fn start_hover_polling(app: &AppHandle) {
                 let mut hit: Option<i64> = None;
                 let mut pos = (0i32, 0i32);
                 if !ui.is_empty() {
-                    // 渲染层上报的是 CSS 逻辑点，而光标与窗口尺寸都是物理像素，
-                    // Retina 下必须先除以 scale_factor，否则命中区整体缩小一半。scale=1 时数值不变。
                     if let (Ok(p), Ok(s), Ok(scale)) =
                         (win.outer_position(), win.outer_size(), win.scale_factor())
                     {
-                        let lx = ((cx - p.x) as f64 / scale).floor() as i32;
-                        let ly = ((cy - p.y) as f64 / scale).floor() as i32;
+                        let (lx, ly) =
+                            cursor_to_window_logical((cx, cy), (p.x, p.y), scale, primary_scale);
                         pos = (lx, ly);
                         let sw = (s.width as f64 / scale).floor() as i32;
                         let sh = (s.height as f64 / scale).floor() as i32;
@@ -438,4 +464,38 @@ pub fn broadcast(app: &AppHandle, cfg: &Config, payload: ReminderPayload) -> usi
         }
     }
     delivered
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cursor_to_window_logical;
+
+    #[test]
+    fn macos_mixed_dpi_secondary_monitor_maps_cursor_accurately() {
+        // 主屏 Retina 2x（宽 1440pt），副屏 1x 位于右侧 x=1440pt；光标在副屏逻辑 (1600, 200)
+        // tao cursor_position 返回 (1600*2, 200*2) = (3200, 400)；副屏 outer_position = (1440*1, 0)
+        assert_eq!(
+            cursor_to_window_logical((3200.0, 400.0), (1440, 0), 1.0, Some(2.0)),
+            (160, 200)
+        );
+        // 主屏自身 2x 同样准确
+        assert_eq!(
+            cursor_to_window_logical((1000.0, 600.0), (0, 0), 2.0, Some(2.0)),
+            (500, 300)
+        );
+        // 主屏 1x + 副屏 2x（位于右侧 x=1920pt），光标在副屏逻辑 (2100, 150)
+        // tao cursor_position = (2100*1, 150*1)，副屏 outer_position = (1920*2, 0) = (3840, 0)
+        assert_eq!(
+            cursor_to_window_logical((2100.0, 150.0), (3840, 0), 2.0, Some(1.0)),
+            (180, 150)
+        );
+    }
+
+    #[test]
+    fn windows_physical_cursor_divides_by_window_scale() {
+        assert_eq!(
+            cursor_to_window_logical((2400.0, 300.0), (1920, 0), 1.5, None),
+            (320, 200)
+        );
+    }
 }

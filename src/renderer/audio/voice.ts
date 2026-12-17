@@ -6,6 +6,8 @@ const DEFAULT_PACK = 'softnotify-zh-announce'
 const DEFAULT_GAP_MS = 250
 const DEFAULT_VOLUME = 0.6
 const MAX_PENDING_JOBS = 3
+/** 解码后的 PCM AudioBuffer LRU 上限，避免常驻浮层无限占用内存 */
+export const MAX_VOICE_BUFFER_CACHE = 24
 /** 同一条语音开始后这段时间内，新的语音直接跳过（提示音/弹幕照常） */
 export const VOICE_COALESCE_MS = 10_000
 /** 单条语音最长播放时间；超时强制复位，避免队列卡死 */
@@ -127,27 +129,31 @@ export function loadPackVariants(pack: string): Promise<PackVariants | null> {
   return pending
 }
 
-/** 槽位最近一次成功播放的 stem（仅进程内生命周期） */
+/** 槽位最近一次成功播放的 stem（按「语音包:槽位」隔离，仅进程内生命周期） */
 const lastVariantBySlot = new Map<string, string>()
 
-function orderStems(stems: string[], slot: string): string[] {
+function slotCacheKey(pack: string, slot: string): string {
+  return `${pack}:${slot}`
+}
+
+function orderStems(pack: string, stems: string[], slot: string): string[] {
   if (stems.length === 0) return []
-  const first = pickClipStem(stems, lastVariantBySlot.get(slot))
+  const first = pickClipStem(stems, lastVariantBySlot.get(slotCacheKey(pack, slot)))
   return [first, ...stems.filter((stem) => stem !== first)]
 }
 
-type Attempt = { slot: string; stem: string }
+type Attempt = { pack: string; slot: string; stem: string }
 
-function variantAttempts(clipId: string, plan: VariantPlan): Attempt[] {
+function variantAttempts(pack: string, clipId: string, plan: VariantPlan): Attempt[] {
   const fallbackSlot = `${clipId}__L1`
   return [
-    ...orderStems(plan.stems, plan.slot).map((stem) => ({ slot: plan.slot, stem })),
-    ...orderStems(plan.fallback, fallbackSlot).map((stem) => ({ slot: fallbackSlot, stem }))
+    ...orderStems(pack, plan.stems, plan.slot).map((stem) => ({ pack, slot: plan.slot, stem })),
+    ...orderStems(pack, plan.fallback, fallbackSlot).map((stem) => ({ pack, slot: fallbackSlot, stem }))
   ]
 }
 
 function recordPlayedSlot(attempt: Attempt): void {
-  if (attempt.slot) lastVariantBySlot.set(attempt.slot, attempt.stem)
+  if (attempt.slot) lastVariantBySlot.set(slotCacheKey(attempt.pack, attempt.slot), attempt.stem)
 }
 
 export function shouldPlayVoice(now: number, last?: number): boolean {
@@ -161,20 +167,42 @@ export function shouldPlayForHeadphones(headphonesOnly: boolean, status?: Headph
   return status.headphones
 }
 
-/** 解码后的语音缓存：同一个片段重复播放不用重新 fetch + decode */
+/** 解码后的语音缓存（LRU 上限）：同一个片段重复播放不用重新 fetch + decode，也不会无限涨内存 */
 const voiceBuffers = new Map<string, AudioBuffer>()
+
+/** 供测试检查缓存规模 */
+export function voiceBufferCacheSize(): number {
+  return voiceBuffers.size
+}
 
 async function loadVoiceBuffer(ac: AudioContext, url: string): Promise<AudioBuffer> {
   const cached = voiceBuffers.get(url)
-  if (cached) return cached
+  if (cached) {
+    // 命中时移到队尾，维持最近使用顺序
+    voiceBuffers.delete(url)
+    voiceBuffers.set(url, cached)
+    return cached
+  }
   const response = await fetch(url)
   if (!response.ok) throw new Error(`voice clip ${response.status}`)
   const buffer = await ac.decodeAudioData(await response.arrayBuffer())
+  if (voiceBuffers.has(url)) {
+    voiceBuffers.delete(url)
+  } else if (voiceBuffers.size >= MAX_VOICE_BUFFER_CACHE) {
+    const oldest = voiceBuffers.keys().next().value
+    if (oldest !== undefined) voiceBuffers.delete(oldest)
+  }
   voiceBuffers.set(url, buffer)
   return buffer
 }
 
-function playBuffer(ac: AudioContext, buffer: AudioBuffer, volume: number): Promise<void> {
+interface PlayControl {
+  isCancelled?: () => boolean
+  onRegisterStop?: (stop: () => void) => void
+}
+
+function playBuffer(ac: AudioContext, buffer: AudioBuffer, volume: number, control?: PlayControl): Promise<void> {
+  if (control?.isCancelled?.()) return Promise.resolve()
   return new Promise<void>((resolve, reject) => {
     const source = ac.createBufferSource()
     source.buffer = buffer
@@ -198,6 +226,7 @@ function playBuffer(ac: AudioContext, buffer: AudioBuffer, volume: number): Prom
       if (ok) resolve()
       else reject(new Error('voice clip unavailable'))
     }
+    control?.onRegisterStop?.(() => finish(true))
     timer = window.setTimeout(() => finish(false), VOICE_WATCHDOG_MS)
     source.onended = () => finish(true)
     try {
@@ -209,7 +238,8 @@ function playBuffer(ac: AudioContext, buffer: AudioBuffer, volume: number): Prom
 }
 
 /** Web Audio 不可用或上下文一直起不来时的兜底：至少让真实提醒还能出声 */
-function playVoiceElement(url: string, volume: number): Promise<void> {
+function playVoiceElement(url: string, volume: number, control?: PlayControl): Promise<void> {
+  if (control?.isCancelled?.()) return Promise.resolve()
   if (typeof Audio === 'undefined') return Promise.reject(new Error('audio unavailable'))
   const audio = new Audio(url)
   audio.volume = Math.min(1, Math.max(0, volume))
@@ -225,6 +255,7 @@ function playVoiceElement(url: string, volume: number): Promise<void> {
       if (ok) resolve()
       else reject(new Error('voice clip unavailable'))
     }
+    control?.onRegisterStop?.(() => finish(true))
     timer = window.setTimeout(() => finish(false), VOICE_WATCHDOG_MS)
     audio.addEventListener('ended', () => finish(true), { once: true })
     audio.addEventListener('error', () => finish(false), { once: true })
@@ -239,8 +270,8 @@ function playVoiceElement(url: string, volume: number): Promise<void> {
  * F8（播放/暂停媒体键）路由给它，用户按 F8 想开音乐软件时反而被我们接住。
  * AudioBufferSourceNode 不参与媒体会话，出声一样，但不会抢媒体键。
  */
-async function playVoice(url: string, volume: number): Promise<void> {
-  if (volume <= 0) return
+async function playVoice(url: string, volume: number, control?: PlayControl): Promise<void> {
+  if (volume <= 0 || control?.isCancelled?.()) return
   const ac = sharedAudioContext()
   if (ac) {
     try {
@@ -251,21 +282,25 @@ async function playVoice(url: string, volume: number): Promise<void> {
           new Promise<void>((resolve) => window.setTimeout(resolve, 300))
         ])
       }
+      if (control?.isCancelled?.()) return
       if (ac.state === 'running') {
         const buffer = await loadVoiceBuffer(ac, url)
+        if (control?.isCancelled?.()) return
         try {
-          await playBuffer(ac, buffer, volume)
+          await playBuffer(ac, buffer, volume, control)
         } finally {
           scheduleAudioSuspend(600)
         }
         return
       }
     } catch {
+      if (control?.isCancelled?.()) return
       // 解码或播放失败：退回 <audio>，语音比媒体键归属更重要
     }
   }
+  if (control?.isCancelled?.()) return
   try {
-    await playVoiceElement(url, volume)
+    await playVoiceElement(url, volume, control)
   } finally {
     scheduleAudioSuspend(200)
   }
@@ -295,11 +330,11 @@ async function run(job: VoiceJob): Promise<void> {
   const plan = resolveVariantPlan(variants, job.voiceClipId, job.voiceLevel)
   // 新包走 manifest 变体（避开上次）；旧包或 manifest 加载失败保持 id__level → id 的老逻辑
   const attempts: Attempt[] = plan
-    ? variantAttempts(job.voiceClipId, plan)
+    ? variantAttempts(pack, job.voiceClipId, plan)
     : (job.voiceLevel
         ? [clipStem(job.voiceClipId, job.voiceLevel), job.voiceClipId]
         : [job.voiceClipId]
-      ).map((stem) => ({ slot: '', stem }))
+      ).map((stem) => ({ pack, slot: '', stem }))
   const startedAt = Date.now()
   for (const attempt of attempts) {
     try {
@@ -345,22 +380,49 @@ export function playReminderSequence(job: VoiceJob): void {
   pending.push(job)
 }
 
+let activePreviewCancel: (() => void) | null = null
+
 export async function previewVoiceClip(pack = DEFAULT_PACK, clipId = 'generic', volume = DEFAULT_VOLUME, level?: VoiceLevel): Promise<void> {
-  const variants = await loadPackVariants(pack)
-  const plan = resolveVariantPlan(variants, clipId, level)
-  if (!plan) return playVoice(clipUrl(pack, clipId, level), volume)
-  const attempts = variantAttempts(clipId, plan)
-  let lastError: unknown
-  for (const attempt of attempts) {
-    try {
-      await playVoice(clipUrl(pack, attempt.stem), volume)
-      recordPlayedSlot(attempt)
-      return
-    } catch (error) {
-      lastError = error
+  // 新试听先停掉上一次未播完的试听，避免引导页/设置页连点叠音
+  activePreviewCancel?.()
+  activePreviewCancel = null
+  let cancelled = false
+  let stopCurrent: (() => void) | null = null
+  const cancel = (): void => {
+    cancelled = true
+    stopCurrent?.()
+  }
+  activePreviewCancel = cancel
+  const control: PlayControl = {
+    isCancelled: () => cancelled,
+    onRegisterStop: (stop) => {
+      stopCurrent = stop
     }
   }
-  throw lastError ?? new Error('voice clip unavailable')
+  try {
+    const variants = await loadPackVariants(pack)
+    if (cancelled) return
+    const plan = resolveVariantPlan(variants, clipId, level)
+    if (!plan) {
+      await playVoice(clipUrl(pack, clipId, level), volume, control)
+      return
+    }
+    const attempts = variantAttempts(pack, clipId, plan)
+    let lastError: unknown
+    for (const attempt of attempts) {
+      if (cancelled) return
+      try {
+        await playVoice(clipUrl(pack, attempt.stem), volume, control)
+        if (!cancelled) recordPlayedSlot(attempt)
+        return
+      } catch (error) {
+        lastError = error
+      }
+    }
+    if (!cancelled) throw lastError ?? new Error('voice clip unavailable')
+  } finally {
+    if (activePreviewCancel === cancel) activePreviewCancel = null
+  }
 }
 
 /** 语音包入口是否真的可用：素材未入库时不要把它显示成现成可试听 */

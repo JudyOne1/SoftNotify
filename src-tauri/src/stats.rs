@@ -4,8 +4,11 @@ use serde_json::{json, Map, Value};
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 const MAX_CHECKINS: usize = 5000;
+/** 听觉健康每 10 秒增量写入内存，磁盘按 60 秒节流落盘（停播/提醒/退出时立即 flush） */
+const HEARING_FLUSH_INTERVAL: Duration = Duration::from_secs(60);
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -25,11 +28,16 @@ struct StatsFile {
     focus_sessions: HashMap<String, u64>,
     /** 每天「戴耳机且在播放」的秒数，key 为 YYYY-MM-DD；缺字段按空表处理 */
     hearing_daily: HashMap<String, u64>,
+    /** 是否有尚未落盘的增量统计 */
+    dirty: bool,
+    /** 上一次成功序列化落盘的时刻 */
+    last_saved: Option<Instant>,
 }
 
 pub struct Stats {
     path: PathBuf,
     data: Mutex<StatsFile>,
+    io_lock: Mutex<()>,
 }
 
 pub fn today_str(now: chrono::NaiveDate) -> String {
@@ -90,41 +98,52 @@ impl Stats {
         Stats {
             path,
             data: Mutex::new(data),
+            io_lock: Mutex::new(()),
         }
     }
 
     fn save(&self) {
-        let d = self.data.lock().unwrap();
-        let mut checkins = Vec::with_capacity(d.checkins.len());
-        for c in &d.checkins {
-            checkins.push(json!({ "date": c.date, "itemId": c.item_id, "at": c.at }));
+        let _io = self.io_lock.lock().unwrap();
+        let bytes = {
+            let mut d = self.data.lock().unwrap();
+            let mut checkins = Vec::with_capacity(d.checkins.len());
+            for c in &d.checkins {
+                checkins.push(json!({ "date": c.date, "itemId": c.item_id, "at": c.at }));
+            }
+            let mut active = Map::new();
+            for (k, v) in &d.active_minutes {
+                active.insert(k.clone(), Value::from(*v));
+            }
+            let mut focus = Map::new();
+            for (k, v) in &d.focus_sessions {
+                focus.insert(k.clone(), Value::from(*v));
+            }
+            let mut hearing = Map::new();
+            for (k, v) in &d.hearing_daily {
+                hearing.insert(k.clone(), Value::from(*v));
+            }
+            let value = json!({
+                "checkins": checkins,
+                "activeMinutes": active,
+                "celebrated": d.celebrated,
+                "focusSessions": focus,
+                "hearingDaily": hearing,
+            });
+            d.dirty = false;
+            d.last_saved = Some(Instant::now());
+            serde_json::to_vec(&value).unwrap_or_default()
+        };
+        if let Err(error) = crate::config::write_atomic(&self.path, &bytes) {
+            eprintln!("[stats] failed to save: {error}");
         }
-        let mut active = Map::new();
-        for (k, v) in &d.active_minutes {
-            active.insert(k.clone(), Value::from(*v));
+    }
+
+    /// 存在未落盘的节流数据时立即原子写盘（停播、提醒触发或应用退出时调用）。
+    pub fn flush(&self) {
+        let needs_save = self.data.lock().unwrap().dirty;
+        if needs_save {
+            self.save();
         }
-        let mut focus = Map::new();
-        for (k, v) in &d.focus_sessions {
-            focus.insert(k.clone(), Value::from(*v));
-        }
-        let mut hearing = Map::new();
-        for (k, v) in &d.hearing_daily {
-            hearing.insert(k.clone(), Value::from(*v));
-        }
-        let value = json!({
-            "checkins": checkins,
-            "activeMinutes": active,
-            "celebrated": d.celebrated,
-            "focusSessions": focus,
-            "hearingDaily": hearing,
-        });
-        if let Some(parent) = self.path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        let _ = std::fs::write(
-            &self.path,
-            serde_json::to_string_pretty(&value).unwrap_or_default(),
-        );
     }
 
     /// 清空打卡、活跃时长、里程碑、专注计数与耳机时长；调用方负责二次确认
@@ -240,8 +259,8 @@ impl Stats {
             .unwrap_or(&0)
     }
 
-    /// 把「戴耳机且在播放」的秒数记到今天的键上；采样线程每 10 秒调一次，
-    /// 所以只在真的听到东西（secs > 0）时才落盘
+    /// 把「戴耳机且在播放」的秒数记到今天的键上并立即落盘。
+    #[cfg(test)]
     pub fn add_hearing_seconds(&self, secs: u64) {
         if secs == 0 {
             return;
@@ -251,6 +270,23 @@ impl Stats {
             *d.hearing_daily.entry(today()).or_insert(0) += secs;
         }
         self.save();
+    }
+
+    /// 听觉健康 10 秒采样专用：内存实时累加，磁盘按 60 秒节流聚合写入，避免高频全量重写 stats.json。
+    pub fn add_hearing_seconds_throttled(&self, secs: u64) {
+        if secs == 0 {
+            return;
+        }
+        let should_flush = {
+            let mut d = self.data.lock().unwrap();
+            *d.hearing_daily.entry(today()).or_insert(0) += secs;
+            d.dirty = true;
+            d.last_saved
+                .is_none_or(|last| last.elapsed() >= HEARING_FLUSH_INTERVAL)
+        };
+        if should_flush {
+            self.save();
+        }
     }
 
     /// 今天已累计的耳机秒数（测试用；界面走 get_stats，不另开一条读路径）
@@ -533,6 +569,27 @@ mod tests {
             !map.contains_key("2020-01-01"),
             "窗口外的日期不该随包发给前端"
         );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn hearing_throttled_writes_buffer_until_flush() {
+        let path = temp_path();
+        let stats = Stats::load(path.clone());
+        // 首次节流写入立即建立文件
+        stats.add_hearing_seconds_throttled(10);
+        assert_eq!(stats.today_hearing_seconds(), 10);
+        assert_eq!(Stats::load(path.clone()).today_hearing_seconds(), 10);
+
+        // 60 秒内的后续增量先记在内存，不立即重写磁盘
+        stats.add_hearing_seconds_throttled(10);
+        stats.add_hearing_seconds_throttled(10);
+        assert_eq!(stats.today_hearing_seconds(), 30);
+        assert_eq!(Stats::load(path.clone()).today_hearing_seconds(), 10);
+
+        // flush 后完整原子落盘
+        stats.flush();
+        assert_eq!(Stats::load(path.clone()).today_hearing_seconds(), 30);
         let _ = std::fs::remove_file(&path);
     }
 }

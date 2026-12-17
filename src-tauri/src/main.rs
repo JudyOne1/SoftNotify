@@ -22,7 +22,8 @@ mod stats;
 mod strong;
 mod tray;
 
-use std::sync::Mutex;
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
 use tauri::{Emitter, Manager, State};
 
 use pomodoro::{PomodoroEvent, PomodoroHandle};
@@ -67,6 +68,12 @@ pub fn apply_config_change(app: &tauri::AppHandle) {
         store.config.clone()
     };
     state.pomodoro.set_auto_loop(cfg.pomodoro_auto_loop);
+    {
+        let (lock, cvar) = &*state.watcher_wake;
+        let mut gen = lock.lock().unwrap();
+        *gen = gen.wrapping_add(1);
+        cvar.notify_all();
+    }
     resync_reminders(app);
     let _ = app.emit("config:changed", cfg);
 }
@@ -83,55 +90,112 @@ pub fn sync_autostart(app: &tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// 定时切换模式的表：跨过边界时重新问一次调度器要这份清单，不写配置
-fn start_profile_auto_watcher(app: tauri::AppHandle) {
+/// 计算时间监测线程下一次唤醒时长：
+/// - 有临时暂停到期时刻时按精确剩余时间唤醒，不再空载每秒加锁轮询；
+/// - 开启模式自动切换时最长 20 秒复核一次，否则最长 60 秒（兼顾系统休眠/校时）；
+/// - 临近本地零点时精确对齐次日 00:00:00.5，及时重置每日起算锚点。
+fn next_watcher_wait(
+    now: chrono::DateTime<chrono::Local>,
+    paused_until: Option<i64>,
+    profile_auto_active: bool,
+) -> Duration {
+    let mut wait = Duration::from_secs(if profile_auto_active { 20 } else { 60 });
+    let now_ms = now.timestamp_millis();
+    if let Some(until) = paused_until {
+        let remain_ms = (until - now_ms).max(10) as u64;
+        wait = wait.min(Duration::from_millis(remain_ms));
+    }
+    if let Some(next_day) = now.date_naive().succ_opt() {
+        if let Some(midnight) = next_day
+            .and_hms_opt(0, 0, 0)
+            .and_then(|dt| dt.and_local_timezone(chrono::Local).earliest())
+        {
+            let until_midnight = midnight.timestamp_millis() - now_ms + 500;
+            if until_midnight > 0 {
+                wait = wait.min(Duration::from_millis(until_midnight as u64));
+            }
+        }
+    }
+    wait
+}
+
+/// 统一时间边界监测（合并原临时暂停 / 模式定时切换 / 每日零点锚点三条轮询线程）：
+/// 靠 Condvar 响应配置变更，按最近到期时间休眠，空载时不再每秒争抢 store 锁。
+fn start_time_watcher(app: tauri::AppHandle) {
+    let wake = {
+        let state: State<AppState> = app.state();
+        state.watcher_wake.clone()
+    };
     std::thread::spawn(move || {
-        let mut last: Option<String> = None;
-        let mut primed = false;
-        loop {
-            std::thread::sleep(std::time::Duration::from_secs(20));
+        let now = chrono::Local::now();
+        let mut last_day = now.date_naive();
+        let mut last_profile = {
             let state: State<AppState> = app.state();
             let current = state
                 .store
                 .lock()
                 .unwrap()
                 .config
-                .profile_in_effect(chrono::Local::now())
+                .profile_in_effect(now)
                 .map(|p| p.id.clone());
-            drop(state);
-            // 第一轮不重同步：启动时 apply_config_change 刚做过
-            if primed && current != last {
-                resync_reminders(&app);
-            }
-            last = current;
-            primed = true;
-        }
-    });
-}
-
-/// 间隔提醒的每日起算：跨过本地零点后换锚点并重新排程。
-/// fixed 模式按新的日期算今天的固定时刻；open 模式把锚点重置为新一天的时刻
-/// （应用一直开着时没有新的「打开」事件，按零点后的第一次检查起算）。
-fn start_daily_anchor_watcher(app: tauri::AppHandle) {
-    std::thread::spawn(move || {
-        let mut last_day = chrono::Local::now().date_naive();
+            current
+        };
+        let mut seen_gen = *wake.0.lock().unwrap();
         loop {
-            std::thread::sleep(std::time::Duration::from_secs(20));
+            let wait = {
+                let now = chrono::Local::now();
+                let state: State<AppState> = app.state();
+                let guard = state.store.lock().unwrap();
+                let cfg = &guard.config;
+                let auto_active = cfg.profile_auto.enabled && !cfg.profile_auto.rules.is_empty();
+                next_watcher_wait(now, cfg.paused_until, auto_active)
+            };
+            let config_woken = {
+                let (lock, cvar) = &*wake;
+                let guard = lock.lock().unwrap();
+                let (guard, _) = cvar
+                    .wait_timeout_while(guard, wait, |g| *g == seen_gen)
+                    .unwrap();
+                let woken = *guard != seen_gen;
+                seen_gen = *guard;
+                woken
+            };
+
             let now = chrono::Local::now();
-            let state: State<AppState> = app.state();
-            let changed_anchor = {
+            let (pause_expired, changed_anchor, current_profile) = {
+                let state: State<AppState> = app.state();
                 let mut store = state.store.lock().unwrap();
-                let changed = store.config.ensure_daily_anchor(now);
-                if changed {
+                let expired = store
+                    .config
+                    .paused_until
+                    .is_some_and(|until| until <= now.timestamp_millis());
+                if expired {
+                    store.config.paused_until = None;
                     store.save_runtime_state();
                 }
-                changed
+                let changed_anchor = store.config.ensure_daily_anchor(now);
+                if changed_anchor && !store.fresh {
+                    store.save_runtime_state();
+                }
+                let profile = store.config.profile_in_effect(now).map(|p| p.id.clone());
+                (expired, changed_anchor, profile)
             };
+
             let day_changed = now.date_naive() != last_day;
             last_day = now.date_naive();
-            if day_changed || changed_anchor {
+
+            if pause_expired {
+                last_profile = current_profile;
+                apply_config_change(&app);
+            } else if day_changed || changed_anchor {
+                last_profile = current_profile;
                 resync_reminders(&app);
                 tray::refresh_tray(&app);
+            } else if !config_woken && current_profile != last_profile {
+                last_profile = current_profile;
+                resync_reminders(&app);
+            } else {
+                last_profile = current_profile;
             }
         }
     });
@@ -148,30 +212,6 @@ fn apply_autostart(app: &tauri::AppHandle, enable: bool) -> bool {
     }
     // enable() 在权限被拒或企业管控下不报错但也不生效，只能回读系统实际状态
     m.is_enabled().unwrap_or(false)
-}
-
-/// 临时暂停到期后清理状态并刷新所有窗口与托盘。
-fn start_temporary_pause_watcher(app: tauri::AppHandle) {
-    std::thread::spawn(move || loop {
-        std::thread::sleep(std::time::Duration::from_secs(1));
-        let state: State<AppState> = app.state();
-        let expired = {
-            let mut store = state.store.lock().unwrap();
-            let expired = store
-                .config
-                .paused_until
-                .is_some_and(|until| until <= chrono::Local::now().timestamp_millis());
-            if expired {
-                store.config.paused_until = None;
-                store.save_runtime_state();
-            }
-            expired
-        };
-        drop(state);
-        if expired {
-            apply_config_change(&app);
-        }
-    });
 }
 
 /** 一次性日程过期后自动停用（含应用关闭期间错过的） */
@@ -258,6 +298,8 @@ fn main() {
             commands::snooze,
             commands::stats_get,
             commands::tray_panel_state,
+            commands::meeting_toggle,
+            commands::app_quit,
             commands::open_main_window,
             commands::finish_welcome,
             commands::open_welcome_tour,
@@ -336,6 +378,7 @@ fn main() {
                 strong,
                 pomodoro,
                 festival_shown_on: Mutex::new(String::new()),
+                watcher_wake: Arc::new((Mutex::new(0), Condvar::new())),
             });
 
             expire_once_schedules(&handle);
@@ -394,9 +437,7 @@ fn main() {
             let tray_app2 = handle.clone();
             fullscreen::start_polling(handle.clone(), move || tray::refresh_tray(&tray_app2));
             hearing::start(handle.clone());
-            start_temporary_pause_watcher(handle.clone());
-            start_profile_auto_watcher(handle.clone());
-            start_daily_anchor_watcher(handle.clone());
+            start_time_watcher(handle.clone());
 
             let _ = sync_autostart(&handle);
             apply_config_change(&handle);
@@ -417,6 +458,61 @@ fn main() {
 
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running SoftNotify");
+        .build(tauri::generate_context!())
+        .expect("error while building SoftNotify")
+        .run(|app_handle, event| {
+            if matches!(
+                event,
+                tauri::RunEvent::Exit | tauri::RunEvent::ExitRequested { .. }
+            ) {
+                if let Some(state) = app_handle.try_state::<AppState>() {
+                    state.stats.flush();
+                }
+            }
+        });
+}
+
+#[cfg(test)]
+mod watcher_tests {
+    use super::next_watcher_wait;
+    use chrono::TimeZone;
+    use std::time::Duration;
+
+    fn local_at(y: i32, m: u32, d: u32, h: u32, min: u32, s: u32) -> chrono::DateTime<chrono::Local> {
+        chrono::Local
+            .with_ymd_and_hms(y, m, d, h, min, s)
+            .earliest()
+            .unwrap()
+    }
+
+    #[test]
+    fn idle_waits_60s_and_profile_auto_waits_20s() {
+        let now = local_at(2026, 6, 15, 14, 0, 0);
+        assert_eq!(next_watcher_wait(now, None, false), Duration::from_secs(60));
+        assert_eq!(next_watcher_wait(now, None, true), Duration::from_secs(20));
+    }
+
+    #[test]
+    fn paused_until_wakes_at_exact_expiry() {
+        let now = local_at(2026, 6, 15, 14, 0, 0);
+        let until = now.timestamp_millis() + 3_500;
+        assert_eq!(
+            next_watcher_wait(now, Some(until), false),
+            Duration::from_millis(3_500)
+        );
+        // 已过期时尽快唤醒（下限 10ms）
+        assert_eq!(
+            next_watcher_wait(now, Some(now.timestamp_millis() - 100), false),
+            Duration::from_millis(10)
+        );
+    }
+
+    #[test]
+    fn clamps_to_local_midnight_boundary() {
+        let now = local_at(2026, 6, 15, 23, 59, 55);
+        assert_eq!(
+            next_watcher_wait(now, None, false),
+            Duration::from_millis(5_500)
+        );
+    }
 }

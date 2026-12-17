@@ -160,7 +160,7 @@ export default function SoundSection({
 
       </>)}
       {tab === 'voice' && (
-      <SettingsGroup icon={<Mic />} title="语音提醒" help="开启后，提示音播放完成会接着播报预生成语音；每条提醒也可单独指定或关闭语音。">
+      <SettingsGroup icon={<Mic />} title="语音提醒" hint="提示音后接着播报预生成语音，单条提醒可单独关闭">
         <SettingsRow label="启用语音提醒">
           <SettingsSwitch checked={config.voiceEnabled} onCheckedChange={(v) => void actions.patch({ voiceEnabled: v })} />
         </SettingsRow>
@@ -179,7 +179,7 @@ export default function SoundSection({
         </SettingsRow>
         <SettingsRow
           label="多条提醒同时到达"
-          help="只播第一条时，其他提醒仍有弹幕和提示音；同一条提醒 10 秒内不会重复播放。"
+          hint="仅控制语音播报，弹幕与提示音不受影响"
         >
           <Select
             value={config.voiceOverlap}
@@ -193,7 +193,7 @@ export default function SoundSection({
             </SelectContent>
           </Select>
         </SettingsRow>
-        <SettingsRow label="仅在耳机时播放" help="检测到扬声器时只播提示音和弹幕；检测不可用时仍会播放。">
+        <SettingsRow label="仅在耳机时播放" hint="扬声器模式下只播提示音和弹幕">
           <SettingsSwitch
             checked={config.voiceHeadphonesOnly}
             disabled={!config.voiceEnabled}
@@ -255,11 +255,11 @@ export default function SoundSection({
       <SettingsGroup
         icon={<BellRing />}
         title="系统通知"
-        help="弹幕之外的第二通道：重要提醒可同时发送；弹幕发送失败时也会自动尝试系统通知。"
+        hint="弹幕之外的第二通道，弹幕被拦截时自动兜底"
       >
         <SettingsRow
           label="重要提醒系统通知"
-          help="标为重要的提醒同时发系统通知；单条提醒也可在编辑面板单独开启，满足其一即发送。"
+          hint="标为重要的提醒同时发系统通知，单条也可单独开启"
         >
           <SettingsSwitch
             checked={config.highPriorityNotify}
@@ -270,8 +270,7 @@ export default function SoundSection({
           label="系统通知权限"
           hint={actions.lastTestedAt
             ? `上次测试：${formatClock(actions.lastTestedAt)}`
-            : undefined}
-          help="macOS 首次会弹授权框；Windows 请在系统设置中确认通知和专注助手没有拦截。"
+            : 'macOS 首次会弹授权框，没收到请检查系统通知设置'}
         >
           <Button
             variant="secondary"
@@ -286,7 +285,7 @@ export default function SoundSection({
             打开系统设置
           </Button>
         </SettingsRow>
-        <SettingsRow label="试听提示音" help="按当前设置发送一条测试提醒，弹幕也会同时出现。">
+        <SettingsRow label="试听提示音" hint="按当前设置发一条测试提醒（含弹幕）">
           <Button variant="secondary" size="sm" disabled={actions.testingReminder} onClick={() => void actions.testReminder()}>
             <BellRing />
             {actions.testingReminder ? '发送中…' : '试听一次'}
@@ -296,11 +295,10 @@ export default function SoundSection({
       <SettingsGroup
         icon={<AlarmClock />}
         title="强提醒"
-        help="严格模式的提醒，或开启「追到点」的重要提醒，会一直留在右下角直到完成、贪睡或忽略。"
       >
         <SettingsRow
           label="重要提醒追到点"
-          help="进右下角常驻栈，每 2 分钟追一次，最多 3 次；完成、贪睡或忽略才移除。"
+          hint="留在右下角常驻栈，每 2 分钟追一次（最多 3 次），处理后移除"
         >
           <SettingsSwitch
             checked={config.importantRepeat}
@@ -323,14 +321,15 @@ function HearingSettingRows({ config, actions }: { config: Config; actions: Sett
     <>
       <SettingsRow
         label="戴耳机提醒"
-        help="只统计耳机实际在播放的时长；停顿超过 10 分钟算一次休息，累计清零。不录音，只读输出设备和播放状态。"
+        hint="仅累计耳机实际播放时长，不录音"
+        help="只统计耳机实际在播放的时长；停顿超过 10 分钟算一次休息，累计清零。只读输出设备和播放状态，不录音。"
       >
         <SettingsSwitch
           checked={config.headphoneReminder}
           onCheckedChange={(v) => void actions.patch({ headphoneReminder: v })}
         />
       </SettingsRow>
-      <SettingsRow label="提醒间隔" help="达到间隔后提醒一次，随后重新累计。">
+      <SettingsRow label="提醒间隔">
         <Select
           value={String(config.headphoneIntervalMinutes)}
           disabled={!config.headphoneReminder}
@@ -348,7 +347,7 @@ function HearingSettingRows({ config, actions }: { config: Config; actions: Sett
           </SelectContent>
         </Select>
       </SettingsRow>
-      <SettingsRow label="免打扰时也提醒" help="安静时段、会议、专注或全屏时仍然提醒。">
+      <SettingsRow label="免打扰时也提醒" hint="安静时段、会议、专注或全屏时照常提醒">
         <SettingsSwitch
           checked={config.headphoneIgnoreDnd}
           disabled={!config.headphoneReminder}

@@ -83,12 +83,15 @@ export const api = {
   snoozeReminder: (itemId: string): Promise<void> => invoke('snooze', { itemId }),
   getStats: (): Promise<StatsSummary> => invoke('stats_get'),
   getTrayPanelState: (): Promise<TrayPanelSnapshot> => invoke('tray_panel_state'),
+  toggleManualMeeting: (): Promise<boolean> => invoke('meeting_toggle'),
+  quitApp: (): Promise<void> => invoke('app_quit'),
   openMain: (section = 'today'): Promise<void> => invoke('open_main_window', { section }),
   /** 结束/跳过欢迎页：落盘配置、关闭欢迎窗并打开唯一设置窗 */
   finishWelcome: (): Promise<void> => invoke('finish_welcome'),
   /** 从设置里重看只读引导 */
   openWelcomeTour: (): Promise<void> => invoke('open_welcome_tour'),
   onTrayRefresh: (callback: () => void): (() => void) => listenEvent<null>('tray:refresh', callback),
+  onTrayOpen: (callback: () => void): (() => void) => listenEvent<null>('tray:open', callback),
   exportStats: (): Promise<{ canceled: boolean; failed?: boolean }> => invoke('stats_export'),
   exportConfig: (): Promise<{ canceled: boolean; failed?: boolean }> => invoke('config_export'),
   importConfig: (): Promise<{ canceled: boolean; ok?: boolean; reason?: string }> => invoke('config_import'),

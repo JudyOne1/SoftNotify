@@ -76,14 +76,12 @@ export default function AppSection({
         <SettingsRow
           label="开机自启"
           hint={drift ? '系统里的实际状态和记录不一致，这里显示的是系统状态' : undefined}
-          help="登录后自动开始提醒，不需要手动打开。"
         >
           <SettingsSwitch checked={realAutostart ?? config.autostart} onCheckedChange={(v) => void actions.patch({ autostart: v })} />
         </SettingsRow>
         <SettingsRow
           label="系统通知"
-          hint={lastTestedAt ? `上次测试：${formatClock(lastTestedAt)}` : undefined}
-          help="macOS 首次会弹授权框；桌面端读不到系统通知开关，没看到通知请检查系统设置。"
+          hint={lastTestedAt ? `上次测试：${formatClock(lastTestedAt)}` : 'macOS 首次发送会弹授权框，没收到请检查系统设置'}
         >
           <Button
             variant="secondary"
@@ -96,7 +94,7 @@ export default function AppSection({
         </SettingsRow>
         <SettingsRow
           label="弹幕浮层"
-          help="弹幕只是盖在屏幕上的透明窗口：不读屏幕内容、不监听按键，系统不会为它弹授权框。"
+          hint="仅透明顶层窗口，不读屏幕、不监听按键"
         >
           <span className="text-note text-muted-foreground">无需授权</span>
         </SettingsRow>
@@ -104,23 +102,23 @@ export default function AppSection({
 
       <AgentSettings />
 
-      <SettingsGroup icon={<HelpCircle />} title="帮助" help="随时可以回看，不会改动现有条目。">
-        <SettingsRow label="托盘面板" help="左键打开状态、暂停、补打卡、专注和最近记录；右键是系统菜单。">
+      <SettingsGroup icon={<HelpCircle />} title="帮助">
+        <SettingsRow label="托盘面板" hint="左键打开快捷面板，右键是系统菜单">
           <span className="text-note text-muted-foreground">左键打开</span>
         </SettingsRow>
-        <SettingsRow label="新手引导" help="体验提醒偏好、显示样式和提示音。">
+        <SettingsRow label="新手引导" hint="重看提醒偏好、显示样式与提示音选择">
           <Button variant="secondary" size="sm" onClick={() => void window.notifyAPI.openWelcomeTour()}>
             重新查看
           </Button>
         </SettingsRow>
-        <SettingsRow label="主界面引导" help="逐个高亮主窗口里的关键位置，约 30 秒。">
+        <SettingsRow label="主界面引导" hint="约 30 秒高亮主窗口关键位置">
           <Button variant="secondary" size="sm" onClick={onOpenTour}>
             开始引导
           </Button>
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup icon={<Database />} title="本机数据" help="统计与提醒历史仅保存在当前设备；提醒历史只保留最近 50 条。">
+      <SettingsGroup icon={<Database />} title="本机数据" hint="配置、历史与统计均仅保存在当前设备">
         <SettingsRow label="使用数据">
           <Button variant="secondary" size="sm" onClick={() => onOpenReview('stats')}>
             查看统计
@@ -131,8 +129,9 @@ export default function AppSection({
         </SettingsRow>
         <SettingsRow
           label="配置备份"
-          hint={importArmed ? '再次确认会覆盖当前提醒、模式与偏好；统计和历史不受影响' : undefined}
-          help="导出或导入提醒、日程、待办、模式与偏好；不包含统计和历史。"
+          hint={importArmed
+            ? '再次确认会覆盖当前提醒、模式与偏好；统计和历史不受影响'
+            : '导出或导入提醒、日程、待办、模式与偏好（不含统计和历史）'}
         >
           <Button variant="secondary" size="sm" onClick={() => void actions.exportConfig()}>
             导出配置
@@ -161,11 +160,10 @@ export default function AppSection({
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup icon={<Trash2 />} title="数据清理" help="只删除本机记录，不影响提醒配置。">
+      <SettingsGroup icon={<Trash2 />} title="数据清理" hint="只删除本机记录，不影响提醒配置">
         <SettingsRow
           label="提醒历史"
-          hint={clearArmed === 'history' ? '确认清空？无法恢复；提醒本身不受影响' : undefined}
-          help="保留最近 50 条提醒记录。"
+          hint={clearArmed === 'history' ? '确认清空？无法恢复；提醒本身不受影响' : '保留最近 50 条提醒记录'}
         >
           {clearArmed === 'history' ? (
             <>
@@ -189,8 +187,7 @@ export default function AppSection({
         </SettingsRow>
         <SettingsRow
           label="统计数据"
-          hint={clearArmed === 'stats' ? '确认清空？无法恢复；提醒配置不受影响' : undefined}
-          help="包含打卡、活跃、专注与耳机时长统计。"
+          hint={clearArmed === 'stats' ? '确认清空？无法恢复；提醒配置不受影响' : '包含打卡、活跃、专注与耳机时长'}
         >
           {clearArmed === 'stats' ? (
             <>
@@ -270,7 +267,12 @@ function AgentSettings(): React.JSX.Element {
   useEffect(() => { void load() }, [])
 
   return (
-    <SettingsGroup icon={<Bot />} title="Agent 配置" help="通过本机 MCP 连接 Agent。开启后，它可以读取提醒和日程，创建、修改或停用由 Agent 添加的项目；仅在这台设备生效，关闭后立即停止接收新请求。">
+    <SettingsGroup
+      icon={<Bot />}
+      title="Agent 配置"
+      hint="通过本机 MCP 让 AI 读取或调整提醒"
+      help="开启后，接入的 Agent 可读取提醒和日程，并创建、修改或停用由 Agent 添加的项目；仅在本机生效，关闭后立即停止接收新请求。"
+    >
       <SettingsRow label="允许 Agent 配置提醒">
         <SettingsSwitch checked={settings?.enabled ?? false} disabled={!settings || busy} onCheckedChange={(on) => void load(on)} />
       </SettingsRow>

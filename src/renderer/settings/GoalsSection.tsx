@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Config, StatsSummary } from '@shared/types'
+import { summarizeGoals } from '@shared/goals-core'
 import { computeStreak } from '@shared/streak-core'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import { Flame, MoreHorizontal, Target } from 'lucide-react'
@@ -15,13 +16,6 @@ function lastDays(count: number): string[] {
     out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)
   }
   return out
-}
-
-interface GoalItem {
-  id: string
-  name: string
-  goal: number
-  source: 'reminder' | 'schedule'
 }
 
 /**
@@ -66,28 +60,14 @@ export default function GoalsSection({
     }
   }, [todayByItem])
 
-  const goals: GoalItem[] = [
-    ...config.reminders.flatMap((item) =>
-      item.enabled && (item.dailyGoal ?? 0) > 0
-        ? [{ id: item.id, name: item.name, goal: item.dailyGoal ?? 0, source: 'reminder' as const }]
-        : []
-    ),
-    ...config.schedules.flatMap((item) =>
-      item.enabled && (item.dailyGoal ?? 0) > 0
-        ? [{ id: item.id, name: item.name, goal: item.dailyGoal ?? 0, source: 'schedule' as const }]
-        : []
-    )
-  ]
-
-  const totalGoal = goals.reduce((sum, item) => sum + item.goal, 0)
-  const totalDone = goals.reduce((sum, item) => sum + Math.min(item.goal, todayByItem[item.id] ?? 0), 0)
-  const percent = totalGoal > 0 ? Math.min(1, totalDone / totalGoal) : 0
-  const doneGoals = goals.filter((item) => (todayByItem[item.id] ?? 0) >= item.goal).length
+  const summary = summarizeGoals(config, todayByItem)
+  const goals = summary.items
+  const { totalGoal, totalDone, ratio: percent, goalsCompleted: doneGoals } = summary
 
   return (
     <>
       {goals.length === 0 ? (
-        <SettingsGroup icon={<Target />} title="还没有目标" help="在间隔提醒或定时日程里给一条提醒设「每天做几次」，它就会出现在这里。">
+        <SettingsGroup icon={<Target />} title="还没有目标" hint="在间隔提醒或定时日程里开启「每日目标」，就会显示在这里">
           <SettingsRow label="怎么设置目标">
             <span className="text-note text-muted-foreground">打开任意一条提醒的编辑面板，开启「每日目标」</span>
           </SettingsRow>

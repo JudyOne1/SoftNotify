@@ -13,6 +13,7 @@ export default defineConfig({
     }
   },
   server: {
+    host: '127.0.0.1',
     port: 5173,
     strictPort: true,
     // cargo 编译时锁定的文件会让 chokidar 报 EBUSY

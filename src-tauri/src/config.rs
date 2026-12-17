@@ -1123,6 +1123,20 @@ pub struct Store {
     pub corrupted: bool,
 }
 
+/// 原子写盘：先写同目录临时文件并 fsync，再原子替换目标路径，避免异常退出留下半截 JSON。
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let dir = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let mut file = tempfile::NamedTempFile::new_in(dir).map_err(|e| e.to_string())?;
+    std::io::Write::write_all(&mut file, bytes).map_err(|e| e.to_string())?;
+    file.as_file().sync_all().map_err(|e| e.to_string())?;
+    file.persist(path).map_err(|e| e.error.to_string())?;
+    Ok(())
+}
+
 impl Store {
     pub fn load(data_dir: &Path) -> Self {
         let path = data_dir.join("config.json");
@@ -1161,14 +1175,8 @@ impl Store {
     }
 
     fn persist(&self, config: &Config) -> Result<(), String> {
-        let dir = self.path.parent().ok_or("配置路径无效")?;
-        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        let mut file = tempfile::NamedTempFile::new_in(dir).map_err(|e| e.to_string())?;
         let bytes = serde_json::to_vec_pretty(config).map_err(|e| e.to_string())?;
-        std::io::Write::write_all(&mut file, &bytes).map_err(|e| e.to_string())?;
-        file.as_file().sync_all().map_err(|e| e.to_string())?;
-        file.persist(&self.path).map_err(|e| e.error.to_string())?;
-        Ok(())
+        write_atomic(&self.path, &bytes)
     }
 
     pub fn save(&self) -> Result<(), String> {

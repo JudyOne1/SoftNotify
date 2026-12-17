@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Config } from '@shared/types'
 import type { ToastKind } from '@/components/toast'
 import { playPreset, SOUND_PRESETS } from '../audio/chime'
+import { playCustomAudioUrl } from '../audio/player'
 import { previewVoiceClip } from '../audio/voice'
 
 interface Params {
@@ -146,9 +147,7 @@ export function useSettingsActions({ config, setConfig, show, write }: Params) {
   async function playAudioFile(fileName: string, volume?: number): Promise<void> {
     const url = await window.notifyAPI.audioUrl(fileName)
     if (!url) throw new Error('audio file missing')
-    const audio = new Audio(url)
-    if (volume !== undefined) audio.volume = Math.min(1, Math.max(0, volume))
-    await audio.play()
+    await playCustomAudioUrl(url, volume ?? config?.volume ?? 0.5, { interruptPrevious: true })
   }
 
   async function previewAudioFile(): Promise<void> {

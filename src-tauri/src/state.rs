@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 
 use crate::config::Store;
 use crate::history::History;
@@ -20,4 +20,6 @@ pub struct AppState {
     pub pomodoro: PomodoroHandle,
     /// 节日祝福当天是否已附加（日期串）
     pub festival_shown_on: Mutex<String>,
+    /// 配置变更时唤醒后台时间监测线程，按最新暂停到期/模式规则重算休眠时长
+    pub watcher_wake: Arc<(Mutex<u64>, Condvar)>,
 }

@@ -24,6 +24,7 @@ pub struct PendingStrong {
 pub struct Strong {
     path: PathBuf,
     items: Mutex<Vec<PendingStrong>>,
+    io_lock: Mutex<()>,
 }
 
 impl Strong {
@@ -41,6 +42,7 @@ impl Strong {
         Strong {
             path,
             items: Mutex::new(items),
+            io_lock: Mutex::new(()),
         }
     }
 
@@ -97,16 +99,19 @@ impl Strong {
     }
 
     fn save(&self) {
-        let list = self.items.lock().unwrap();
-        write(&self.path, &list);
+        let _io = self.io_lock.lock().unwrap();
+        let bytes = {
+            let list = self.items.lock().unwrap();
+            serde_json::to_vec(&*list).unwrap_or_default()
+        };
+        write(&self.path, &bytes);
     }
 }
 
-fn write(path: &Path, list: &[PendingStrong]) {
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
+fn write(path: &Path, bytes: &[u8]) {
+    if let Err(error) = crate::config::write_atomic(path, bytes) {
+        eprintln!("[strong] failed to save: {error}");
     }
-    let _ = std::fs::write(path, serde_json::to_string(list).unwrap_or_default());
 }
 
 #[cfg(test)]

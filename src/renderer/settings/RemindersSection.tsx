@@ -196,7 +196,8 @@ export default function RemindersSection({
       <SettingsGroup
         icon={<Clock3 />}
         title="每日起算"
-        help="所有间隔提醒共用每天的起点。「每天打开软件」：当天第一次打开应用时开始起算，同一天重开软件接着算；「固定时刻」：每天到这个时刻重新起算。"
+        hint="所有间隔提醒共用的每日起点"
+        help="「每天打开软件」：当天首次启动时起算，同一天重开接着算；「固定时刻」：每天到指定时刻重新起算。"
       >
         <SettingsRow label="起算方式">
           <SegmentedControl
@@ -493,7 +494,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
           suggestedPreset={name.trim() || item.name}
           placeholder="输入自定义文案，回车添加"
           emptyHint="留空时使用内置文案"
-          help="触发提醒时从这些文案里随机抽一条显示；不添加时使用内置文案。"
+          hint="触发时随机抽一条显示"
         />
         <TextPoolEditor
           label="夜间文案"
@@ -504,7 +505,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
           suggestedPreset={name.trim() || item.name}
           placeholder="输入夜间文案，回车添加"
           emptyHint="留空时沿用普通文案"
-          help="22:00 至 06:00 优先使用夜间文案；不添加时沿用普通文案。"
+          hint="22:00 至 06:00 优先使用"
         />
       </EditorSection>
 
@@ -580,7 +581,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
               </SelectContent>
             </Select>
           </EditorRow>
-          <EditorRow label="文案" help="低调只改卡片标题，不动提醒内容。">
+          <EditorRow label="文案" hint="低调模式只改卡片标题，不动提醒内容">
             <Select
               value={item.kegelDiscreet ? 'discreet' : 'plain'}
               onValueChange={(value) => onChange({ kegelDiscreet: value === 'discreet' || undefined })}
@@ -596,13 +597,13 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
       )}
 
       <EditorSection icon={<SlidersHorizontal />} title="高级">
-        <EditorRow label="严格模式" help="强提醒：固定在右下角常驻栈，只能完成或贪睡。">
+        <EditorRow label="严格模式" hint="固定在右下角常驻栈，只能完成或贪睡">
           <SettingsSwitch checked={item.strict ?? false} onCheckedChange={(value) => onChange({ strict: value || undefined })} />
         </EditorRow>
-        <EditorRow label="常驻不消失" help="弹幕飘完一遍会再飘一遍；角落卡片会一直留着，直到点完成或忽略。">
+        <EditorRow label="常驻不消失" hint="弹幕循环重飘，卡片停留直到处理">
           <SettingsSwitch checked={item.persist ?? false} onCheckedChange={(value) => onChange({ persist: value || undefined })} />
         </EditorRow>
-        <EditorRow label="系统通知" help="除弹幕外再发一条系统通知，弹幕被拦截时也能收到。">
+        <EditorRow label="系统通知" hint="除弹幕外额外发一条系统通知">
           <SettingsSwitch
             checked={item.systemNotify ?? false}
             onCheckedChange={(value) => onChange({ systemNotify: value || undefined })}

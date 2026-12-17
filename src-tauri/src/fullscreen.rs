@@ -166,56 +166,155 @@ mod mac {
 
 #[cfg(target_os = "macos")]
 mod apps {
+    use core_foundation::base::TCFType;
+    use core_foundation::string::{CFString, CFStringRef};
     use std::cell::RefCell;
     use std::collections::HashMap;
-    use std::process::Command;
+    use std::ffi::c_void;
+    use std::path::Path;
+
+    const MAX_CACHE_ENTRIES: usize = 128;
 
     #[link(name = "proc")]
     extern "C" {
         fn proc_pidpath(pid: i32, buffer: *mut u8, buffersize: u32) -> i32;
     }
 
+    #[link(name = "CoreFoundation", kind = "framework")]
+    extern "C" {
+        fn CFDataCreate(allocator: *const c_void, bytes: *const u8, length: isize) -> *const c_void;
+        fn CFPropertyListCreateWithData(
+            allocator: *const c_void,
+            data: *const c_void,
+            options: usize,
+            format: *mut isize,
+            error: *mut *const c_void,
+        ) -> *const c_void;
+        fn CFGetTypeID(cf: *const c_void) -> usize;
+        fn CFDictionaryGetTypeID() -> usize;
+        fn CFStringGetTypeID() -> usize;
+        fn CFDictionaryGetValue(theDict: *const c_void, key: *const c_void) -> *const c_void;
+        fn CFRelease(cf: *const c_void);
+    }
+
     thread_local! {
-        /// pid → 是不是游戏；`defaults` 要起进程，按 pid 缓存，别每 3 秒问一次
-        static CACHE: RefCell<HashMap<i64, bool>> = RefCell::new(HashMap::new());
+        /// `.app` 包路径 → 是不是游戏：按 bundle 路径而非 pid 缓存，既规避 PID 复用误判，也避免跨次启动重复读盘
+        static CACHE: RefCell<HashMap<String, bool>> = RefCell::new(HashMap::new());
     }
 
-    /// 全屏的是不是游戏：读 App 的 Info.plist 里 `LSApplicationCategoryType`，
-    /// 以 `public.app-category.games` 开头就算。macOS 自带这个分类，不必让用户填白名单。
+    /// 从可执行文件路径提取 `.app` 包根路径：`/Applications/Foo.app/Contents/MacOS/Foo` → `/Applications/Foo.app`
+    pub fn app_bundle_path(exec_path: &str) -> Option<&str> {
+        let idx = exec_path.find("/Contents/MacOS/")?;
+        Some(&exec_path[..idx])
+    }
+
+    /// 全屏的是不是游戏：进程内直接用 CoreFoundation 解析 `Info.plist`（兼容 XML 与二进制 plist），
+    /// 读 `LSApplicationCategoryType` 是否以 `public.app-category.games` 开头，无需 fork `/usr/bin/defaults`。
     pub fn is_game(pid: i64) -> bool {
-        if let Some(hit) = CACHE.with(|c| c.borrow().get(&pid).copied()) {
-            return hit;
-        }
-        let result = detect(pid);
-        CACHE.with(|c| c.borrow_mut().insert(pid, result));
-        result
-    }
-
-    fn detect(pid: i64) -> bool {
         let mut buf = vec![0u8; 4096];
         let len = unsafe { proc_pidpath(pid as i32, buf.as_mut_ptr(), buf.len() as u32) };
         if len <= 0 {
             return false;
         }
-        let path = String::from_utf8_lossy(&buf[..len as usize]).into_owned();
-        // /Applications/Foo.app/Contents/MacOS/Foo → /Applications/Foo.app
-        let Some(idx) = path.find("/Contents/MacOS/") else {
+        let path = String::from_utf8_lossy(&buf[..len as usize]);
+        let Some(bundle) = app_bundle_path(&path) else {
             return false;
         };
-        let plist = format!("{}/Contents/Info", &path[..idx]);
-        let out = Command::new("/usr/bin/defaults")
-            .args(["read", &plist, "LSApplicationCategoryType"])
-            .output();
-        match out {
-            Ok(o) if o.status.success() => {
-                String::from_utf8_lossy(&o.stdout).trim().starts_with("public.app-category.games")
+        if let Some(hit) = CACHE.with(|c| c.borrow().get(bundle).copied()) {
+            return hit;
+        }
+        let result = is_game_plist(Path::new(bundle).join("Contents/Info.plist").as_path());
+        CACHE.with(|c| {
+            let mut map = c.borrow_mut();
+            if map.len() >= MAX_CACHE_ENTRIES {
+                map.clear();
             }
-            _ => false,
+            map.insert(bundle.to_string(), result);
+        });
+        result
+    }
+
+    pub fn is_game_plist(plist_path: &Path) -> bool {
+        let Ok(bytes) = std::fs::read(plist_path) else {
+            return false;
+        };
+        if bytes.is_empty() {
+            return false;
+        }
+        unsafe {
+            let data = CFDataCreate(std::ptr::null(), bytes.as_ptr(), bytes.len() as isize);
+            if data.is_null() {
+                return false;
+            }
+            let plist = CFPropertyListCreateWithData(
+                std::ptr::null(),
+                data,
+                0,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            );
+            CFRelease(data);
+            if plist.is_null() {
+                return false;
+            }
+            let mut is_game = false;
+            if CFGetTypeID(plist) == CFDictionaryGetTypeID() {
+                let key = CFString::new("LSApplicationCategoryType");
+                let value = CFDictionaryGetValue(plist, key.as_concrete_TypeRef() as *const c_void);
+                if !value.is_null() && CFGetTypeID(value) == CFStringGetTypeID() {
+                    let category = CFString::wrap_under_get_rule(value as CFStringRef).to_string();
+                    is_game = category.trim().starts_with("public.app-category.games");
+                }
+            }
+            CFRelease(plist);
+            is_game
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::{app_bundle_path, is_game_plist};
+
+        #[test]
+        fn extracts_bundle_path() {
+            assert_eq!(
+                app_bundle_path("/Applications/Hades.app/Contents/MacOS/Hades"),
+                Some("/Applications/Hades.app")
+            );
+            assert_eq!(app_bundle_path("/usr/bin/python3"), None);
+        }
+
+        #[test]
+        fn parses_xml_info_plist_category() {
+            let dir = tempfile::tempdir().unwrap();
+            let game_plist = dir.path().join("game.plist");
+            std::fs::write(
+                &game_plist,
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.games.action</string>
+</dict></plist>"#,
+            )
+            .unwrap();
+            assert!(is_game_plist(&game_plist));
+
+            let editor_plist = dir.path().join("editor.plist");
+            std::fs::write(
+                &editor_plist,
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.developer-tools</string>
+</dict></plist>"#,
+            )
+            .unwrap();
+            assert!(!is_game_plist(&editor_plist));
         }
     }
 }
 
-#[cfg(target_os = "macos")]
 #[cfg(target_os = "macos")]
 fn covers(x: f64, y: f64, w: f64, h: f64, mx: f64, my: f64, mw: f64, mh: f64) -> bool {
     // 原生全屏窗口被菜单栏下推（实测 y=33、高 = 屏高-33），所以按底边对齐判铺满，

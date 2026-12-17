@@ -192,7 +192,6 @@
   color: #e6e9f0;
   transition: border-color 0.15s var(--ease-signature), box-shadow 0.15s var(--ease-signature);
 }
-.dm-form-card .danmaku-wrap:hover .dm-card,
 .dm-form-card .danmaku-wrap.danmaku-hover .dm-card {
   border-color: color-mix(in srgb, var(--dm-accent) 52%, transparent);
   border-left-color: var(--dm-accent);
@@ -313,7 +312,6 @@
   width: 12px;
   height: 12px;
 }
-.dm-form-card .danmaku-wrap:hover .dm-card-close,
 .dm-form-card .danmaku-wrap.danmaku-hover .dm-card-close {
   opacity: 1;
 }
@@ -363,9 +361,9 @@
 }
 
 /* 悬停时暂停飘动，方便点击打卡按钮。
-   :hover 在 macOS 上不可靠（mouse-moved 只投递给 key window），
-   所以同时支持由 Rust 命中结果驱动的 .danmaku-hover 类。 */
-.danmaku-wrap:hover,
+   只能由 Rust 命中轮询驱动的 .danmaku-hover 控制，不能用原生 :hover：
+   指针移出时 Rust 会立刻恢复 set_ignore_cursor_events(true)，WKWebView 收不到
+   mouseExited，原生 :hover 会永久卡在 true，导致弹幕一直暂停卡死在屏幕上。 */
 .danmaku-wrap.danmaku-hover {
   animation-play-state: paused;
 }
@@ -407,7 +405,6 @@
   transition: border-color 0.15s var(--ease-signature), box-shadow 0.15s var(--ease-signature);
 }
 
-.danmaku-capsule:hover,
 .danmaku-wrap.danmaku-hover .danmaku-capsule {
   border-color: color-mix(in srgb, var(--dm-accent) 58%, transparent);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28), 0 0 0 3px color-mix(in srgb, var(--dm-accent) 16%, transparent);
@@ -415,7 +412,6 @@
 }
 
 /* 重要提醒在悬停时保留琥珀描边（弹幕底色固定为深色，不跟随界面主题） */
-.danmaku-capsule.danmaku-important:hover,
 .danmaku-wrap.danmaku-hover .danmaku-capsule.danmaku-important {
   border-color: rgba(247, 200, 115, 0.72);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28), 0 0 0 3px rgba(247, 200, 115, 0.18);
@@ -485,7 +481,6 @@
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 
-.danmaku-wrap:hover .dm-actions,
 .danmaku-wrap.danmaku-hover .dm-actions {
   display: inline-flex;
   animation: dm-fade 140ms var(--ease-signature) both;
@@ -658,7 +653,6 @@
     transition-duration: 1ms !important;
   }
 
-  .danmaku-wrap:hover .dm-actions,
   .danmaku-wrap.danmaku-hover .dm-actions {
     animation: none;
   }

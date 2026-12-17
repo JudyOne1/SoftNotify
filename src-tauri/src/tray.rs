@@ -1,6 +1,8 @@
 use serde_json::{json, Value};
+use std::sync::atomic::{AtomicI64, Ordering};
 use chrono::TimeZone;
 use tauri::image::Image;
+#[cfg(not(target_os = "macos"))]
 use tauri::menu::{CheckMenuItemBuilder, MenuBuilder, MenuItemBuilder, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
@@ -25,8 +27,10 @@ fn tray_icon_bytes(paused: bool) -> &'static [u8] {
     if paused { TRAY_PAUSE } else { TRAY_RUN }
 }
 
-const PANEL_WIDTH: f64 = 360.0;
-const PANEL_HEIGHT: f64 = 460.0;
+const PANEL_WIDTH: f64 = 344.0;
+const PANEL_HEIGHT: f64 = 488.0;
+/** 失焦自动隐藏的时间戳（ms）：点击菜单栏图标收起面板时，避免刚失焦隐藏又立刻被同一击重新打开 */
+static LAST_BLUR_MS: AtomicI64 = AtomicI64::new(0);
 
 #[derive(Clone, Copy, Debug)]
 struct Bounds {
@@ -116,6 +120,7 @@ fn status_text(cfg: &Config, state: &State<AppState>) -> String {
     }
 }
 
+#[cfg(not(target_os = "macos"))]
 fn build_menu(
     app: &AppHandle,
     cfg: &Config,
@@ -169,25 +174,37 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     let icon = Image::from_bytes(TRAY_RUN).expect("bad tray icon");
     let state: State<AppState> = app.state();
     let cfg = state.store.lock().unwrap().config.clone();
-    TrayIconBuilder::with_id("main")
+    let builder = TrayIconBuilder::with_id("main")
         .icon(icon)
         .icon_as_template(false)
         .tooltip(status_text(&cfg, &state))
+        .show_menu_on_left_click(false);
+    // macOS 上一旦给 NSStatusItem 绑定 NSMenu，AppKit 会直接劫持点击弹出原生菜单，
+    // 导致自定义托盘面板打不开。因此 macOS 不挂原生 NSMenu，点击菜单栏图标一律展开快捷面板。
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder
         .menu(&build_menu(app, &cfg, &state)?)
-        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| handle_menu_event(app, event.id().0.as_str()));
+    builder
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click {
                 position,
                 rect,
-                button: MouseButton::Left,
+                button,
                 button_state: MouseButtonState::Up,
                 ..
             } = event
             {
-                toggle_panel(tray.app_handle(), position, rect);
+                let should_toggle = if cfg!(target_os = "macos") {
+                    matches!(button, MouseButton::Left | MouseButton::Right)
+                } else {
+                    button == MouseButton::Left
+                };
+                if should_toggle {
+                    toggle_panel(tray.app_handle(), position, rect);
+                }
             }
         })
-        .on_menu_event(|app, event| handle_menu_event(app, event.id().0.as_str()))
         .build(app)?;
 
     let refresh_app = app.clone();
@@ -209,12 +226,14 @@ fn create_panel(app: &AppHandle) -> tauri::Result<()> {
     )
     .title("SoftNotify")
     .inner_size(PANEL_WIDTH, PANEL_HEIGHT)
+    .transparent(true)
     .resizable(false)
     .maximizable(false)
     .minimizable(false)
     .closable(false)
     .decorations(false)
     .always_on_top(true)
+    .visible_on_all_workspaces(true)
     .skip_taskbar(true)
     .shadow(true)
     .focused(false)
@@ -224,6 +243,7 @@ fn create_panel(app: &AppHandle) -> tauri::Result<()> {
     let event_panel = panel.clone();
     panel.on_window_event(move |event| {
         if matches!(event, WindowEvent::Focused(false)) {
+            LAST_BLUR_MS.store(chrono::Local::now().timestamp_millis(), Ordering::Relaxed);
             let _ = event_panel.hide();
         }
     });
@@ -238,7 +258,12 @@ fn toggle_panel(app: &AppHandle, click_position: PhysicalPosition<f64>, tray_rec
         let _ = panel.hide();
         return;
     }
+    let now_ms = chrono::Local::now().timestamp_millis();
+    if now_ms - LAST_BLUR_MS.load(Ordering::Relaxed) < 180 {
+        return;
+    }
     position_panel(app, &panel, click_position, tray_rect);
+    let _ = app.emit_to("tray-panel", "tray:open", ());
     let _ = app.emit_to("tray-panel", "tray:refresh", ());
     let _ = panel.show();
     let _ = panel.set_focus();
@@ -367,6 +392,7 @@ fn nearest_edge(monitor: Bounds, tray: Bounds) -> Edge {
     [Edge::Top, Edge::Right, Edge::Bottom, Edge::Left][index]
 }
 
+#[cfg(not(target_os = "macos"))]
 fn handle_menu_event(app: &AppHandle, id: &str) {
     match id {
         "toggle-pause" => {
@@ -455,12 +481,13 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
         ("running", "正常运行", "提醒会按计划出现".to_string(), None)
     };
 
-    let next = {
+    let upcoming: Vec<Value> = {
         let mirror = state.next_mirror.lock().unwrap();
-        mirror
-            .iter()
-            .min_by_key(|(_, at)| *at)
-            .and_then(|(key, at)| {
+        let mut entries: Vec<(&String, &i64)> = mirror.iter().collect();
+        entries.sort_by_key(|(_, at)| **at);
+        entries
+            .into_iter()
+            .filter_map(|(key, at)| {
                 let (prefix, id) = key.split_once(':')?;
                 let item = cfg.find_item(id)?;
                 Some(json!({
@@ -475,7 +502,11 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
                     }
                 }))
             })
+            .take(4)
+            .collect()
     };
+    let next = upcoming.first().cloned();
+    let hearing_snap = crate::hearing::snapshot();
 
     let counts = state.stats.today_by_item();
     let goals = cfg.reminders.iter().filter(|r| r.enabled).map(|r| (&r.id, r.daily_goal))
@@ -509,8 +540,15 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
     };
 
     json!({
-        "status": { "kind": kind, "label": label, "detail": detail, "resumeAt": resume_at },
+        "status": {
+            "kind": kind,
+            "label": label,
+            "detail": detail,
+            "resumeAt": resume_at,
+            "manualMeeting": crate::meeting::is_manual_meeting()
+        },
         "next": next,
+        "upcoming": upcoming,
         "today": {
             "checkins": counts.values().sum::<usize>(),
             "byItem": counts,
@@ -524,6 +562,15 @@ pub fn panel_snapshot(state: &State<AppState>) -> Value {
             "active": state.pomodoro.is_active(),
             "phase": state.pomodoro.phase(),
             "remainingMs": state.pomodoro.remaining_ms()
+        },
+        "hearing": {
+            "enabled": cfg.headphone_reminder,
+            "supported": hearing_snap.supported,
+            "headphones": hearing_snap.headphones,
+            "playing": hearing_snap.playing,
+            "deviceName": hearing_snap.device_name,
+            "accumulatedSeconds": hearing_snap.accumulated_seconds,
+            "intervalMinutes": cfg.headphone_interval_minutes
         }
     })
 }
@@ -543,6 +590,7 @@ pub fn refresh_tray(app: &AppHandle) {
         let _ = tray.set_icon(Some(icon));
     }
     let _ = tray.set_tooltip(Some(status_text(&cfg, &state)));
+    #[cfg(not(target_os = "macos"))]
     if let Ok(menu) = build_menu(app, &cfg, &state) {
         let _ = tray.set_menu(Some(menu));
     }

@@ -415,4 +415,29 @@ describe('manifest 变体', () => {
     manifestByPack['softnotify-zh-vvxi'] = 'html'
     await expect(voice.isVoicePackAvailable('softnotify-zh-vvxi')).resolves.toBe(true)
   })
+
+  it('解码缓存遵守 LRU 上限，不随语音包轮换无限增长', async () => {
+    const total = voice.MAX_VOICE_BUFFER_CACHE + 6
+    for (let i = 0; i < total; i += 1) {
+      behaviors.push('ended')
+      const p = voice.previewVoiceClip('softnotify-zh-announce', `clip-${i}`, 0.6)
+      await vi.advanceTimersByTimeAsync(100)
+      await p
+    }
+    expect(voice.voiceBufferCacheSize()).toBe(voice.MAX_VOICE_BUFFER_CACHE)
+  })
+
+  it('连续点击试听会打断上一条正在播放的语音，避免叠音且不抛错', async () => {
+    behaviors.push('hang', 'ended')
+    const first = voice.previewVoiceClip('softnotify-zh-announce', 'water', 0.6)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(instances).toHaveLength(1)
+
+    const second = voice.previewVoiceClip('softnotify-zh-announce', 'eye', 0.6)
+    await first
+    expect(instances[0].stopped).toBe(true)
+    await vi.advanceTimersByTimeAsync(100)
+    await second
+    expect(instances).toHaveLength(2)
+  })
 })

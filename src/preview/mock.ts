@@ -156,16 +156,19 @@ function stats(): StatsSummary {
   }
 }
 
+let manualMeeting = false
 function snapshot(): TrayPanelSnapshot {
   const focus = pomodoro()
   const todos = todosDueToday(config.todos)
   const goals = [...config.reminders, ...config.schedules].filter((item) => item.enabled && item.dailyGoal)
   return {
     status: focus.active
-      ? { kind: focus.phase === 'break' ? 'break' : 'focus', label: focus.phase === 'break' ? '休息中' : '专注中', detail: focus.phase === 'break' ? '其他提醒按计划出现' : '其他提醒暂时静默', resumeAt: null }
+      ? { kind: focus.phase === 'break' ? 'break' : 'focus', label: focus.phase === 'break' ? '休息中' : '专注中', detail: focus.phase === 'break' ? '其他提醒按计划出现' : '其他提醒暂时静默', resumeAt: null, manualMeeting }
       : config.paused || (config.pausedUntil ?? 0) > Date.now()
-        ? { kind: 'paused', label: '已暂停', detail: '所有自动提醒暂时停止', resumeAt: config.pausedUntil ?? null }
-        : { kind: 'running', label: '正常运行', detail: '提醒会按计划出现', resumeAt: null },
+        ? { kind: 'paused', label: '已暂停', detail: '所有自动提醒暂时停止', resumeAt: config.pausedUntil ?? null, manualMeeting }
+        : manualMeeting
+          ? { kind: 'meeting', label: '会议模式', detail: '手动免打扰已开启', resumeAt: null, manualMeeting }
+          : { kind: 'running', label: '正常运行', detail: '提醒会按计划出现', resumeAt: null, manualMeeting },
     next: config.reminders.length ? { id: 'r1', name: config.reminders[0].name, at: now + 18 * 60_000, kind: 'interval' } : null,
     today: {
       byItem: { ...counts },
@@ -252,7 +255,7 @@ const mock = {
     configListeners.forEach((cb) => cb(config))
     return config
   },
-  getAppVersion: async (): Promise<string> => '0.8.4',
+  getAppVersion: async (): Promise<string> => '0.8.5',
   getLimits: async () => ({ reminders: 20, schedules: 20, todos: 60, profiles: 10 }),
   openExternal: async (): Promise<void> => undefined,
   checkUpdate: async () => (q.get('fail') === 'update'
@@ -370,9 +373,13 @@ const mock = {
   },
   dismissReminder: async (id: string): Promise<void> => emitHandled(id),
   todoDone: async (id: string, done: boolean): Promise<void> => {
-    const todo = config.todos.find((item) => item.id === id)
-    if (!todo) return
-    todo.doneAt = done ? Date.now() : undefined
+    if (!config.todos.some((item) => item.id === id)) return
+    config = {
+      ...config,
+      todos: config.todos.map((item) =>
+        item.id === id ? { ...item, doneAt: done ? Date.now() : undefined } : item
+      )
+    }
     if (done) emitHandled(id)
     configListeners.forEach((cb) => cb(config))
     emitTrayRefresh()
@@ -394,6 +401,12 @@ const mock = {
   }),
   getTrayPanelState: async (): Promise<TrayPanelSnapshot> =>
     (q.get('fail') === 'tray' ? Promise.reject(new Error('io')) : snapshot()),
+  toggleManualMeeting: async (): Promise<boolean> => {
+    manualMeeting = !manualMeeting
+    emitTrayRefresh()
+    return manualMeeting
+  },
+  quitApp: async (): Promise<void> => undefined,
   openMain: async (): Promise<void> => undefined,
   finishWelcome: async (): Promise<void> => {
     window.location.hash = '#/settings?section=overview'
@@ -407,6 +420,7 @@ const mock = {
     trayRefreshListeners.add(cb)
     return () => trayRefreshListeners.delete(cb)
   },
+  onTrayOpen: (_cb: () => void) => () => undefined,
   exportStats: async () => (q.get('fail') === 'export' ? { canceled: false, failed: true } : { canceled: false }),
   exportConfig: async () => ({ canceled: false }),
   importConfig: async () => ({ canceled: false, ok: true }),
