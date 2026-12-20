@@ -1,3 +1,7 @@
+import type { KegelMode } from './kegel-charts'
+
+export type { KegelMode }
+
 /** 合成提示音音色（chime.ts 引擎渲染） */
 export type SoundPreset =
   | 'boarding' | 'soft' | 'fall' | 'fifth' | 'triplet' | 'echo'
@@ -55,6 +59,10 @@ export interface ReminderItem {
   kegelReps?: number
   /** 节奏卡：低调文案，标题显示「静力练习」而不是「提肛练习」 */
   kegelDiscreet?: boolean
+  /** 节奏卡样式：classic = 经典呼吸圆环（默认），track = 下落轨道（可选） */
+  kegelMode?: KegelMode
+  /** 节奏卡是否开启柔和收紧/放松提示音（默认开） */
+  kegelSound?: boolean
 }
 
 /** 定时日程：按钟点触发（每天/每周几/一次性），与间隔提醒分开管理 */
@@ -181,6 +189,8 @@ export interface Config {
   paused: boolean
   /** 临时暂停截止时间（Unix 毫秒），到期自动恢复 */
   pausedUntil?: number | null
+  /** 单条提醒的临时静默截止时间（itemId -> Unix 毫秒，例如「今天不再提醒」到次日零点） */
+  mutedItems?: Record<string, number>
   /** 安静时段开关 */
   quietEnabled: boolean
   /** 安静时段开始 HH:MM */
@@ -223,6 +233,8 @@ export interface Config {
   hoverInteraction: boolean
   /** 悬停操作的形式：inline 原地展开 / pill 贴边胶囊条 */
   hoverActionStyle: 'inline' | 'pill'
+  /** 一键点「稍后」时的默认延迟分钟数（5/15/30/60，默认 5） */
+  snoozeMinutes?: number
   /** 逐级升级：同一提醒连续贪睡后弹幕加码（默认开） */
   escalateEnabled: boolean
   /** 弹幕输出屏幕：全部 / 仅主屏 / 自定义 */

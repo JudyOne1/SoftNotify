@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Activity, Bell, Clock3, Flag, Lock, MessageSquareText, Pencil, Play, Settings2, SlidersHorizontal, Target } from 'lucide-react'
-import type { Config, ReminderItem, SoundPreset, VoiceClipChoice } from '@shared/types'
+import { Activity, Bell, BellOff, Clock3, Flag, Lock, MessageSquareText, Pencil, Play, Settings2, SlidersHorizontal, Target } from 'lucide-react'
+import type { Config, KegelMode, ReminderItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { isKegelPreset, NIGHT_TEXT_PRESETS, REMINDER_PRESETS, REMINDER_TEXT_PRESETS } from '@shared/templates'
 import { CreateMenu, type CreateMenuOption } from '@/components/create-menu'
 import { GridSelect } from '@/components/grid-select'
@@ -72,6 +72,9 @@ const CREATE_OPTIONS: Array<CreateMenuOption<'blank' | number>> = [
 interface Props {
   /** 今日各项打卡数 */
   todayByItem?: Record<string, number>
+  /** 单条临时静默截止时间（itemId -> Unix 毫秒） */
+  mutedItems?: Record<string, number>
+  onUnmute?: (id: string) => void
   scheduleMode: Config['intervalScheduleMode']
   fixedTime: string
   onScheduleModeChange: (mode: Config['intervalScheduleMode']) => void
@@ -88,6 +91,8 @@ interface Props {
 
 export default function RemindersSection({
   todayByItem = {},
+  mutedItems = {},
+  onUnmute,
   scheduleMode,
   fixedTime,
   onScheduleModeChange,
@@ -248,6 +253,8 @@ export default function RemindersSection({
                 item={item}
                 scheduleKey={`${scheduleMode}:${fixedTime}`}
                 done={todayByItem[item.id] ?? 0}
+                muted={(mutedItems[item.id] ?? 0) > Date.now()}
+                onUnmute={onUnmute ? () => onUnmute(item.id) : undefined}
                 selected={item.id === selectedId}
                 divided={index > 0}
                 onChange={(patch) => update(item.id, patch)}
@@ -277,10 +284,12 @@ export default function RemindersSection({
   )
 }
 
-function ReminderRow({ item, scheduleKey, done, selected, divided, onChange, onEdit, onTest }: {
+function ReminderRow({ item, scheduleKey, done, muted, onUnmute, selected, divided, onChange, onEdit, onTest }: {
   item: ReminderItem
   scheduleKey: string
   done: number
+  muted: boolean
+  onUnmute?: () => void
   selected: boolean
   divided: boolean
   onChange: (patch: Partial<ReminderItem>) => void
@@ -347,6 +356,18 @@ function ReminderRow({ item, scheduleKey, done, selected, divided, onChange, onE
           )}
         </span>
       </button>
+      {muted && (
+        <Tooltip label="点击恢复今日提醒">
+          <button
+            type="button"
+            onClick={onUnmute}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-warning/30 bg-warning/10 px-2 py-1 text-note text-warning transition-colors hover:bg-warning/20"
+          >
+            <BellOff className="size-3" />
+            今日已静默
+          </button>
+        </Tooltip>
+      )}
       <div className={cn('flex shrink-0 items-center opacity-60 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100', selected && 'opacity-100')}>
         <Tooltip label="测试这条">
           <Button variant="ghost" size="icon" aria-label={`测试${item.name}`} onClick={onTest}>
@@ -554,8 +575,52 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
       </EditorSection>
 
       {item.kegel && (
-        <EditorSection icon={<Activity />} title="节奏卡" hint="不飘弹幕，固定在右下角显示">
-          <EditorRow label="收紧时长">
+        <EditorSection icon={<Activity />} title="节奏卡" hint="按建议节奏「收紧 3 秒 → 放松 3 秒 × 10 次」，不飘弹幕">
+          <Field label="卡片标题" hint="自定义卡片左上角名字，避免被旁人看到尴尬；可点下方快捷替换">
+            <Input
+              value={name}
+              maxLength={20}
+              placeholder="如：静力练习 / 核心呼吸"
+              onChange={(event) => setName(event.target.value)}
+              onBlur={commitDrafts}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur()
+              }}
+            />
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {['静力练习', '核心呼吸', '坐姿放松', '提肛练习'].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => {
+                    setName(preset)
+                    onChange({ name: preset })
+                  }}
+                  className={cn(
+                    'cursor-pointer rounded-md border px-2 py-0.5 text-note transition-colors',
+                    name.trim() === preset
+                      ? 'border-primary/45 bg-primary/12 text-primary font-medium'
+                      : 'border-border bg-secondary/50 text-muted-foreground hover:bg-accent hover:text-foreground'
+                  )}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+          </Field>
+          <EditorRow label="视觉样式" hint="默认呼吸圆环；可选「下落轨道」配工位火柴人">
+            <Select
+              value={item.kegelMode ?? 'classic'}
+              onValueChange={(value) => onChange({ kegelMode: value === 'classic' ? undefined : (value as KegelMode) })}
+            >
+              <SelectTrigger className="min-w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="classic">呼吸圆环（默认）</SelectItem>
+                <SelectItem value="track">下落轨道</SelectItem>
+              </SelectContent>
+            </Select>
+          </EditorRow>
+          <EditorRow label="收紧时长" hint="放松使用相同时长（医疗建议默认 3 秒）">
             <Select
               value={String(item.kegelHoldSec ?? KEGEL_HOLD_DEFAULT)}
               onValueChange={(value) => onChange({ kegelHoldSec: Number(value) })}
@@ -568,7 +633,7 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
               </SelectContent>
             </Select>
           </EditorRow>
-          <EditorRow label="每组次数">
+          <EditorRow label="每组次数" hint="医疗建议一组 10 次，每天 3 组">
             <Select
               value={String(item.kegelReps ?? KEGEL_REPS_DEFAULT)}
               onValueChange={(value) => onChange({ kegelReps: Number(value) })}
@@ -581,17 +646,17 @@ function ReminderEditor({ item, onChange, onClose, onDelete }: {
               </SelectContent>
             </Select>
           </EditorRow>
-          <EditorRow label="文案" hint="低调模式只改卡片标题，不动提醒内容">
-            <Select
-              value={item.kegelDiscreet ? 'discreet' : 'plain'}
-              onValueChange={(value) => onChange({ kegelDiscreet: value === 'discreet' || undefined })}
-            >
-              <SelectTrigger className="min-w-32"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="plain">直白（提肛练习）</SelectItem>
-                <SelectItem value="discreet">低调（静力练习）</SelectItem>
-              </SelectContent>
-            </Select>
+          <EditorRow label="节拍提示音" hint="柔和的收紧/放松声学提示，练习时可随时一键静音">
+            <SettingsSwitch
+              checked={item.kegelSound !== false}
+              onCheckedChange={(value) => onChange({ kegelSound: value ? undefined : false })}
+            />
+          </EditorRow>
+          <EditorRow label="隐藏「提肛」字样" hint="开启后自动将卡片标题与跟练引导中的敏感词替换为「静力练习 / 收紧」">
+            <SettingsSwitch
+              checked={Boolean(item.kegelDiscreet)}
+              onCheckedChange={(value) => onChange({ kegelDiscreet: value || undefined })}
+            />
           </EditorRow>
         </EditorSection>
       )}

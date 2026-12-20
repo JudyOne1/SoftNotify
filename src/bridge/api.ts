@@ -60,7 +60,7 @@ export const api = {
     listenEvent<UpdateEvent>('update:status', callback),
   onUiNavigate: (callback: (section: string) => void): (() => void) =>
     listenEvent<string>('ui:navigate', callback),
-  getHistory: (): Promise<Array<{ text: string; name?: string; itemId?: string; at: number; result?: 'overlay' | 'system' | 'overlay+system' | 'direct' | 'failed' | 'focus' | 'paused' | 'meeting' | 'quiet' | 'fullscreen' }>> => invoke('history_get'),
+  getHistory: (): Promise<Array<{ text: string; name?: string; itemId?: string; at: number; result?: 'overlay' | 'system' | 'overlay+system' | 'direct' | 'failed' | 'focus' | 'paused' | 'meeting' | 'quiet' | 'fullscreen' | 'muted' | 'snoozed' }>> => invoke('history_get'),
   getUiEnv: (): Promise<{ nativeMaterial: boolean }> => invoke('ui_env'),
   getHeadphoneStatus: (): Promise<HeadphoneStatus> => invoke('headphone_status'),
   startFocus: (minutes: number): Promise<void> => invoke('pomodoro_start', { minutes }),
@@ -80,7 +80,9 @@ export const api = {
   todoDone: (id: string, done: boolean): Promise<void> => invoke('todo_done', { id, done }),
   /** 弹幕上点「忽略」也要告诉主进程，否则「追到点」停不下来 */
   dismissReminder: (itemId: string): Promise<void> => invoke('nag_dismiss', { itemId }),
-  snoozeReminder: (itemId: string): Promise<void> => invoke('snooze', { itemId }),
+  snoozeReminder: (itemId: string, minutes?: number): Promise<void> => invoke('snooze', { itemId, minutes }),
+  /** 单条提醒临时静默：不传 untilMs 默认「今天不再提醒」（至次日零点）；传 0 表示立即恢复 */
+  muteItem: (itemId: string, untilMs?: number): Promise<Config> => invoke('mute_item', { itemId, untilMs }),
   getStats: (): Promise<StatsSummary> => invoke('stats_get'),
   getTrayPanelState: (): Promise<TrayPanelSnapshot> => invoke('tray_panel_state'),
   toggleManualMeeting: (): Promise<boolean> => invoke('meeting_toggle'),

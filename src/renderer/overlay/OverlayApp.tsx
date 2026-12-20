@@ -16,6 +16,7 @@ import { formatNow } from '@/lib/format'
 import { unlockAudio } from '../audio/chime'
 import { motionMs } from '@/lib/motion'
 import HoverActions from './HoverActions'
+import { SnoozeDrawer, SnoozeSplitButton } from './SnoozeControl'
 import './overlay.css'
 
 /** 强提醒栈与节奏卡仅在主屏且存在待处理强提醒时渲染，懒加载避免多屏浮层常驻加载 motion/react 与 radix popover */
@@ -197,6 +198,9 @@ export default function OverlayApp(): React.JSX.Element {
   const [style, setStyle] = useState<DanmakuStyle>(DEFAULT_STYLE)
   const [hoverEnabled, setHoverEnabled] = useState(true)
   const [hoverActionStyle, setHoverActionStyle] = useState<NonNullable<Config['hoverActionStyle']>>('inline')
+  const [snoozeMinutes, setSnoozeMinutes] = useState(5)
+  const [openCardSnoozeId, setOpenCardSnoozeId] = useState<number | null>(null)
+  const [openStrongSnoozeId, setOpenStrongSnoozeId] = useState<string | null>(null)
   /** 浮层自己也要跟随 themeMode：否则强提醒栈和角落卡片按系统主题画，和主窗口对不上 */
   const [themeMode, setThemeMode] = useState<Config['themeMode']>('system')
   /** 胶囊与角落卡片是否跟随主题；关闭时固定深底白字 */
@@ -239,6 +243,7 @@ export default function OverlayApp(): React.JSX.Element {
       if (c.danmaku) setStyle(c.danmaku)
       setHoverEnabled(c.hoverInteraction !== false)
       setHoverActionStyle(c.hoverActionStyle ?? 'inline')
+      setSnoozeMinutes(c.snoozeMinutes ?? 5)
       setThemeMode(c.themeMode)
       setFollowTheme(c.danmakuFollowTheme === true)
       const list = c.reminders ?? []
@@ -410,10 +415,9 @@ export default function OverlayApp(): React.JSX.Element {
           h: Math.round(rect.height) + 12
         })
       }
-      // 节奏卡的「?」浮层是 portal 到 body 的，不在常驻栈子树里，得单独上报，
-      // 否则那块区域仍是穿透的，两条参考文献点不开
-      for (const tips of document.querySelectorAll<HTMLElement>('[data-kegel-tips]')) {
-        const r = tips.getBoundingClientRect()
+      // 节奏卡的「?」与「⚙」浮层都是 portal 到 body 的，不在常驻栈子树里，统一上报命中区
+      for (const pop of document.querySelectorAll<HTMLElement>('[data-kegel-tips], [data-kegel-popover]')) {
+        const r = pop.getBoundingClientRect()
         if (r.width <= 0 || r.height <= 0) continue
         rects.push({
           id: TIPS_HIT_ID,
@@ -428,11 +432,9 @@ export default function OverlayApp(): React.JSX.Element {
           const r = el.getBoundingClientRect()
           // 打卡胶囊覆盖在文字上，范围略放宽便于命中
           rects.push({ id, x: Math.round(r.left) - 6, y: Math.round(r.top) - 6, w: Math.round(r.width) + 12, h: Math.round(r.height + 12) })
-          // 悬停动作条绝对定位在弹幕右侧，伸出去的部分不在 wrapper 的矩形里，得单独报
-          // 卡片形态的按钮条和飘行的胶囊条都伸在弹幕本体之外，得单独报
-          const actions = el.querySelector<HTMLElement>('.dm-actions, .dm-hover-bar')
-          if (actions) {
-            const ar = actions.getBoundingClientRect()
+          // 悬停动作条、卡片按钮条与展开的延迟面板都可能伸出弹幕本体之外，统一纳入命中区
+          for (const extra of el.querySelectorAll<HTMLElement>('.dm-actions, .dm-hover-bar')) {
+            const ar = extra.getBoundingClientRect()
             if (ar.width > 0 && ar.height > 0) {
               // 纵向多留 12px 过渡区，覆盖胶囊条与弹幕之间 10px 间距，避免移向按钮时掉 hover
               rects.push({ id, x: Math.round(ar.left) - 6, y: Math.round(ar.top) - 12, w: Math.round(ar.width) + 12, h: Math.round(ar.height) + 24 })
@@ -488,19 +490,49 @@ export default function OverlayApp(): React.JSX.Element {
   }
 
   const finishStrong = (item: StrongItem): void => {
+    setOpenStrongSnoozeId((current) => (current === item.id ? null : current))
     setStrongItems((prev) => prev.filter((current) => current.id !== item.id))
   }
   const strongDone = (item: StrongItem): void => {
     finishStrong(item)
     if (!item.previewFor) void window.notifyAPI.checkin(item.id)
   }
-  const strongSnooze = (item: StrongItem): void => {
+  const strongSnooze = (item: StrongItem, minutes?: number): void => {
     finishStrong(item)
-    if (!item.previewFor) void window.notifyAPI.snoozeReminder(item.id)
+    if (!item.previewFor) void window.notifyAPI.snoozeReminder(item.id, minutes)
+  }
+  const strongMuteToday = (item: StrongItem): void => {
+    finishStrong(item)
+    if (!item.previewFor) void window.notifyAPI.muteItem(item.id)
+  }
+  const strongPauseAll = (item: StrongItem, minutes: number): void => {
+    finishStrong(item)
+    if (!item.previewFor) {
+      void window.notifyAPI.dismissReminder(item.id)
+      void window.notifyAPI.setConfig({ paused: false, pausedUntil: Date.now() + minutes * 60_000 })
+    }
   }
   const strongDismiss = (item: StrongItem): void => {
     finishStrong(item)
     if (!item.previewFor) void window.notifyAPI.dismissReminder(item.id)
+  }
+  const itemSnooze = (item: DanmakuItem, minutes?: number): void => {
+    setOpenCardSnoozeId((current) => (current === item.id ? null : current))
+    if (item.itemId && !item.preview) void window.notifyAPI.snoozeReminder(item.itemId, minutes)
+    remove(item.id)
+  }
+  const itemMuteToday = (item: DanmakuItem): void => {
+    setOpenCardSnoozeId((current) => (current === item.id ? null : current))
+    remove(item.id)
+    if (item.itemId && !item.preview) void window.notifyAPI.muteItem(item.itemId)
+  }
+  const itemPauseAll = (item: DanmakuItem, minutes: number): void => {
+    setOpenCardSnoozeId((current) => (current === item.id ? null : current))
+    remove(item.id)
+    if (item.itemId && !item.preview) {
+      void window.notifyAPI.dismissReminder(item.itemId)
+      void window.notifyAPI.setConfig({ paused: false, pausedUntil: Date.now() + minutes * 60_000 })
+    }
   }
   /** 积压多条时的批量出口；严格项同样可以「完成」或「稍后」，只是不提供忽略；
       节奏卡不参与批量（「全部完成」不该替用户练完一组） */
@@ -515,7 +547,7 @@ export default function OverlayApp(): React.JSX.Element {
     const ids = list.map((item) => item.id)
     setStrongItems((prev) => prev.filter((item) => !ids.includes(item.id)))
     for (const item of list) {
-      if (!item.previewFor) void window.notifyAPI.snoozeReminder(item.id)
+      if (!item.previewFor) void window.notifyAPI.snoozeReminder(item.id, snoozeMinutes)
     }
   }
 
@@ -539,7 +571,7 @@ export default function OverlayApp(): React.JSX.Element {
         <div
           key={`${item.id}:${item.round ?? 0}`}
           data-dm-ui
-          className={`danmaku-wrap${item.completing ? ' is-completing' : ''}${hoverEnabled && hoveredId === item.id ? ' danmaku-hover' : ''}`}
+          className={`danmaku-wrap${item.completing ? ' is-completing' : ''}${hoverEnabled && (hoveredId === item.id || openCardSnoozeId === item.id) ? ' danmaku-hover' : ''}`}
           ref={(el) => {
             if (el) wrapperRefs.current.set(item.id, el)
             else wrapperRefs.current.delete(item.id)
@@ -622,11 +654,11 @@ export default function OverlayApp(): React.JSX.Element {
                     <HoverActions
                       variant="inline"
                       canDismiss={!item.strict}
+                      snoozeMinutes={snoozeMinutes}
                       onDone={() => done(item)}
-                      onSnooze={() => {
-                        if (item.itemId && !item.preview) void window.notifyAPI.snoozeReminder(item.itemId)
-                        remove(item.id)
-                      }}
+                      onSnooze={(minutes) => itemSnooze(item, minutes)}
+                      onMuteToday={() => itemMuteToday(item)}
+                      onPauseAll={(minutes) => itemPauseAll(item, minutes)}
                       onDismiss={() => {
                         remove(item.id)
                         if (item.itemId && !item.preview) void window.notifyAPI.dismissReminder(item.itemId)
@@ -652,11 +684,11 @@ export default function OverlayApp(): React.JSX.Element {
                 <HoverActions
                   variant="inline"
                   canDismiss={!item.strict}
+                  snoozeMinutes={snoozeMinutes}
                   onDone={() => done(item)}
-                  onSnooze={() => {
-                    if (item.itemId && !item.preview) void window.notifyAPI.snoozeReminder(item.itemId)
-                    remove(item.id)
-                  }}
+                  onSnooze={(minutes) => itemSnooze(item, minutes)}
+                  onMuteToday={() => itemMuteToday(item)}
+                  onPauseAll={(minutes) => itemPauseAll(item, minutes)}
                   onDismiss={() => {
                     remove(item.id)
                     if (item.itemId && !item.preview) void window.notifyAPI.dismissReminder(item.itemId)
@@ -666,31 +698,39 @@ export default function OverlayApp(): React.JSX.Element {
             </span>
           )}
           {(item.itemId || item.preview) && hoverEnabled && cardForm && (
-            <span className="dm-actions">
-              <button type="button" className="dm-btn dm-done" onClick={(event) => { event.stopPropagation(); done(item) }}>
-                ✓ 完成了
-              </button>
-              <button
-                type="button"
-                className="dm-btn"
-                title="5 分钟后再提醒一次"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  if (item.itemId && !item.preview) void window.notifyAPI.snoozeReminder(item.itemId)
-                  remove(item.id)
-                }}
-              >
-                5 分钟后
-              </button>
-              {!item.strict && (
-                <button type="button" className="dm-btn" onClick={(event) => {
-                  event.stopPropagation()
-                  remove(item.id)
-                  // 主进程那边有在途的「追到点」计时器，不告诉它就停不下来
-                  if (item.itemId && !item.preview) void window.notifyAPI.dismissReminder(item.itemId)
-                }}>
-                  忽略
+            <span className={`dm-actions${openCardSnoozeId === item.id ? ' dm-actions-expanded' : ''}`}>
+              <span className="dm-actions-row">
+                <button type="button" className="dm-btn dm-done" onClick={(event) => { event.stopPropagation(); done(item) }}>
+                  ✓ 完成了
                 </button>
+                <SnoozeSplitButton
+                  variant="card"
+                  defaultMinutes={snoozeMinutes}
+                  open={openCardSnoozeId === item.id}
+                  onSnoozeDefault={() => itemSnooze(item, snoozeMinutes)}
+                  onToggleOpen={() => setOpenCardSnoozeId((cur) => (cur === item.id ? null : item.id))}
+                />
+                {!item.strict && (
+                  <button type="button" className="dm-btn" onClick={(event) => {
+                    event.stopPropagation()
+                    setOpenCardSnoozeId((cur) => (cur === item.id ? null : cur))
+                    remove(item.id)
+                    // 主进程那边有在途的「追到点」计时器，不告诉它就停不下来
+                    if (item.itemId && !item.preview) void window.notifyAPI.dismissReminder(item.itemId)
+                  }}>
+                    忽略
+                  </button>
+                )}
+              </span>
+              {openCardSnoozeId === item.id && (
+                <SnoozeDrawer
+                  compact
+                  defaultMinutes={snoozeMinutes}
+                  canMuteToday={!item.strict}
+                  onSnooze={(minutes) => itemSnooze(item, minutes)}
+                  onMuteToday={() => itemMuteToday(item)}
+                  onPauseAll={(minutes) => itemPauseAll(item, minutes)}
+                />
               )}
             </span>
           )}
@@ -711,11 +751,11 @@ export default function OverlayApp(): React.JSX.Element {
                 <HoverActions
                   variant="pill"
                   canDismiss={!item.strict}
+                  snoozeMinutes={snoozeMinutes}
                   onDone={() => done(item)}
-                  onSnooze={() => {
-                    if (item.itemId && !item.preview) void window.notifyAPI.snoozeReminder(item.itemId)
-                    remove(item.id)
-                  }}
+                  onSnooze={(minutes) => itemSnooze(item, minutes)}
+                  onMuteToday={() => itemMuteToday(item)}
+                  onPauseAll={(minutes) => itemPauseAll(item, minutes)}
                   onDismiss={() => {
                     remove(item.id)
                     // 主进程那边有在途的「追到点」计时器，不告诉它就停不下来
@@ -755,12 +795,40 @@ export default function OverlayApp(): React.JSX.Element {
                   return (
                     <KegelCard
                       key={item.id}
+                      name={reminder?.name || item.name}
                       text={item.text}
                       holdSec={reminder?.kegelHoldSec}
                       reps={reminder?.kegelReps}
                       discreet={reminder?.kegelDiscreet === true}
+                      mode={reminder?.kegelMode ?? 'classic'}
+                      onUpdatePrefs={reminder
+                        ? (patch) => {
+                            const nextList = remindersRef.current.map((r) =>
+                              r.id === reminder.id
+                                ? {
+                                    ...r,
+                                    ...(patch.kegelMode !== undefined
+                                      ? { kegelMode: patch.kegelMode === 'classic' ? undefined : patch.kegelMode }
+                                      : {}),
+                                    ...(patch.kegelSound !== undefined
+                                      ? { kegelSound: patch.kegelSound ? undefined : false }
+                                      : {}),
+                                    ...(patch.kegelDiscreet !== undefined
+                                      ? { kegelDiscreet: patch.kegelDiscreet || undefined }
+                                      : {})
+                                  }
+                                : r
+                            )
+                            void window.notifyAPI.setConfig({ reminders: nextList })
+                          }
+                        : undefined}
+                      soundEnabled={reminder?.kegelSound !== false}
+                      volume={configRef.current?.volume ?? 0.7}
+                      snoozeMinutes={snoozeMinutes}
                       onDone={() => strongDone(item)}
-                      onSnooze={() => strongSnooze(item)}
+                      onSnooze={(minutes) => strongSnooze(item, minutes)}
+                      onMuteToday={() => strongMuteToday(item)}
+                      onPauseAll={(minutes) => strongPauseAll(item, minutes)}
                       onCollapse={() => strongDismiss(item)}
                     />
                   )
@@ -794,20 +862,37 @@ export default function OverlayApp(): React.JSX.Element {
                 renderActions={(stackItem) => {
                   const item = plainStrong.find((current) => current.id === stackItem.id)
                   if (!item) return null
+                  const open = openStrongSnoozeId === item.id
                   return (
-                    <span className="strong-actions">
-                      <button type="button" className="strong-done" onClick={() => strongDone(item)}>
-                        ✓ 完成
-                      </button>
-                      <button type="button" onClick={() => strongSnooze(item)}>
-                        5 分钟后
-                      </button>
-                      {!item.strict && (
-                        <button type="button" onClick={() => strongDismiss(item)}>
-                          忽略
+                    <div className="strong-actions-wrap">
+                      <span className="strong-actions">
+                        <button type="button" className="strong-done" onClick={() => strongDone(item)}>
+                          ✓ 完成
                         </button>
+                        <SnoozeSplitButton
+                          variant="strong"
+                          defaultMinutes={snoozeMinutes}
+                          open={open}
+                          onSnoozeDefault={() => strongSnooze(item, snoozeMinutes)}
+                          onToggleOpen={() => setOpenStrongSnoozeId((cur) => (cur === item.id ? null : item.id))}
+                        />
+                        {!item.strict && (
+                          <button type="button" onClick={() => strongDismiss(item)}>
+                            忽略
+                          </button>
+                        )}
+                      </span>
+                      {open && (
+                        <SnoozeDrawer
+                          compact
+                          defaultMinutes={snoozeMinutes}
+                          canMuteToday={!item.strict}
+                          onSnooze={(minutes) => strongSnooze(item, minutes)}
+                          onMuteToday={() => strongMuteToday(item)}
+                          onPauseAll={(minutes) => strongPauseAll(item, minutes)}
+                        />
                       )}
-                    </span>
+                    </div>
                   )
                 }}
               />

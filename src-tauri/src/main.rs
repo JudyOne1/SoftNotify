@@ -296,6 +296,7 @@ fn main() {
             commands::nag_dismiss,
             commands::todo_done,
             commands::snooze,
+            commands::mute_item,
             commands::stats_get,
             commands::tray_panel_state,
             commands::meeting_toggle,

@@ -11,7 +11,8 @@ const baseConfig: Config = {
     { id: 'r1', name: '喝水', enabled: true, intervalSeconds: 3600, texts: ['起来喝口水吧'], dailyGoal: 6, priority: undefined },
     { id: 'r2', name: '护眼', enabled: true, intervalSeconds: 2700, texts: ['看看 20 米外的地方'], dailyGoal: 8, nightTexts: ['夜深了，让眼睛休息下'] },
     { id: 'r3', name: '拉伸', enabled: true, intervalSeconds: 5400, texts: ['活动一下肩颈'], soundPreset: 'marimba', systemNotify: true, dailyGoal: 4 },
-    { id: 'r4', name: '久坐提醒', enabled: false, intervalSeconds: 1800, texts: ['站起来走两步'], strict: true }
+    { id: 'r4', name: '久坐提醒', enabled: false, intervalSeconds: 1800, texts: ['站起来走两步'], strict: true },
+    { id: 'r5', name: '提肛练习', enabled: true, intervalSeconds: 10800, texts: ['别划走，就差你一个打卡'], dailyGoal: 3, kegel: true }
   ],
   schedules: [
     { id: 's1', name: '下班打卡', enabled: true, time: '18:30', weekdays: [1, 2, 3, 4, 5], texts: ['到点了，收拾收拾下班吧'], ignoreQuiet: false, dailyGoal: 1 },
@@ -59,6 +60,7 @@ const baseConfig: Config = {
   highPriorityNotify: true,
   hoverInteraction: true,
   hoverActionStyle: 'inline',
+  snoozeMinutes: 15,
   escalateEnabled: true,
   displayMode: 'all',
   customDisplays: [0],
@@ -255,7 +257,7 @@ const mock = {
     configListeners.forEach((cb) => cb(config))
     return config
   },
-  getAppVersion: async (): Promise<string> => '0.8.5',
+  getAppVersion: async (): Promise<string> => '0.8.6',
   getLimits: async () => ({ reminders: 20, schedules: 20, todos: 60, profiles: 10 }),
   openExternal: async (): Promise<void> => undefined,
   checkUpdate: async () => (q.get('fail') === 'update'
@@ -323,6 +325,17 @@ const mock = {
         strong: strongPreview,
         strongHost: strongPreview
       },
+      ...(q.get('kegel') === '1'
+        ? [{
+            text: '别划走，就差你一个打卡',
+            sound: false,
+            volume: 0,
+            itemId: 'r5',
+            name: '提肛练习',
+            strong: true,
+            strongHost: true
+          }]
+        : []),
       ...(strongPreview
         ? [{
             text: '站起来走两步，肩颈也该松一松',
@@ -384,7 +397,26 @@ const mock = {
     configListeners.forEach((cb) => cb(config))
     emitTrayRefresh()
   },
-  snoozeReminder: async (id: string): Promise<void> => emitHandled(id),
+  snoozeReminder: async (id: string, _minutes?: number): Promise<void> => emitHandled(id),
+  muteItem: async (id: string, untilMs?: number): Promise<Config> => {
+    const nowMs = Date.now()
+    const tomorrow = new Date()
+    tomorrow.setHours(24, 0, 0, 0)
+    const nextMuted = { ...(config.mutedItems ?? {}) }
+    if (untilMs === undefined) {
+      nextMuted[id] = tomorrow.getTime()
+      emitHandled(id)
+    } else if (untilMs > nowMs) {
+      nextMuted[id] = untilMs
+      emitHandled(id)
+    } else {
+      delete nextMuted[id]
+    }
+    config = { ...config, mutedItems: nextMuted }
+    configListeners.forEach((cb) => cb(config))
+    emitTrayRefresh()
+    return config
+  },
   getStats: async (): Promise<StatsSummary> => (q.get('fail') === 'stats' ? Promise.reject(new Error('io')) : stats()),
   getHeadphoneStatus: async (): Promise<HeadphoneStatus> => ({
     supported: q.get('fail') !== 'headphone',

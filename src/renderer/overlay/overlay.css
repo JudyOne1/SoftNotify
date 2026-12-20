@@ -997,3 +997,839 @@
   color: var(--foreground);
   text-decoration: underline;
 }
+
+/* ============ 拆分「稍后」按钮与原地展开延迟/免打扰面板 ============ */
+.strong-actions-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dm-actions-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dm-form-card .dm-actions.dm-actions-expanded {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px 8px;
+}
+
+.snooze-split {
+  display: inline-flex;
+  align-items: stretch;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.snooze-split-kegel {
+  flex: 1;
+  height: 28px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+.snooze-split-strong {
+  flex: 1.2;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--card);
+}
+
+.snooze-split-card {
+  height: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.dm-follow-theme .snooze-split-card {
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+
+.snooze-split.is-open {
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+}
+
+.snooze-split-main,
+.snooze-split-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-family: inherit;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-signature), color 140ms var(--ease-signature);
+}
+
+.snooze-split-card .snooze-split-main,
+.snooze-split-card .snooze-split-toggle {
+  color: #e6e9f0;
+}
+
+.dm-follow-theme .snooze-split-card .snooze-split-main,
+.dm-follow-theme .snooze-split-card .snooze-split-toggle {
+  color: var(--foreground);
+}
+
+.snooze-split-main {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.snooze-split-strong .snooze-split-main {
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+.snooze-split-card .snooze-split-main {
+  padding: 0 8px 0 10px;
+  font-size: 12px;
+}
+
+.snooze-split-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  border-left: 1px solid var(--border);
+  color: var(--muted-foreground);
+}
+
+.snooze-split-card .snooze-split-toggle {
+  width: 22px;
+  border-left-color: rgba(255, 255, 255, 0.14);
+}
+
+.dm-follow-theme .snooze-split-card .snooze-split-toggle {
+  border-left-color: var(--border);
+}
+
+.snooze-split-toggle svg {
+  width: 12px;
+  height: 12px;
+  transition: transform 150ms var(--ease-signature);
+}
+
+.snooze-split.is-open .snooze-split-toggle {
+  color: var(--primary);
+}
+
+.snooze-split.is-open .snooze-split-toggle svg {
+  transform: rotate(180deg);
+}
+
+.snooze-split-main:hover,
+.snooze-split-toggle:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+.snooze-split-card .snooze-split-main:hover,
+.snooze-split-card .snooze-split-toggle:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* 强提醒栈里覆盖 .strong-actions button 的默认单边框，避免双边框 */
+.strong-actions .snooze-split button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  height: 100%;
+}
+
+.strong-actions .snooze-split .snooze-split-toggle {
+  flex: none;
+  width: 22px;
+  border-left: 1px solid var(--border);
+}
+
+.strong-actions .snooze-split button:hover {
+  background: var(--accent);
+}
+
+/* 原地展开延迟/免打扰抽屉 */
+.snooze-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 2px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--secondary) 72%, var(--card));
+  animation: dm-fade 140ms var(--ease-signature) both;
+}
+
+.snooze-drawer.is-compact {
+  gap: 6px;
+  padding: 7px;
+}
+
+.snooze-drawer-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.snooze-drawer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.snooze-drawer-label svg {
+  width: 11px;
+  height: 11px;
+}
+
+.snooze-chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.snooze-chip {
+  height: 24px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 130ms var(--ease-signature), border-color 130ms var(--ease-signature), color 130ms var(--ease-signature);
+}
+
+.snooze-chip:hover {
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
+}
+
+.snooze-chip.is-default {
+  border-color: color-mix(in srgb, var(--primary) 38%, transparent);
+  color: var(--primary);
+}
+
+.snooze-drawer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.snooze-mute-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 23px;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--warning) 12%, var(--card));
+  color: var(--warning);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 130ms var(--ease-signature);
+}
+
+.snooze-mute-btn svg {
+  width: 11px;
+  height: 11px;
+}
+
+.snooze-mute-btn:hover {
+  background: color-mix(in srgb, var(--warning) 22%, var(--card));
+}
+
+.snooze-pause-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+
+.snooze-pause-group svg {
+  width: 11px;
+  height: 11px;
+  flex: none;
+}
+
+.snooze-pause-label {
+  white-space: nowrap;
+}
+
+.snooze-pause-chip {
+  height: 21px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--card);
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 130ms var(--ease-signature), color 130ms var(--ease-signature);
+}
+
+.snooze-pause-chip:hover {
+  background: var(--accent);
+}
+
+/* 飘行弹幕悬停条里的拆分「稍后」按钮与原地切换项 */
+.dm-act-split {
+  display: inline-flex;
+  align-items: stretch;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+
+.dm-act-split .dm-act {
+  border-radius: 0;
+  background: transparent;
+}
+
+.dm-act-split .dm-act:hover {
+  background: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+
+.dm-act-split-main {
+  padding-right: 5px;
+}
+
+.dm-act-split-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px 2px 4px;
+  border-left: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+
+.dm-act-split-toggle svg,
+.dm-act-icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+.dm-act-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 5px;
+}
+
+.dm-act-active {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
+.dm-act-mute {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+}
+
+.dm-act-mute:hover {
+  background: color-mix(in srgb, var(--warning) 26%, transparent);
+}
+
+/* ============ 1K 提肛音游卡片样式 ============ */
+.kegel-card-rhythm {
+  width: 324px;
+}
+
+/* 升级版呼吸圆环 + 节奏卡右上角设置浮层 */
+.kegel-body-v2 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 0 2px;
+}
+
+.kegel-dial-v2 {
+  position: relative;
+  flex: none;
+  width: 92px;
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kegel-dial-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.kegel-dial-track {
+  fill: none;
+  stroke: color-mix(in srgb, var(--foreground) 11%, transparent);
+  stroke-width: 5.5;
+}
+
+.kegel-dial-aura {
+  fill: none;
+  stroke-width: 1.4;
+}
+
+.kegel-dial-arc {
+  fill: none;
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.35));
+}
+
+.kegel-dial-v2.is-relax .kegel-dial-arc {
+  filter: drop-shadow(0 0 6px rgba(52, 211, 153, 0.3));
+}
+
+.kegel-dial-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  pointer-events: none;
+}
+
+.kegel-dial-sec {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+
+.kegel-dial-v2.is-squeeze .kegel-dial-sec {
+  color: #38bdf8;
+}
+
+:root[data-theme='light'] .kegel-dial-v2.is-squeeze .kegel-dial-sec {
+  color: #0284c7;
+}
+
+.kegel-dial-v2.is-relax .kegel-dial-sec {
+  color: var(--success);
+}
+
+.kegel-dial-unit {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.kegel-meta-v2 {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.kegel-meta-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.kegel-phase-v2 {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.kegel-phase-v2.is-squeeze {
+  color: #38bdf8;
+}
+
+:root[data-theme='light'] .kegel-phase-v2.is-squeeze {
+  color: #0284c7;
+}
+
+.kegel-phase-v2.is-relax {
+  color: var(--success);
+}
+
+.kegel-rep-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  color: var(--muted-foreground);
+  font-size: 10.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.kegel-meta-tip {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.kegel-meta-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 右上角「⚙」设置浮层 */
+.kegel-settings-pop {
+  z-index: 60;
+  width: 226px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
+}
+
+.kegel-pop-title {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.kegel-pop-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.kegel-pop-label {
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+}
+
+.kegel-pop-seg {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--secondary) 70%, var(--card));
+}
+
+.kegel-pop-seg button {
+  height: 24px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.kegel-pop-seg button:hover {
+  color: var(--foreground);
+}
+
+.kegel-pop-seg button.is-selected {
+  background: var(--card);
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+.kegel-pop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.kegel-pop-row:hover {
+  background: var(--accent);
+}
+
+.kegel-pop-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--secondary);
+  color: var(--muted-foreground);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.kegel-pop-pill.is-on {
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+  color: var(--primary);
+}
+
+.kegel-pop-link {
+  padding: 6px 6px 2px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kegel-pop-link:hover {
+  text-decoration: underline;
+}
+
+.kegel-rhythm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kegel-rhythm-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kegel-figure {
+  flex: none;
+  width: 68px;
+  height: 50px;
+  color: var(--foreground);
+}
+
+.kegel-figure-body {
+  transition: transform 110ms var(--ease-signature);
+}
+
+.kegel-figure.is-active .kegel-figure-body {
+  transform: translateY(-1.8px);
+}
+
+.kegel-figure-glow {
+  transition: r 120ms var(--ease-signature), opacity 120ms var(--ease-signature);
+  opacity: 0.3;
+}
+
+.kegel-figure.is-active .kegel-figure-glow {
+  opacity: 1;
+}
+
+.kegel-rhythm-status {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kegel-rhythm-status-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kegel-rhythm-word {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  color: var(--foreground);
+  transition: color 100ms ease;
+}
+
+.kegel-rhythm-word.is-active {
+  color: #38bdf8;
+}
+
+:root[data-theme='light'] .kegel-rhythm-word.is-active {
+  color: #0284c7;
+}
+
+.kegel-rhythm-stage-pill {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.kegel-rhythm-hint {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 10.5px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kegel-rhythm-metrics {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kegel-rhythm-pct {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--primary);
+}
+
+.kegel-rhythm-clock {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.kegel-lane-wrap {
+  position: relative;
+  width: 100%;
+  height: 184px;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 10px;
+  background: #0a101d;
+  box-shadow: inset 0 0 24px rgba(14, 165, 233, 0.12);
+}
+
+.kegel-lane-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.kegel-reps-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.kegel-rep-pip {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--secondary);
+}
+
+.kegel-rep-pip-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+  transition: width 120ms linear;
+}
+
+.kegel-rep-pip.is-done .kegel-rep-pip-fill {
+  background: var(--success);
+}
+
+/* 本组完成提示卡 */
+.kegel-fc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 8px;
+  border: 1px solid color-mix(in srgb, var(--success) 32%, transparent);
+  border-radius: 10px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--success) 14%, transparent), color-mix(in srgb, var(--success) 4%, transparent));
+  text-align: center;
+}
+
+.kegel-fc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--success) 16%, transparent);
+  color: var(--success);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.kegel-fc-badge svg {
+  width: 11px;
+  height: 11px;
+}
+
+.kegel-fc-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.kegel-fc-sub {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.kegel-btn-compact {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 0.85;
+}
+
+.kegel-btn-compact svg {
+  width: 12px;
+  height: 12px;
+}

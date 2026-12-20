@@ -322,15 +322,63 @@ pub fn nag_dismiss(app: AppHandle, state: State<AppState>, item_id: String) {
 }
 
 #[tauri::command]
-pub fn snooze(app: AppHandle, state: State<AppState>, item_id: String) {
+pub fn snooze(app: AppHandle, state: State<AppState>, item_id: String, minutes: Option<u32>) {
     state.strong.remove(&item_id);
+    let mins = {
+        let store = state.store.lock().unwrap();
+        minutes
+            .unwrap_or(store.config.snooze_minutes)
+            .clamp(1, 720)
+    };
     drop(state);
     let _ = app.emit("notify:handled", &item_id);
     // 贪睡后旧的追到点链必须停，否则「最多 3 次」和 L2 次数都不可预测
     crate::nag::clear(&item_id);
-    crate::snooze::snooze_item(&item_id, move |id, level| {
+    crate::snooze::snooze_item(&item_id, u64::from(mins) * 60_000, move |id, level| {
         crate::remind::remind(&app, &id, false, level, false);
     });
+}
+
+/// 单条提醒临时静默：until_ms 为 None 时默认静默至次日零点（「今天不再提醒」）；
+/// 传入 Some(0) 或已过时间戳表示立即恢复。
+#[tauri::command]
+pub fn mute_item(
+    app: AppHandle,
+    state: State<AppState>,
+    item_id: String,
+    until_ms: Option<i64>,
+) -> Result<Value, String> {
+    let now_ms = chrono::Local::now().timestamp_millis();
+    let target = match until_ms {
+        None => Some(crate::config::start_of_tomorrow_ms()),
+        Some(ts) if ts > now_ms => Some(ts),
+        Some(_) => None,
+    };
+    if target.is_some() {
+        state.strong.remove(&item_id);
+        crate::snooze::reset(&item_id);
+        crate::nag::clear(&item_id);
+    }
+    let next = {
+        let mut store = state.store.lock().unwrap();
+        let mut cfg = store.config.clone();
+        match target {
+            Some(ts) => {
+                cfg.muted_items.insert(item_id.clone(), ts);
+            }
+            None => {
+                cfg.muted_items.remove(&item_id);
+            }
+        }
+        store.replace(cfg)?;
+        serde_json::to_value(&store.config).unwrap_or(Value::Null)
+    };
+    drop(state);
+    if target.is_some() {
+        let _ = app.emit("notify:handled", &item_id);
+    }
+    crate::apply_config_change(&app);
+    Ok(next)
 }
 
 #[tauri::command]

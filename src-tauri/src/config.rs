@@ -81,6 +81,9 @@ fn default_display_mode() -> String {
 fn default_hover_action_style() -> String {
     "inline".into()
 }
+fn default_snooze_minutes() -> u32 {
+    5
+}
 
 fn default_danmaku_zone() -> String {
     "full".into()
@@ -200,6 +203,12 @@ pub struct ReminderItem {
     /// 节奏卡：低调文案，标题显示「静力练习」。
     #[serde(default, skip_serializing_if = "is_false")]
     pub kegel_discreet: bool,
+    /// 节奏卡样式：classic = 经典呼吸圆环（缺省），track = 下落节奏条（可选）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kegel_mode: Option<String>,
+    /// 节奏卡是否开启柔和收紧/放松提示音（缺省开启）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kegel_sound: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -392,6 +401,9 @@ pub struct Config {
     /// 临时暂停截止时间（Unix 毫秒）；到期后自动恢复。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paused_until: Option<i64>,
+    /// 单条提醒的临时静默截止时间（item_id -> Unix 毫秒，例如「今天不再提醒」到次日零点）
+    #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
+    pub muted_items: std::collections::HashMap<String, i64>,
     #[serde(default = "default_true")]
     pub quiet_enabled: bool,
     #[serde(default = "default_quiet_start")]
@@ -451,6 +463,9 @@ pub struct Config {
     /// 悬停操作的形式：inline 原地展开 / pill 贴边胶囊条
     #[serde(default = "default_hover_action_style")]
     pub hover_action_style: String,
+    /// 一键点「稍后」的默认延迟分钟数（默认 5 分钟，常用 5/15/30/60）
+    #[serde(default = "default_snooze_minutes")]
+    pub snooze_minutes: u32,
     #[serde(default = "default_true")]
     pub escalate_enabled: bool,
     #[serde(default = "default_display_mode")]
@@ -516,6 +531,8 @@ fn default_reminders() -> Vec<ReminderItem> {
         kegel_hold_sec: None,
         kegel_reps: None,
         kegel_discreet: false,
+        kegel_mode: None,
+        kegel_sound: None,
     }]
 }
 fn default_danmaku() -> Danmaku {
@@ -643,6 +660,11 @@ impl Config {
             if let Some(reps) = r.kegel_reps {
                 r.kegel_reps = Some(reps.clamp(1, 99));
             }
+            if let Some(mode) = r.kegel_mode.as_deref() {
+                if !["track", "classic"].contains(&mode) {
+                    r.kegel_mode = None;
+                }
+            }
         }
         self.schedules.truncate(MAX_SCHEDULES);
         for s in &mut self.schedules {
@@ -764,12 +786,21 @@ impl Config {
         self.headphone_devices
             .retain(|device| seen_names.insert(device.name.clone()));
         self.headphone_devices.truncate(12);
-        if self
-            .paused_until
-            .is_some_and(|until| until <= chrono::Local::now().timestamp_millis())
-        {
+        let now_ms = chrono::Local::now().timestamp_millis();
+        if self.paused_until.is_some_and(|until| until <= now_ms) {
             self.paused_until = None;
         }
+        // 清理已过期或对应提醒已删除的单条静默记录
+        let valid_ids: std::collections::HashSet<String> = self
+            .reminders
+            .iter()
+            .map(|r| r.id.clone())
+            .chain(self.schedules.iter().map(|s| s.id.clone()))
+            .chain(self.todos.iter().map(|t| t.id.clone()))
+            .collect();
+        self.muted_items
+            .retain(|id, until| *until > now_ms && valid_ids.contains(id));
+        self.snooze_minutes = self.snooze_minutes.clamp(1, 720);
         self.quiet_start = clean_time(&self.quiet_start);
         self.quiet_end = clean_time(&self.quiet_end);
         self.danmaku.opacity = self.danmaku.opacity.clamp(0.3, 1.0);
@@ -1016,6 +1047,16 @@ pub(crate) fn start_of_today_ms() -> i64 {
         .and_then(|midnight| midnight.and_local_timezone(chrono::Local).single())
         .map(|t| t.timestamp_millis())
         .unwrap_or(0)
+}
+
+/// 明天零点（本地时区 Unix 毫秒）：用于「今天不再提醒」截止时刻，跨日自动恢复
+pub(crate) fn start_of_tomorrow_ms() -> i64 {
+    let tomorrow = chrono::Local::now().date_naive() + chrono::Duration::days(1);
+    tomorrow
+        .and_hms_opt(0, 0, 0)
+        .and_then(|midnight| midnight.and_local_timezone(chrono::Local).earliest())
+        .map(|t| t.timestamp_millis())
+        .unwrap_or_else(|| start_of_today_ms() + 86_400_000)
 }
 
 fn unique_id(seen: &mut std::collections::HashSet<String>) -> String {
@@ -1445,6 +1486,43 @@ mod tests {
         config.paused_until = Some(until);
         config.normalize();
         assert_eq!(config.paused_until, Some(until));
+    }
+
+    #[test]
+    fn normalizes_snooze_minutes_and_prunes_muted_items() {
+        let now = chrono::Local::now().timestamp_millis();
+        let mut config = Config::default();
+        config.snooze_minutes = 0;
+        config.reminders.push(super::ReminderItem {
+            id: "r1".into(),
+            name: "喝水".into(),
+            enabled: true,
+            interval_seconds: 3600,
+            texts: vec!["喝水".into()],
+            night_texts: None,
+            daily_goal: None,
+            priority: None,
+            sound_preset: None,
+            voice_clip: None,
+            system_notify: false,
+            strict: false,
+            persist: false,
+            kegel: false,
+            kegel_hold_sec: None,
+            kegel_reps: None,
+            kegel_discreet: false,
+            kegel_mode: None,
+            kegel_sound: None,
+            anchor_at: None,
+        });
+        config.muted_items.insert("r1".into(), now + 60_000);
+        config.muted_items.insert("expired".into(), now - 1);
+        config.muted_items.insert("ghost".into(), now + 60_000);
+        config.normalize();
+        assert_eq!(config.snooze_minutes, 1);
+        assert_eq!(config.muted_items.get("r1").copied(), Some(now + 60_000));
+        assert!(!config.muted_items.contains_key("expired"));
+        assert!(!config.muted_items.contains_key("ghost"));
     }
 
     #[test]

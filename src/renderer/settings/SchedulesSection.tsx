@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, CalendarDays, Flag, MessageSquareText, Pencil, Play, Repeat2, Settings2, SlidersHorizontal, Target } from 'lucide-react'
+import { Bell, BellOff, CalendarDays, Flag, MessageSquareText, Pencil, Play, Repeat2, Settings2, SlidersHorizontal, Target } from 'lucide-react'
 import type { ScheduleItem, SoundPreset, VoiceClipChoice } from '@shared/types'
 import { NIGHT_TEXT_PRESETS, SCHEDULE_PRESETS, SCHEDULE_TEXT_PRESETS } from '@shared/templates'
 import PageActions from '@/components/page-actions'
@@ -39,6 +39,9 @@ const CREATE_OPTIONS: Array<CreateMenuOption<'countdown' | 'blank' | number>> = 
 interface Props {
   /** 今日各项打卡数 */
   todayByItem?: Record<string, number>
+  /** 单条临时静默截止时间（itemId -> Unix 毫秒） */
+  mutedItems?: Record<string, number>
+  onUnmute?: (id: string) => void
   /** 后端上限；到顶时禁用新增，避免静默截断 */
   limit: number
   schedules: ScheduleItem[]
@@ -46,7 +49,7 @@ interface Props {
   onTest: (id: string) => void
 }
 
-export default function SchedulesSection({ todayByItem = {}, limit, schedules, onChange, onTest }: Props): React.JSX.Element {
+export default function SchedulesSection({ todayByItem = {}, mutedItems = {}, onUnmute, limit, schedules, onChange, onTest }: Props): React.JSX.Element {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState<{ id: string; signature: string } | null>(null)
   const arrived = useArrivedIds(schedules.map((item) => item.id))
@@ -163,6 +166,8 @@ export default function SchedulesSection({ todayByItem = {}, limit, schedules, o
               <ScheduleRow
                 item={item}
                 done={todayByItem[item.id] ?? 0}
+                muted={(mutedItems[item.id] ?? 0) > now}
+                onUnmute={onUnmute ? () => onUnmute(item.id) : undefined}
                 selected={item.id === selectedId}
                 divided={index > 0}
                 onChange={(patch) => update(item.id, patch)}
@@ -192,9 +197,11 @@ export default function SchedulesSection({ todayByItem = {}, limit, schedules, o
   )
 }
 
-function ScheduleRow({ item, done, selected, divided, onChange, onEdit, onTest }: {
+function ScheduleRow({ item, done, muted, onUnmute, selected, divided, onChange, onEdit, onTest }: {
   item: ScheduleItem
   done: number
+  muted: boolean
+  onUnmute?: () => void
   selected: boolean
   divided: boolean
   onChange: (patch: Partial<ScheduleItem>) => void
@@ -240,6 +247,18 @@ function ScheduleRow({ item, done, selected, divided, onChange, onEdit, onTest }
           )}
         </span>
       </button>
+      {muted && (
+        <Tooltip label="点击恢复今日提醒">
+          <button
+            type="button"
+            onClick={onUnmute}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-warning/30 bg-warning/10 px-2 py-1 text-note text-warning transition-colors hover:bg-warning/20"
+          >
+            <BellOff className="size-3" />
+            今日已静默
+          </button>
+        </Tooltip>
+      )}
       <div className={cn('flex shrink-0 items-center opacity-60 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100', selected && 'opacity-100')}>
         <Tooltip label="测试这条">
           <Button variant="ghost" size="icon" aria-label={`测试${item.name}`} onClick={onTest}>

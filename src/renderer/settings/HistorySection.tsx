@@ -12,7 +12,7 @@ import { useReviewData } from './useReviewData'
 
 type Entry = Awaited<ReturnType<typeof window.notifyAPI.getHistory>>[number]
 type ResultFilter = 'all' | 'overlay' | 'system' | 'direct' | 'silent' | 'failed'
-const SILENT = new Set(['focus', 'paused', 'meeting', 'quiet', 'fullscreen'])
+const SILENT = new Set(['focus', 'paused', 'meeting', 'quiet', 'fullscreen', 'muted', 'snoozed'])
 
 const EMPTY_RANGE: DateRange = { from: null, to: null }
 
@@ -71,6 +71,8 @@ export default function HistorySection({ onOpenSource }: {
       case 'meeting': return '会议中 · 静默'
       case 'quiet': return '安静时段'
       case 'fullscreen': return '全屏中 · 静默'
+      case 'muted': return '今日已静默'
+      case 'snoozed': return '延后中 · 静默'
       case 'overlay+system': return '弹幕 + 系统通知'
       case 'direct': return '直接提醒'
       default: return '已记录'

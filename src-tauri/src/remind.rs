@@ -257,8 +257,17 @@ pub fn remind(
     }
 
     if !manual {
+        let now_ms = now.timestamp_millis();
         let reason = if cfg.paused || temporary_pause {
             Some("paused")
+        } else if cfg
+            .muted_items
+            .get(item_id)
+            .is_some_and(|until| *until > now_ms)
+        {
+            Some("muted")
+        } else if escalate_level == 0 && !from_nag && crate::snooze::is_snoozing(item_id, now_ms) {
+            Some("snoozed")
         } else if state.pomodoro.is_suppressing() {
             Some("focus")
         } else if crate::meeting::is_meeting() {

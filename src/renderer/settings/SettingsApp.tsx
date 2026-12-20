@@ -626,6 +626,13 @@ export default function SettingsApp(): React.JSX.Element {
         return (
           <RemindersSection
             todayByItem={todayByItem}
+            mutedItems={cfg.mutedItems}
+            onUnmute={(id) => {
+              void write(() => window.notifyAPI.muteItem(id, 0)).then((next) => {
+                setConfig(next)
+                show('已恢复今日提醒', 'info')
+              }).catch(() => show('恢复提醒失败，请重试', 'error'))
+            }}
             scheduleMode={cfg.intervalScheduleMode}
             fixedTime={cfg.intervalFixedTime}
             onScheduleModeChange={(intervalScheduleMode) => void actions.patch({ intervalScheduleMode })}
@@ -642,6 +649,13 @@ export default function SettingsApp(): React.JSX.Element {
         return (
           <SchedulesSection
             todayByItem={todayByItem}
+            mutedItems={cfg.mutedItems}
+            onUnmute={(id) => {
+              void write(() => window.notifyAPI.muteItem(id, 0)).then((next) => {
+                setConfig(next)
+                show('已恢复今日提醒', 'info')
+              }).catch(() => show('恢复提醒失败，请重试', 'error'))
+            }}
             limit={limits.schedules}
             schedules={cfg.schedules}
             onChange={(schedules) => void actions.patch({ schedules })}

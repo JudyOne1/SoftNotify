@@ -33,6 +33,13 @@ const HOVER_ACTION_OPTIONS = [
   { value: 'pill' as const, label: '胶囊条' }
 ]
 
+const SNOOZE_MINUTES_OPTIONS = [
+  { value: '5' as const, label: '5 分钟' },
+  { value: '15' as const, label: '15 分钟' },
+  { value: '30' as const, label: '30 分钟' },
+  { value: '60' as const, label: '1 小时' }
+]
+
 const THEME_OPTIONS = [
   { value: 'default' as const, label: '默认' },
   { value: 'custom' as const, label: '自定义' }
@@ -489,6 +496,14 @@ export default function DanmakuSection({
             />
           </SettingsRow>
         )}
+        <SettingsRow label="默认稍后时长" hint="一键点「稍后」时的默认延迟，展开菜单仍可任选其他时长或今日不再提醒">
+          <SegmentedControl
+            label="默认稍后时长"
+            value={String(config.snoozeMinutes ?? 5) as '5' | '15' | '30' | '60'}
+            options={SNOOZE_MINUTES_OPTIONS}
+            onValueChange={(next) => void actions.patch({ snoozeMinutes: Number(next) })}
+          />
+        </SettingsRow>
         <SettingsRow label="逐级升级" hint="同一提醒连续贪睡后自动放大变慢">
           <SettingsSwitch checked={config.escalateEnabled} onCheckedChange={(v) => void actions.patch({ escalateEnabled: v })} />
         </SettingsRow>
